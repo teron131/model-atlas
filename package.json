@@ -1,6 +1,6 @@
 {
   "name": "model-atlas",
-  "version": "0.88.7",
+  "version": "0.88.8",
   "private": true,
   "type": "module",
   "engines": {
