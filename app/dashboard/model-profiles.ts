@@ -126,10 +126,12 @@ export function matchingProfileModelCount(
   fetchedAt: number | null,
 ): number {
   return modelCount(
-    filterByGlobalModelFilters(modelsForVariantDisplay(models, true), (model) => model, filters, {
-      observedAtEpochSeconds: fetchedAt,
-      rankingModels: models,
-    }),
+    filterByGlobalModelFilters(
+      modelsForVariantDisplay(models, true),
+      (model) => model,
+      filters,
+      fetchedAt,
+    ),
   );
 }
 

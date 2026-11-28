@@ -60,7 +60,7 @@ A collapsed row's benchmark cells can show results from other efforts of the sam
 
 ## Frontier Roles
 
-The dashboard's opening view names a few models by role. Each role is filled from the listed models:
+The dashboard's opening view names a few models by role. Each role is filled from all listed models, whatever the dashboard's filters show, so the roles describe the whole field rather than a filtered view:
 
 | Role | Selection rule |
 | --- | --- |
@@ -71,7 +71,7 @@ The dashboard's opening view names a few models by role. Each role is filled fro
 | Pareto Balance | Largest :score[Intelligence] × :score[Value] product on the Pareto frontier, which favors strength in both. Ties prefer higher :score[Intelligence]. |
 | Pareto Value | Highest :score[Value] on the Pareto frontier among models strictly above the median :score[Intelligence]. Ties prefer higher :score[Intelligence]. |
 
-The Pareto frontier holds the models that no other model matches or beats in both :score[Intelligence] and :score[Value] while beating it in one. The roles follow the dashboard's filters, except that the Pareto roles ignore the release-date and rank filters. The Pareto roles take each base model at its strongest variant and need that variant to have a :score[Value]. The median counts each such base model once, before any filter, and a model exactly at the median does not qualify for Pareto Value.
+The Pareto frontier holds the models that no other model matches or beats in both :score[Intelligence] and :score[Value] while beating it in one. The Pareto roles take each base model at its strongest variant and need that variant to have a :score[Value]. The median counts each such base model once, and a model exactly at the median does not qualify for Pareto Value.
 
 ![Illustrative frontier: Pareto Balance touches the highest curve of equal :score[Intelligence] × :score[Value], and Pareto Value has the highest :score[Value] among frontier models above the median :score[Intelligence].](../assets/methodology/pareto-highlights.svg)
 

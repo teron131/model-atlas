@@ -189,13 +189,7 @@ function useRegionPopulations(
   const reference = useDeferredValue(referenceModels);
   const deferredFilters = useDeferredValue(filters);
   const showVariants = useDeferredValue(showReasoningVariants);
-  const filterScope = useMemo(
-    () => ({
-      observedAtEpochSeconds: payload?.fetched_at_epoch_seconds ?? null,
-      rankingModels: reference,
-    }),
-    [payload?.fetched_at_epoch_seconds, reference],
-  );
+  const observedAt = payload?.fetched_at_epoch_seconds ?? null;
   // The payload already holds the displayed variants, so filtering keeps the chosen variant display.
   const models = useMemo(
     () =>
@@ -203,9 +197,9 @@ function useRegionPopulations(
         payload?.models ?? [],
         (model) => model,
         deferredFilters,
-        filterScope,
+        observedAt,
       ),
-    [payload, deferredFilters, filterScope],
+    [payload, deferredFilters, observedAt],
   );
   // Pareto's evidence and Effort list every reasoning variant whatever the display shows, through the same filters.
   const variantModels = useMemo(
@@ -216,9 +210,9 @@ function useRegionPopulations(
             modelsForVariantDisplay(reference, true),
             (model) => model,
             deferredFilters,
-            filterScope,
+            observedAt,
           ),
-    [showVariants, models, reference, deferredFilters, filterScope],
+    [showVariants, models, reference, deferredFilters, observedAt],
   );
   // Spectra and Duels plot one row per model whatever the display shows, as the leaderboard does with variants collapsed.
   const modelRows = useMemo(
@@ -228,38 +222,14 @@ function useRegionPopulations(
             modelsForVariantDisplay(reference, false, payload?.benchmark_observations),
             (model) => model,
             deferredFilters,
-            filterScope,
+            observedAt,
           )
         : models,
-    [
-      showVariants,
-      models,
-      reference,
-      payload?.benchmark_observations,
-      deferredFilters,
-      filterScope,
-    ],
-  );
-  // Pareto picks ignore the recency and rank filters, which only limit which models are shown.
-  const paretoCandidateModels = useMemo(
-    () =>
-      filterByGlobalModelFilters(
-        payload?.models ?? [],
-        (model) => model,
-        { ...deferredFilters, days: "all", rank: "all" },
-        filterScope,
-      ),
-    [payload, deferredFilters, filterScope],
+    [showVariants, models, reference, payload?.benchmark_observations, deferredFilters, observedAt],
   );
   const signature = useMemo(
-    () =>
-      signaturePopulation({
-        shownModels: models,
-        paretoCandidates: paretoCandidateModels,
-        referenceModels: reference,
-        showVariants,
-      }),
-    [models, paretoCandidateModels, reference, showVariants],
+    () => signaturePopulation({ shownModels: models, referenceModels: reference, showVariants }),
+    [models, reference, showVariants],
   );
   return { payload, referenceModels: reference, models, modelRows, variantModels, signature };
 }

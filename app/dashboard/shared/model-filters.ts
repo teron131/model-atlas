@@ -1,7 +1,8 @@
-/** Dashboard-wide model filters (search, provider, cost, release recency, Intelligence rank), their option lists and defaults, and the provider choices the filter offers. */
+/** Dashboard-wide model filters (search, provider, cost, release recency, and a limit to the strongest by Intelligence), their option lists and defaults, and the provider choices the filter offers with the models each would admit. */
 
 import { canonicalModelKey } from "../../../src/model-atlas/identity/normalization";
 import { providerIdentityKey } from "../../../src/model-atlas/identity/provider";
+import { modelsForVariantDisplay } from "../../../src/model-atlas/stats/model-variants";
 import { modelDisplayExclusion } from "../../../src/model-atlas/stats/model-visibility";
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
 import { modelDisplayName, modelName, shortLabel } from "./model-display";
@@ -23,7 +24,6 @@ export type CostFilter = "all" | number;
 export type ProviderOption = {
   slug: string;
   label: string;
-  count: number;
 };
 
 /** Dashboard-wide model filters, keyed by their URL fields and shared by the sky, Pareto chart, leaderboard, and saved profiles. */
@@ -35,37 +35,47 @@ export type GlobalModelFilters = {
   days: RecencyFilter;
 };
 
-/** Release recency is measured from the payload's fetch time; rank compares the full scored population, not the filtered view. */
-type GlobalModelFilterScope = {
-  observedAtEpochSeconds: number | null;
-  rankingModels: readonly ModelAtlasModel[];
-};
-
 export const DEFAULT_MODEL_RANK_FILTER: ModelRankFilter = "all";
 // Older models are mostly superseded and crowd the sky and charts, while a 90-day window would also drop models still among the leaders.
 export const DEFAULT_RECENCY_FILTER: RecencyFilter = 180;
 
 /**
- * Apply the global filters in one order for every view: search, then provider and cost, then release recency, then Intelligence rank.
+ * Apply the global filters in one order for every view: search, then provider and cost, then release recency, then the rank limit, which keeps the strongest of what the others admit.
  * Search relevance is relative to its candidates, so searching first keeps narrower provider or cost filters from promoting weak matches.
+ * Release recency is measured from `observedAtEpochSeconds`, the payload's fetch time; without it no model counts as recent.
  */
 export function filterByGlobalModelFilters<T>(
   items: readonly T[],
   getModel: (item: T) => ModelAtlasModel,
   filters: GlobalModelFilters,
-  scope: GlobalModelFilterScope,
+  observedAtEpochSeconds: number | null,
 ): T[] {
   const providerKeys = filters.provider.length === 0 ? null : new Set(filters.provider);
   const controlled = filterByModelQuery(items, getModel, filters.q).filter((item) =>
     modelMatchesControls(getModel(item), filters["max-cost"], providerKeys),
   );
-  const recent = filterByReleaseRecency(
-    controlled,
-    getModel,
-    filters.days,
-    scope.observedAtEpochSeconds,
-  );
-  return filterByIntelligenceRank(recent, getModel, filters.rank, scope.rankingModels);
+  const recent = filterByReleaseRecency(controlled, getModel, filters.days, observedAtEpochSeconds);
+  return filterByIntelligenceRank(recent, getModel, filters.rank);
+}
+
+/**
+ * The filters that each exclude `model` on its own, named as a sentence names them: "provider", "cost", or "release recency".
+ * The rank limit is never among them, since it keeps the strongest of whatever the others admit.
+ */
+export function hidingFilters(
+  model: ModelAtlasModel,
+  filters: GlobalModelFilters,
+  observedAtEpochSeconds: number | null,
+): string[] {
+  return [
+    filters.provider.length > 0 && !filters.provider.includes(providerIdentityKey(model.provider))
+      ? "provider"
+      : null,
+    isWithinCost(model, filters["max-cost"]) ? null : "cost",
+    filters.days === "all" || isReleasedWithinDays(model, observedAtEpochSeconds, filters.days)
+      ? null
+      : "release recency",
+  ].filter((name) => name != null);
 }
 
 function filterByModelQuery<T>(
@@ -93,7 +103,6 @@ export function providerOptions(models: ModelAtlasModel[]): ProviderOption[] {
     const option = optionsBySlug.get(slug) ?? {
       slug,
       label: providerDisplayName(model),
-      count: 0,
       modelKeys: new Set(),
       bestScoreByModel: new Map(),
     };
@@ -106,11 +115,13 @@ export function providerOptions(models: ModelAtlasModel[]): ProviderOption[] {
         model.scores.intelligence_score,
       ),
     );
-    option.count = option.modelKeys.size;
     optionsBySlug.set(slug, option);
   }
   const providerShortlist = [...optionsBySlug.values()]
-    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label))
+    .sort(
+      (left, right) =>
+        right.modelKeys.size - left.modelKeys.size || left.label.localeCompare(right.label),
+    )
     .slice(0, PROVIDER_FILTER_LIMIT);
 
   return providerShortlist
@@ -121,14 +132,35 @@ export function providerOptions(models: ModelAtlasModel[]): ProviderOption[] {
     .sort(
       (left, right) =>
         right.orderScore - left.orderScore ||
-        right.count - left.count ||
+        right.modelKeys.size - left.modelKeys.size ||
         left.label.localeCompare(right.label),
     )
-    .map((option) => ({
-      slug: option.slug,
-      label: option.label,
-      count: option.count,
-    }));
+    .map((option) => ({ slug: option.slug, label: option.label }));
+}
+
+/**
+ * How many model families of each provider, keyed by provider slug, the search, cost, and release recency filters admit.
+ * The provider choice and the rank limit are left out: the counts guide the one, and the other caps the combined list rather than any provider's share of it.
+ */
+export function providerModelCounts(
+  models: readonly ModelAtlasModel[],
+  filters: GlobalModelFilters,
+  observedAtEpochSeconds: number | null,
+): Map<string, number> {
+  const families = new Map<string, Set<string>>();
+  const admitted = filterByGlobalModelFilters(
+    modelsForVariantDisplay(models, true),
+    (model) => model,
+    { ...filters, provider: [], rank: "all" },
+    observedAtEpochSeconds,
+  );
+  for (const model of admitted) {
+    const slug = providerIdentityKey(model.provider);
+    const keys = families.get(slug) ?? new Set<string>();
+    keys.add(canonicalModelKey(model));
+    families.set(slug, keys);
+  }
+  return new Map([...families].map(([slug, keys]) => [slug, keys.size]));
 }
 
 /** Retain canonical model families released within the selected UTC-day window. */
@@ -149,19 +181,18 @@ function filterByReleaseRecency<T>(
   return items.filter((item) => selectedModels.has(canonicalModelKey(getModel(item))));
 }
 
-/** Filter by global Intelligence rank among the families the dashboard can show, retaining every variant in an eligible family. */
+/** Keep the families with the `rankFilter` highest Intelligence scores among `items`, each family at its strongest item and ties at the cutoff kept, retaining every item of a kept family. */
 function filterByIntelligenceRank<T>(
   items: T[],
   getModel: (item: T) => ModelAtlasModel,
   rankFilter: ModelRankFilter,
-  rankingModels: readonly ModelAtlasModel[],
 ) {
   if (rankFilter === "all") {
     return items;
   }
   const bestScoreByModel = new Map<string, number>();
-  for (const model of rankingModels) {
-    if (modelDisplayExclusion(model) != null) continue;
+  for (const item of items) {
+    const model = getModel(item);
     const modelKey = canonicalModelKey(model);
     bestScoreByModel.set(
       modelKey,
@@ -211,9 +242,13 @@ function modelMatchesControls(
   maxCost: CostFilter,
   providerKeys: ReadonlySet<string> | null,
 ) {
-  if (providerKeys != null && !providerKeys.has(providerIdentityKey(model.provider))) {
-    return false;
-  }
+  return (
+    (providerKeys == null || providerKeys.has(providerIdentityKey(model.provider))) &&
+    isWithinCost(model, maxCost)
+  );
+}
+
+function isWithinCost(model: ModelAtlasModel, maxCost: CostFilter) {
   if (maxCost === "all") {
     return true;
   }

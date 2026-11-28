@@ -1,4 +1,4 @@
-/** The hero's populations: which models hold the register's frontier roles, and how the displayed models become stars in the frontier sky. */
+/** The hero's populations: which models hold the register's frontier roles across the whole snapshot, and how the filtered models, with the register's own, become stars in the frontier sky. */
 
 import { canonicalModelKey } from "../../../src/model-atlas/identity/normalization";
 import { providerIdentityKey } from "../../../src/model-atlas/identity/provider";
@@ -17,31 +17,29 @@ import type { SkyStar } from "./sky-scene";
 
 const ROLE_LIST = new Intl.ListFormat("en", { style: "short", type: "conjunction" });
 
+/** `models` are the stars the dashboard's filters admit; `referenceModels` is the whole snapshot, which places every star and fills the register. */
 export type SignaturePopulation = {
   models: ModelAtlasModel[];
-  paretoModels: ModelAtlasModel[];
   referenceModels: ModelAtlasModel[];
 };
 
 /** Expanded variants are drawn as filtered, while a collapsed row stands for every variant of its family, so the sky picks each family's strongest variant itself. */
 export function signaturePopulation({
   shownModels,
-  paretoCandidates,
   referenceModels,
   showVariants,
 }: {
   shownModels: readonly ModelAtlasModel[];
-  paretoCandidates: readonly ModelAtlasModel[];
   referenceModels: ModelAtlasModel[];
   showVariants: boolean;
 }): SignaturePopulation {
   const shown = shownModels
     .filter(isNamedAndScored)
     .sort((left, right) => right.scores.intelligence_score - left.scores.intelligence_score);
-  const placeable = referenceModels.filter(isNamedAndScored);
   return {
-    models: showVariants ? shown : modelsInFamilies(placeable, shown),
-    paretoModels: modelsInFamilies(placeable, paretoCandidates),
+    models: showVariants
+      ? shown
+      : modelsInFamilies(referenceModels.filter(isNamedAndScored), shown),
     referenceModels,
   };
 }
@@ -82,6 +80,7 @@ type SignatureModel = {
 
 /**
  * Each displayed model family becomes one star: release date runs across the sky, and Intelligence sets height and brightness.
+ * The register's families, keyed in `frontierNames`, shine whatever the filters hide, so every role points at its named star.
  *
  * Positions are scaled across the full reference population, so filters remove stars without moving the rest and a lone model keeps its true place.
  */
@@ -90,7 +89,12 @@ export function signatureStars(
   referenceModels: ModelAtlasModel[],
   frontierNames: ReadonlyMap<string, string>,
 ): SkyStar[] {
-  const dated = datedModels(models);
+  const shownFamilies = new Set(models.map(canonicalModelKey));
+  const hiddenFrontier = referenceModels.filter((model) => {
+    const family = canonicalModelKey(model);
+    return frontierNames.has(family) && !shownFamilies.has(family);
+  });
+  const dated = datedModels([...models, ...hiddenFrontier]);
   const reference = datedModels(referenceModels);
   if (dated.length === 0 || reference.length === 0) return [];
   // Release order rather than raw dates spreads the crowded recent years across the sky.
@@ -124,20 +128,14 @@ function datedModels(models: ModelAtlasModel[]) {
 }
 
 /**
- * Choose the register's role holders: leaders among the shown models, and Pareto picks from candidates the recency and rank filters do not limit, Pareto Value only above the reference population's median Intelligence.
+ * Choose the register's role holders across the whole snapshot, whatever the dashboard's filters show, Pareto Value only above the median Intelligence.
  * A role with no holder goes to the next unclaimed top-five Intelligence model, except the Pareto roles, which are left out.
  */
-export function signatureModels({
-  models,
-  paretoModels,
-  referenceModels,
-}: SignaturePopulation): SignatureModel[] {
-  const variants = modelsForVariantDisplay(models, true);
+export function signatureModels(referenceModels: ModelAtlasModel[]): SignatureModel[] {
+  const variants = modelsForVariantDisplay(referenceModels.filter(isNamedAndScored), true);
   const baseModels = collapsedModels(variants);
-  const valueModels = intelligenceValueModels(paretoModels);
-  const medianIntelligence = medianOfFinite(
-    intelligenceValueModels(referenceModels).map(intelligenceScore),
-  );
+  const valueModels = intelligenceValueModels(referenceModels);
+  const medianIntelligence = medianOfFinite(valueModels.map(intelligenceScore));
   const frontier = paretoFrontier(valueModels, {
     x: { get: (model) => Number(model.scores.value_score), goal: "maximize" },
     y: { get: intelligenceScore, goal: "maximize" },

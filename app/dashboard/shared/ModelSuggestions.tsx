@@ -51,10 +51,7 @@ export function modelSuggestions(
   const query = filters.q.trim().toLocaleLowerCase("en");
   const exact = (model: ModelAtlasModel) =>
     model.id?.toLocaleLowerCase("en") === query || model.name?.toLocaleLowerCase("en") === query;
-  return filterByGlobalModelFilters(collapsedModels(models), (model) => model, filters, {
-    observedAtEpochSeconds: fetchedAt,
-    rankingModels: models,
-  })
+  return filterByGlobalModelFilters(collapsedModels(models), (model) => model, filters, fetchedAt)
     .sort(
       (left, right) =>
         Number(exact(right)) - Number(exact(left)) ||

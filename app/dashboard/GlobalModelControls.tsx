@@ -16,17 +16,28 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { type CSSProperties, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import type { ModelAtlasModel } from "../../src/model-atlas/stats/types";
 import { matchingProfileModelCount, sameProfileFilters, useModelProfiles } from "./model-profiles";
 import { openModelSheet } from "./model-sheet/open";
 import { regionElement } from "./research-index";
 import { Checklist } from "./shared/Checklist";
+import { modelName } from "./shared/model-display";
 import {
   costFilterOptions,
   type GlobalModelFilters,
+  hidingFilters,
   modelRankFilterOptions,
+  providerModelCounts,
   type ProviderOption,
   recencyFilterOptions,
 } from "./shared/model-filters";
@@ -34,9 +45,11 @@ import {
   ModelSuggestionList,
   modelSuggestionRow,
   modelSuggestions,
+  ModelSuggestionStatus,
   useModelSuggestions,
 } from "./shared/ModelSuggestions";
 import { providerLogo } from "./shared/provider-theme";
+import { hasSearchQuery } from "./shared/search";
 import { DEFAULT_GLOBAL_MODEL_FILTERS } from "./url-state";
 import { updateDashboardUrl, useUrlState } from "./use-url-state";
 
@@ -49,6 +62,7 @@ const MENU_WIDTH = 380;
 const MENU_GUTTER = 8;
 // A pinned rail keeps its search this close to the viewport top; anywhere lower, the rail has not reached the top yet.
 const PINNED_SEARCH_TOP = 64;
+const FILTER_LIST = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
  * Focus the rail's model search from anywhere, selecting any current query so typing replaces it.
@@ -118,6 +132,27 @@ export function GlobalModelControls({
     () => modelSuggestions(models, filters, fetchedAt),
     [models, fetchedAt, filters],
   );
+  // A search the other filters empty names its strongest match and what hides it, so an empty view never reads as a missing model.
+  const searchStatus = useMemo(() => {
+    if (suggestions.length > 0 || !hasSearchQuery(filters.q)) return null;
+    const [hidden] = modelSuggestions(
+      models,
+      { q: filters.q, provider: [], "max-cost": "all", rank: "all", days: "all" },
+      fetchedAt,
+    );
+    if (hidden == null) return "No model matches.";
+    const hiding = hidingFilters(hidden, filters, fetchedAt);
+    return `${modelName(hidden)} is hidden by the ${FILTER_LIST.format(hiding)} ${hiding.length > 1 ? "filters" : "filter"}.`;
+  }, [suggestions, models, filters, fetchedAt]);
+  // The provider list counts each lab's models that the search and the other filters admit, from a deferred copy so typing never waits on another search pass.
+  const countedFilters = useDeferredValue(filters);
+  const providers = useMemo(() => {
+    const counts = providerModelCounts(models, countedFilters, fetchedAt);
+    return providerChoices.map((provider) => ({
+      ...provider,
+      count: counts.get(provider.slug) ?? 0,
+    }));
+  }, [providerChoices, models, countedFilters, fetchedAt]);
   // A suggestion opens its collapsed model's sheet and leaves the search, and so the filtered views, as typed.
   const suggestion = useModelSuggestions(MODEL_SUGGESTIONS_ID, suggestions, (model) =>
     openModelSheet({ ...model, reasoning_effort: null }),
@@ -258,6 +293,8 @@ export function GlobalModelControls({
         </label>
         {suggestion.listOpen ? (
           <ModelSuggestionList {...suggestion.listProps} describe={modelSuggestionRow} />
+        ) : suggestion.open && searchStatus != null ? (
+          <ModelSuggestionStatus>{searchStatus}</ModelSuggestionStatus>
         ) : null}
       </div>
       <button
@@ -494,7 +531,7 @@ export function GlobalModelControls({
                 onSelect={(value) => apply({ ...filters, days: value })}
               />
               <FilterTrack
-                label="Model rank (top)"
+                label="Top by Intelligence"
                 options={modelRankFilterOptions}
                 selected={filters.rank}
                 format={(value) => (value === "all" ? "All" : String(value))}
@@ -503,7 +540,7 @@ export function GlobalModelControls({
             </div>
             <div className={styles.providers}>
               <Checklist
-                items={providerChoices}
+                items={providers}
                 itemKey={(provider) => provider.slug}
                 name={{
                   label: "Provider",

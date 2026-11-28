@@ -43,11 +43,11 @@ export const ModelSignature = memo(function ModelSignature(population: Signature
   const [placement, setPlacement] = useState<{ horizon: number; sink: number } | null>(null);
   const signatureModelRows = useMemo(
     () =>
-      signatureModels(population).map((model) => ({
+      signatureModels(population.referenceModels).map((model) => ({
         ...model,
         metric: selectionMetricPresentation(model.metric),
       })),
-    [population.models, population.paretoModels, population.referenceModels],
+    [population.referenceModels],
   );
   const stars = useMemo(
     () =>
@@ -108,7 +108,7 @@ export const ModelSignature = memo(function ModelSignature(population: Signature
         horizon={placement?.horizon ?? null}
         heroRef={heroRef}
         onSelectStar={(family) => {
-          const model = population.models.find(
+          const model = population.referenceModels.find(
             (candidate) => canonicalModelKey(candidate) === family,
           );
           if (model != null) openModelSheet({ ...model, reasoning_effort: null });

@@ -1,4 +1,4 @@
-/** Verify model search boundaries, wildcard alternatives, and relevance before global provider and cost filters. */
+/** Verify model search boundaries, wildcard alternatives, and relevance before global provider and cost filters, and the rank limit over what those filters admit. */
 
 import assert from "node:assert/strict";
 
@@ -120,26 +120,25 @@ const models = [
 ];
 // The fixtures carry no release dates, so these checks look across every date.
 const everyDate: GlobalModelFilters = { ...DEFAULT_GLOBAL_MODEL_FILTERS, days: "all" };
-const scope = { observedAtEpochSeconds: null, rankingModels: models };
 for (const filters of [
   { ...everyDate, q: "mini", provider: ["google"] },
   { ...everyDate, q: "mini", "max-cost": 1 },
 ]) {
   assert.deepEqual(
-    filterByGlobalModelFilters(models, (model) => model, filters, scope),
+    filterByGlobalModelFilters(models, (model) => model, filters, null),
     [],
   );
   const rows = models.map((model) => ({ model }));
   assert.deepEqual(
-    filterByGlobalModelFilters(rows, (row) => row.model, filters, scope),
+    filterByGlobalModelFilters(rows, (row) => row.model, filters, null),
     [],
   );
 }
 
-// A family the dashboard never shows cannot take a Top-N slot from one it does.
+// Top N keeps the strongest N of what the other filters admit, not those of them that rank in the whole snapshot's top N.
 const rankedModels = Array.from({ length: 31 }, (_, index) => ({
-  ...minimalModelAtlasModel({ id: `openai/gpt-${index}`, name: `GPT-${index}` }),
-  provider: "OpenAI",
+  ...minimalModelAtlasModel({ id: `lab/model-${index}`, name: `Model ${index}` }),
+  provider: index % 2 === 0 ? "OpenAI" : "Google",
   scores: {
     intelligence_score: 50 - index,
     agentic_score: 50,
@@ -147,17 +146,12 @@ const rankedModels = Array.from({ length: 31 }, (_, index) => ({
     value_score: null,
   },
 }));
-const hiddenModel = {
-  ...minimalModelAtlasModel({ id: "openai/gpt-6-pro", name: "GPT-6 Pro" }),
-  provider: "OpenAI",
-  scores: { intelligence_score: 99, agentic_score: 99, speed_score: null, value_score: null },
-};
 assert.deepEqual(
   filterByGlobalModelFilters(
     rankedModels,
     (model) => model,
-    { ...everyDate, rank: 30 },
-    { observedAtEpochSeconds: null, rankingModels: [hiddenModel, ...rankedModels] },
+    { ...everyDate, provider: ["google"], rank: 10 },
+    null,
   ),
-  rankedModels.slice(0, 30),
+  rankedModels.filter((_, index) => index % 2 === 1).slice(0, 10),
 );

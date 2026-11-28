@@ -70,16 +70,10 @@ export function DashboardLeaderboard({
     [deferredShowVariants, payload],
   );
 
-  const filterScope = useMemo(
-    () => ({
-      observedAtEpochSeconds: payload?.fetched_at_epoch_seconds ?? null,
-      rankingModels: payload?.models ?? [],
-    }),
-    [payload],
-  );
+  const observedAt = payload?.fetched_at_epoch_seconds ?? null;
   const admittedRows = useMemo(
-    () => filterByGlobalModelFilters(tableRows, (row) => row.model, deferredFilters, filterScope),
-    [tableRows, deferredFilters, filterScope],
+    () => filterByGlobalModelFilters(tableRows, (row) => row.model, deferredFilters, observedAt),
+    [tableRows, deferredFilters, observedAt],
   );
   const rowDocuments = useMemo(
     () => admittedRows.map((row) => modelSearchDocument(row, row.model)),
@@ -127,7 +121,7 @@ export function DashboardLeaderboard({
       leaderboardRows(payload, !deferredShowVariants),
       (row) => row.model,
       deferredFilters,
-      filterScope,
+      observedAt,
     );
     return hasSearchQuery(modelQuery)
       ? filterSearchDocuments(
@@ -135,7 +129,7 @@ export function DashboardLeaderboard({
           rows.map((row) => modelSearchDocument(row, row.model)),
         )
       : rows;
-  }, [payload, deferredShowVariants, deferredFilters, filterScope, modelQuery]);
+  }, [payload, deferredShowVariants, deferredFilters, observedAt, modelQuery]);
   const effortOptions = useMemo(
     () => effortChoices(deferredShowVariants ? filteredRows : otherViewRows),
     [deferredShowVariants, filteredRows, otherViewRows],
