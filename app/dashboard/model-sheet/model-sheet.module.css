@@ -30,6 +30,7 @@
 /* A comparison widens the plane so both models keep the single sheet's tracks and meters. */
 .sheet[data-compare] {
   --sheet-label: 150px;
+  --benchmark-value: 68px;
   width: min(880px, calc(100vw - 2 * var(--sheet-inset)));
 }
 
@@ -88,25 +89,19 @@
   white-space: normal;
 }
 
-/* A comparison's benchmark rows carry a value per model, so they need the wider columns of two. */
+/* A comparison's benchmark rows carry a value per model, so they need the wider columns of two, set further apart than a row's own cells so one column's stars never read as the next column's. */
 .sheet[data-compare][data-capture-layout="artifact"] .benchmarks {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 72px;
 }
 
-/* In those columns the name and the centre line share the room the results leave, so long names stay whole instead of stopping at the plane's label column; the tally and each group's heading keep their counts over the first column's results, a heading's rule still running the card's width. */
-.sheet[data-capture-layout="artifact"] .leans .leanRow {
-  grid-template-columns:
-    minmax(0, 1fr) var(--benchmark-value) minmax(0, 1fr)
-    var(--benchmark-value);
+/* In those columns the name keeps a column a little wider than the plane's, a longer name wrapping, and the two models share the rest, so each value stays near its name; the tally and each group's heading keep their counts over the first column's results, a heading's rule still running the card's width. */
+.sheet[data-capture-layout="artifact"] .compared .comparedRow {
+  grid-template-columns: 224px repeat(2, minmax(0, 1fr));
 }
 
-.sheet[data-capture-layout="artifact"] .leans :is(.leanTally, .leanHead) {
-  padding-right: calc(50% + 20px);
-}
-
-/* The card leaves the toggle and the actions out, so their row folds into the empty label cell beside the names. */
-.sheet[data-compare][data-capture-layout="artifact"] .compareControls {
-  grid-column: auto;
+.sheet[data-capture-layout="artifact"] .compared :is(.compareTally, .compareHead) {
+  padding-right: calc(50% + 36px);
 }
 
 @keyframes sheet-enter {
@@ -142,12 +137,26 @@
   grid-template-columns: var(--sheet-columns);
 }
 
-.headEntry {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 12px;
+/* A comparison sets each identity over its own column, past the label column. */
+.sheet[data-compare] .head > .identity {
+  grid-column: 2;
+}
+
+.sheet[data-compare] .head > .identity + .identity {
+  grid-column: 3;
+}
+
+/* The head opens with one row of controls in every state: the compare search at its start, a comparison's own controls after it, and the sheet's actions at its end. */
+.headControls {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
+}
+
+.headControls .actions {
+  margin-left: auto;
 }
 
 .identity {
@@ -175,28 +184,6 @@
 
 .kicker {
   margin: 0 0 4px;
-}
-
-.compareControls {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  min-width: 0;
-}
-
-/* A comparison gives the Compare toggle a row of its own, which the other actions share in the single sheet's top-right corner, so the names below keep their places over the value columns and their columns' full width. */
-.sheet[data-compare] .compareControls {
-  grid-column: 1 / -1;
-}
-
-.sheet[data-compare] .compareControls + .headEntry {
-  grid-column: 2;
-}
-
-.compareActions {
-  position: absolute;
-  top: var(--sheet-pad);
-  right: var(--sheet-pad);
 }
 
 /* The name reads at the readout size shared with the Timeline's catalogue entry. */
@@ -263,10 +250,6 @@
   outline-offset: 2px;
 }
 
-.compareControls .compareToggle {
-  margin-left: -8px;
-}
-
 .notice {
   margin: 0;
   padding: var(--sheet-pad);
@@ -280,14 +263,16 @@
   font-size: 13px;
 }
 
-/* A waiting comparison's search reads as the rail's model search, on a ruled field the width of the head. */
+/* The compare search reads as the rail's model search, on a ruled field that gives way to the controls beside it; its suggestions hang from it at a width that holds a model's name and score however far the field has narrowed. */
 .compareSearch {
-  display: grid;
-  gap: 6px;
+  position: relative;
+  flex: 0 1 300px;
+  min-width: 0;
+  margin-right: 4px;
 }
 
-.compareQuery {
-  position: relative;
+.compareSearch :global([role="listbox"]) {
+  width: max(100%, min(300px, calc(100vw - 2 * var(--sheet-inset) - 2 * var(--sheet-pad))));
 }
 
 .compareField {
@@ -457,6 +442,7 @@
 
 .scoreValue,
 .ratios strong,
+.amounts strong,
 .benchmarks strong {
   font-family: var(--font-mono);
   font-size: var(--type-data-size);
@@ -504,6 +490,7 @@
 }
 
 .ratios :global(.ratio-track),
+.amounts :global(.ratio-track),
 .benchmarks :global(.ratio-track) {
   width: 100%;
   margin: 0;
@@ -812,8 +799,9 @@
   grid-template-columns: 42px 44px minmax(40px, 1fr) 40px 50px;
 }
 
+/* The value column holds a price as well as a ratio, so the ratio rows and the price and speed rows beneath them share one right edge and one track. */
 .sheet[data-compare] .ratioCell {
-  grid-template-columns: 52px 44px minmax(60px, 1fr);
+  grid-template-columns: 60px 44px minmax(60px, 1fr);
 }
 
 .delta {
@@ -827,6 +815,10 @@
 
 .fact dd .delta {
   margin-left: 8px;
+}
+
+.fact dd.ratioCell .delta {
+  margin-left: 0;
 }
 
 /* A comparison keeps each row's better value in full ink with its meter lit and steps the other back, so each column's wins read at a glance. */
@@ -897,35 +889,57 @@
 }
 
 .benchmarkName :global(.column-weights-chip),
-.leanHead :global(.column-weights-chip) {
+.compareHead :global(.column-weights-chip) {
   margin-right: 8px;
   vertical-align: -2px;
 }
 
-/* A comparison's benchmark rows, their group headings, and the tally above them share one grid: the name, the first model's result, the centre line a lead's bar grows from, and the second model's result. The name's column runs wider than the sheet's label column, which a benchmark's name outgrows where a score's does not. */
-.leans .leanRow {
-  display: grid;
-  grid-template-columns:
-    calc(var(--sheet-label) + 40px) var(--benchmark-value) minmax(0, 1fr)
-    var(--benchmark-value);
-  align-items: center;
-  gap: 10px;
+/* A comparison's benchmark rows, their group headings, and the tally above them share one grid: the name, then a cell per model, the two cells meeting at the row's centre. The name's column runs wider than the sheet's label column, which a benchmark's name outgrows where a score's does not. */
+.compared {
+  --compare-margin: 44px;
+  --compare-gap: 8px;
 }
 
-.leanArrange {
+.compared .comparedRow {
+  display: grid;
+  grid-template-columns: calc(var(--sheet-label) + 40px) repeat(2, minmax(0, 1fr));
+  align-items: center;
+}
+
+/* The two cells meet at the row's centre with only their own padding between them, whatever gap the sheet's other rows and headings take; the name alone stands off from the first. */
+.sheet[data-compare] .compared .comparedRow {
+  gap: 0;
+}
+
+.compared .comparedRow > :first-child {
+  margin-right: 10px;
+}
+
+/* The first model's cell reads value, margin, track toward the row's centre, and the second mirrors it outward from there, so each track starts at the centre and its star sits further out the higher the result. A gap alone parts the two tracks: a line down the centre would split the list, and the image's two columns of rows, into more columns than it has. */
+.compared .benchmarkCell {
+  grid-template-columns: var(--benchmark-value) var(--compare-margin) minmax(24px, 1fr);
+  gap: var(--compare-gap);
+  padding-right: 10px;
+}
+
+.compared .benchmarkCell[data-side="first"] > :global(:is(.score-meter, .ratio-track)) {
+  transform: scaleX(-1);
+}
+
+.compared .benchmarkCell[data-side="second"] {
+  grid-template-columns: minmax(24px, 1fr) var(--benchmark-value) var(--compare-margin);
+  padding: 0 0 0 10px;
+}
+
+.compareArrange {
   margin: -4px 0 6px -6px;
 }
 
-.leanTally {
+.compareTally {
   margin: 0 0 14px;
 }
 
-/* The tally's bars carry no margins, so they take the whole of each half. */
-.leanTally .lean {
-  --lean-room: 0px;
-}
-
-.leanTally > :first-child {
+.compareTally > :first-child {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: var(--type-caption-size);
@@ -934,84 +948,41 @@
   text-transform: uppercase;
 }
 
-.leanCount {
+/* A count sits over its model's values, sharing their right edge. */
+.compareCount {
+  width: var(--benchmark-value);
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-.leanTally .leanCount {
+.compareCount[data-side="second"] {
+  justify-self: end;
+  margin-right: calc(var(--compare-margin) + var(--compare-gap));
+}
+
+.compareTally .compareCount {
   font-family: var(--font-mono);
   font-size: var(--type-data-size);
   font-weight: 700;
 }
 
-/* The trailing result, a missing one, and the smaller count step back, as a comparison's other rows do. */
-.leans strong:is([data-lead="worse"], [data-none]),
-.leanCount[data-behind] {
+/* A missing result and the smaller count step back, as a row's trailing result does. */
+.compared [data-none] > strong,
+.compareCount[data-behind] {
   color: var(--faint);
   font-weight: 500;
 }
 
 /* A heading with no counts runs the row's width, so a model's name stays on one line. */
-.leanHead > :only-child {
+.compareHead > :only-child {
   grid-column: 1 / -1;
 }
 
-.leanNoChip {
+.noChip {
   display: inline-block;
   width: 14px;
   margin-right: 8px;
-}
-
-/* The centre line runs unbroken down a group's rows, over each row's rule. */
-.lean {
-  --lean-room: 48px;
-  position: relative;
-  align-self: stretch;
-  min-height: 30px;
-}
-
-.lean::before {
-  position: absolute;
-  top: 0;
-  bottom: -1px;
-  left: 50%;
-  width: 1px;
-  background: var(--line-strong);
-  content: "";
-}
-
-/* A bar fills its half of the line, less the room its margin takes past it, in proportion to its lead; a lead too small to draw keeps a stub, so the side it leans to still reads. */
-.leanBar,
-.leanMargin {
-  --lean-length: max(2px, var(--lean) * (50% - var(--lean-room)));
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.leanBar {
-  width: var(--lean-length);
-  height: 4px;
-  background: var(--lean-color, var(--ink));
-}
-
-.leanBar[data-side="first"] {
-  right: 50%;
-}
-
-/* The second model's bar starts past the line, so the line still parts two bars of one lab's colour. */
-.leanBar[data-side="second"] {
-  left: calc(50% + 1px);
-}
-
-.leanMargin[data-side="first"] {
-  right: calc(50% + var(--lean-length) + 6px);
-}
-
-.leanMargin[data-side="second"] {
-  left: calc(50% + var(--lean-length) + 6px);
 }
 
 .note {
@@ -1253,23 +1224,22 @@
     gap: 6px;
   }
 
-  /* A comparison's benchmark rows give the name a line of its own, so the centre line keeps the room its bars need. */
-  .leans .leanRow {
-    grid-template-columns: var(--benchmark-value) minmax(0, 1fr) var(--benchmark-value);
-    row-gap: 0;
+  /* A comparison's benchmark rows give the name a line of its own, so each model's cell keeps room for its star. */
+  .compared .comparedRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .leans .leanRow > :first-child {
+  .compared .comparedRow > :first-child {
     grid-column: 1 / -1;
+    margin-right: 0;
   }
 
-  .leans li.leanRow {
+  .compared li.comparedRow {
     padding-top: 7px;
   }
 
-  .lean {
-    --lean-room: 44px;
-    min-height: 24px;
+  .compared .benchmarkCell {
+    min-height: 26px;
   }
 }
 
@@ -1279,23 +1249,6 @@
     --sheet-label: clamp(96px, 28vw, 104px);
   }
 
-  /* On phones the single sheet's actions take their own row above the identity, Compare at its start and the rest at its end as in a comparison, so the name and slug keep the sheet's full width. */
-  .sheet:not([data-compare]) .headEntry {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 2px;
-  }
-
-  .sheet:not([data-compare]) .headEntry > .actions {
-    order: -1;
-    margin-top: -8px;
-  }
-
-  .sheet:not([data-compare]) .headEntry > .actions > .compareToggle {
-    align-self: center;
-    margin-right: auto;
-    margin-left: -8px;
-  }
-
   /* A phone's sheet runs to the screen's foot, so no strip of the page shows beneath it, and its last rows clear the home indicator. */
   .sheet {
     bottom: 0;
@@ -1303,28 +1256,32 @@
     border-bottom: 0;
   }
 
-  /* Once the evidence scrolls, the single sheet's head folds to one line of mark, name, and actions; the kicker and slug step aside and Compare waits at the top. The height it gives up stays as margin, so the evidence never jumps, and the sheet skips scroll anchoring, which would otherwise pull the scroll back to the top as the head folds. */
+  /* Once the evidence scrolls, the single sheet's head folds to one line of mark, name, and actions; the kicker, the slug, and the compare search step aside until the top. The height it gives up stays as margin, so the evidence never jumps, and the sheet skips scroll anchoring, which would otherwise pull the scroll back to the top as the head folds. */
   .sheet:not([data-compare]) {
     overflow-anchor: none;
   }
 
   .sheet:not([data-compare]) .head[data-folded] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: 6px;
     margin-bottom: var(--head-fold);
     padding-block: 8px;
   }
 
-  .sheet:not([data-compare]) .head[data-folded] .headEntry {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
+  .sheet:not([data-compare]) .head[data-folded] .headControls {
+    grid-column: 2;
+    order: 1;
   }
 
-  .sheet:not([data-compare]) .head[data-folded] .actions {
-    order: 0;
-    margin-top: 0;
+  .sheet:not([data-compare])
+    .head[data-folded]
+    :is(.compareSearch, .compareToggle, .kicker, .slug) {
+    display: none;
   }
 
-  .sheet:not([data-compare]) .head[data-folded] :is(.compareToggle, .kicker, .slug) {
+  /* A comparison's controls leave the search what room they can: Compare keeps its mark and its star and drops its word. */
+  .sheet[data-compare] .compareToggle span {
     display: none;
   }
 

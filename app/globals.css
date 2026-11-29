@@ -974,6 +974,57 @@ tbody tr.model-row[data-sheet-open] td:first-child {
   outline-offset: 2px;
 }
 
+/* A row's compare control waits at the model column's trailing edge until its row is pointed at or it holds focus, on the cell's own ground so a long name ends under it; the kept model's stays, lit by the selection star. A touch screen has no pointer to reveal it, so a comparison starts from the sheet's search there. */
+.model-compare {
+  --selection-star-bottom: 1px;
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: inherit;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.model-compare svg {
+  width: 15px;
+  height: 15px;
+}
+
+.model-row:hover .model-compare,
+.model-compare:focus-visible,
+.model-compare[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.model-compare:hover,
+.model-compare[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.model-compare:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+@media (hover: none) {
+  .model-compare:not([aria-pressed="true"]) {
+    display: none;
+  }
+}
+
+/* The kept row's slug gives way to what to do next, in full ink. */
+.id[data-compare-hint] {
+  color: var(--ink);
+}
+
 .loading-row {
   pointer-events: none;
 }

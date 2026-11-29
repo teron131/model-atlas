@@ -1,12 +1,21 @@
 /** Leaderboard rows and their cells, plus the loading, empty, and image-export rows: a row opens its model sheet on click, draws its full cells only while near the viewport or focused, and hides display-only name tokens such as "preview". */
 
+import { Columns2 } from "lucide-react";
 import { type CSSProperties, memo, useLayoutEffect, useRef, useState } from "react";
 
 import { communityPlaceLabel } from "../../../src/model-atlas/community/catalog";
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
 import { ModalityIcons, RatioTrack, scoreMeterStyle } from "../../shared/DashboardMarks";
-import { formatResourceRatio, isDrawableRatio } from "../../shared/resource-ratio-display";
-import { openModelSheet, openModelSheetChanges } from "../model-sheet/open";
+import {
+  columnMedianNote,
+  formatResourceRatio,
+  isDrawableRatio,
+} from "../../shared/resource-ratio-display";
+import {
+  chooseModelSheetComparison,
+  openModelSheet,
+  openModelSheetChanges,
+} from "../model-sheet/open";
 import { modelName } from "../shared/model-display";
 import { providerBrandColor } from "../shared/provider-theme";
 import { ProviderLogo } from "../shared/ProviderLogo";
@@ -113,6 +122,9 @@ function LoadingRow({
   );
 }
 
+/** A row kept for comparison: `waiting` until another model opens beside it, `compared` once one has. */
+export type KeptForComparison = "waiting" | "compared";
+
 /**
  * A `detailed` row draws every visible column, and so does a row holding keyboard focus, so a focused control is never removed by scrolling.
  * Otherwise the row keeps its rank and model, so it holds its height, stays findable by name, and still opens its model sheet, and leaves the remaining columns as one empty cell until it scrolls near the table's viewport.
@@ -123,6 +135,7 @@ export const ModelRow = memo(function ModelRow({
   ruledColumnKeySet,
   scoreStrip,
   sheetOpen,
+  kept,
   detailed,
 }: {
   rowData: TableRow;
@@ -130,6 +143,7 @@ export const ModelRow = memo(function ModelRow({
   ruledColumnKeySet: ReadonlySet<TableColumnKey>;
   scoreStrip: boolean;
   sheetOpen: boolean;
+  kept: KeptForComparison | undefined;
   detailed: boolean;
 }) {
   const model = rowData.model;
@@ -167,6 +181,7 @@ export const ModelRow = memo(function ModelRow({
         visibleColumnKeySet={drawsEveryColumn ? visibleColumnKeySet : NO_COLUMN_KEYS}
         ruledColumnKeySet={ruledColumnKeySet}
         opensSheet
+        kept={kept}
         scoreStrip={scoreStrip}
       />
       {drawsEveryColumn ? (
@@ -250,12 +265,14 @@ function ModelScoreCells({
   visibleColumnKeySet,
   ruledColumnKeySet,
   opensSheet = false,
+  kept,
   scoreStrip = false,
 }: {
   rowData: TableRow;
   visibleColumnKeySet?: ReadonlySet<TableColumnKey>;
   ruledColumnKeySet?: ReadonlySet<TableColumnKey>;
   opensSheet?: boolean;
+  kept?: KeptForComparison;
   scoreStrip?: boolean;
 }) {
   const model = rowData.model;
@@ -282,12 +299,30 @@ function ModelScoreCells({
                 visibleName
               )}
             </div>
-            <div className="id" title={model.id ?? undefined}>
-              {visibleSlug}
-            </div>
+            {kept === "waiting" ? (
+              <div className="id" data-compare-hint>
+                Pick a model to compare
+              </div>
+            ) : (
+              <div className="id" title={model.id ?? undefined}>
+                {visibleSlug}
+              </div>
+            )}
           </div>
           {scoreStrip ? <ScoreStrip model={model} /> : null}
         </div>
+        {opensSheet ? (
+          <button
+            type="button"
+            className="model-compare selection-choice"
+            aria-pressed={kept != null}
+            aria-label={`${kept == null ? "Compare" : "Stop comparing"} ${visibleName}`}
+            title={kept == null ? "Compare" : "Stop comparing"}
+            onClick={() => chooseModelSheetComparison(model)}
+          >
+            <Columns2 aria-hidden="true" />
+          </button>
+        ) : null}
       </td>
       {scoreMetricColumns.map((column) =>
         visibleColumnKeySet == null || visibleColumnKeySet.has(column.key) ? (
@@ -578,15 +613,13 @@ function AmountCell({
   className: string;
 }) {
   const ratio = rowData.metricRatios[columnKey];
-  const median = ratio == null ? null : `${formatResourceRatio(ratio)} the column median`;
+  const median = columnMedianNote(ratio);
   return (
     <RatioCell
       ratio={ratio}
       text={text}
       className={estimated ? `${className} estimated-cell` : className}
-      title={
-        estimated ? [ESTIMATED_TITLE, median].filter(Boolean).join(" · ") : (median ?? undefined)
-      }
+      title={estimated ? [ESTIMATED_TITLE, median].filter(Boolean).join(" · ") : median}
     />
   );
 }

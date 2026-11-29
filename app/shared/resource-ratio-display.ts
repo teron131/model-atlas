@@ -14,6 +14,11 @@ export function formatResourceRatio(value: number | null | undefined): string {
   return `${value >= 10 ? value.toFixed(0) : value.toPrecision(2)}×`;
 }
 
+/** The hover note of an amount drawn on its column's median bar: the exact ratio, which the bar's fixed scale only approximates. */
+export function columnMedianNote(ratio: number | null | undefined): string | undefined {
+  return ratio == null ? undefined : `${formatResourceRatio(ratio)} the column median`;
+}
+
 /** An axis tick sits on an exact step, so it drops the zeros that two significant figures pad a measured ratio with: 0.5 → "0.5×", 1 → "1×", 20 → "20×". */
 export function formatRatioTick(value: number): string {
   return `${Number(value.toPrecision(2))}×`;

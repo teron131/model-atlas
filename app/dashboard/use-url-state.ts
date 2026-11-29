@@ -78,6 +78,11 @@ export function dashboardSectionLink(section: DashboardSection): string {
   return dashboardUrl({ ...currentState(), section }, new URL(window.location.href)).href;
 }
 
+/** A field's value as it stands now, for an event handler that decides from state it does not render. */
+export function currentUrlValue<K extends DashboardUrlKey>(key: K): DashboardUrlState[K] {
+  return readUrlValue(currentState().params, key);
+}
+
 /** Select a single serialized field so unrelated table interactions do not invalidate global graph state. */
 export function useUrlState<K extends DashboardUrlKey>(key: K, fallback?: DashboardUrlState[K]) {
   const initialSearch = useContext(InitialSearch);

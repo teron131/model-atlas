@@ -11,7 +11,11 @@ import {
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
 import { ModalityIcons, RatioTrack, ScoreMeter } from "../../shared/DashboardMarks";
 import { DomainChip, domainShares } from "../../shared/DomainShares";
-import { formatResourceRatio, isDrawableRatio } from "../../shared/resource-ratio-display";
+import {
+  columnMedianNote,
+  formatResourceRatio,
+  isDrawableRatio,
+} from "../../shared/resource-ratio-display";
 import { benchmarkLabels } from "../shared/benchmark-display";
 import { providerBrandColor } from "../shared/provider-theme";
 import {
@@ -59,15 +63,26 @@ export type BenchmarkCards = {
 // The exported card's benchmark lists take this many columns.
 const CARD_COLUMNS = 3;
 
+// Each price beside the leaderboard column that holds it, whose median its bar is drawn from.
 const PRICES: {
   label: string;
+  column: TableColumnKey;
   value: (model: ModelAtlasModel) => number | null | undefined;
   range?: (model: ModelAtlasModel) => string;
 }[] = [
-  { label: "Blended", value: (model) => model.cost?.blended_price, range: blendRange },
-  { label: "Input", value: (model) => model.cost?.weighted_input },
-  { label: "Cache read", value: (model) => model.cost?.weighted_cache_read },
-  { label: "Output", value: (model) => model.cost?.weighted_output },
+  {
+    label: "Blended",
+    column: "blend",
+    value: (model) => model.cost?.blended_price,
+    range: blendRange,
+  },
+  { label: "Input", column: "inputPrice", value: (model) => model.cost?.weighted_input },
+  {
+    label: "Cache read",
+    column: "cacheReadPrice",
+    value: (model) => model.cost?.weighted_cache_read,
+  },
+  { label: "Output", column: "outputPrice", value: (model) => model.cost?.weighted_output },
 ];
 
 function Fact({
@@ -264,19 +279,13 @@ export function Resources({ entries }: { entries: readonly SheetEntry[] }) {
                         : `${summary.benchmarkCount} measured benchmarks · ${summary.sourceCount} source measurements`
                     }
                   >
-                    <ComparedValue
+                    <BarredValue
                       text={formatResourceRatio(ratio)}
                       comparison={comparison}
                       comparing={comparing}
+                      ratio={ratio}
+                      entry={entry}
                     />
-                    {isDrawableRatio(ratio) ? (
-                      <RatioTrack
-                        ratio={ratio}
-                        color={providerBrandColor(entry.row.model.provider)}
-                      />
-                    ) : (
-                      <span />
-                    )}
                   </span>
                 );
               })}
@@ -288,15 +297,16 @@ export function Resources({ entries }: { entries: readonly SheetEntry[] }) {
         <div>
           <h4 className={styles.amountsTitle}>Price per million tokens</h4>
           <dl>
-            {PRICES.flatMap(({ label, value, range }) => {
-              const prices = models.map(value);
-              const texts = prices.map(formatCost);
+            {PRICES.flatMap(({ label, column, value, range }) => {
               const fact = (
-                <Fact
+                <Amount
                   key={label}
                   label={label}
-                  values={texts}
-                  comparisons={compareValues(prices, texts, "ascending", "proportion")}
+                  column={column}
+                  entries={entries}
+                  amounts={models.map(value)}
+                  format={formatCost}
+                  direction="ascending"
                 />
               );
               return range == null
@@ -318,22 +328,93 @@ export function Resources({ entries }: { entries: readonly SheetEntry[] }) {
         <div>
           <h4 className={styles.amountsTitle}>Speed</h4>
           <dl>
-            {speedMetricColumns.map((column) => {
-              const amounts = models.map((model) => dashboardMetricValue(model, column));
-              const texts = amounts.map((amount) => formatDashboardMetric(amount, column));
-              return (
-                <Fact
-                  key={column.key}
-                  label={column.label}
-                  values={texts}
-                  comparisons={compareValues(amounts, texts, column.direction, "proportion")}
-                />
-              );
-            })}
+            {speedMetricColumns.map((column) => (
+              <Amount
+                key={column.key}
+                label={column.label}
+                column={column.key}
+                entries={entries}
+                amounts={models.map((model) => dashboardMetricValue(model, column))}
+                format={(amount) => formatDashboardMetric(amount, column)}
+                direction={column.direction}
+              />
+            ))}
           </dl>
         </div>
       </div>
     </section>
+  );
+}
+
+/** One price or speed row. A comparison sets each model's amount on the table's bar from its column's median, as the ratio rows above it are, so the two models read against the field as well as each other; the single sheet's two short columns keep the amount alone. */
+function Amount<T>({
+  label,
+  column,
+  entries,
+  amounts,
+  format,
+  direction,
+}: {
+  label: string;
+  column: TableColumnKey;
+  entries: readonly SheetEntry[];
+  amounts: T[];
+  format: (amount: T) => string;
+  direction: SortDirection;
+}) {
+  const texts = amounts.map(format);
+  const comparisons = compareValues(amounts, texts, direction, "proportion");
+  if (entries.length === 1) return <Fact label={label} values={texts} comparisons={comparisons} />;
+  return (
+    <div className={styles.fact}>
+      <dt>{label}</dt>
+      {entries.map((entry, index) => {
+        const ratio = entry.row.metricRatios[column];
+        const comparison = comparisons[index]!;
+        return (
+          <dd
+            key={entry.slot}
+            className={styles.ratioCell}
+            data-lead={comparison.lead}
+            title={columnMedianNote(ratio)}
+          >
+            <BarredValue
+              text={texts[index]!}
+              comparison={comparison}
+              comparing
+              ratio={ratio}
+              entry={entry}
+            />
+          </dd>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A value with its margin and the table's bar from the median in its model's colour, or an empty track where the ratio cannot be drawn. */
+function BarredValue({
+  text,
+  comparison,
+  comparing,
+  ratio,
+  entry,
+}: {
+  text: string;
+  comparison: Comparison;
+  comparing: boolean;
+  ratio: number | null | undefined;
+  entry: SheetEntry;
+}) {
+  return (
+    <>
+      <ComparedValue text={text} comparison={comparison} comparing={comparing} />
+      {isDrawableRatio(ratio) ? (
+        <RatioTrack ratio={ratio} color={providerBrandColor(entry.row.model.provider)} />
+      ) : (
+        <span />
+      )}
+    </>
   );
 }
 
@@ -394,22 +475,9 @@ export function BenchmarkEvidence({ entry, cards }: { entry: SheetEntry; cards: 
                     )}
                     {label}
                   </span>
-                  <span
-                    className={styles.benchmarkCell}
-                    title={
-                      result.ratio == null
-                        ? undefined
-                        : `${formatResourceRatio(result.ratio)} the column median`
-                    }
-                  >
+                  <span className={styles.benchmarkCell} title={columnMedianNote(result.ratio)}>
                     <strong>{result.text}</strong>
-                    {result.meter != null ? (
-                      <ScoreMeter score={result.meter} color={color} />
-                    ) : result.ratio != null ? (
-                      <RatioTrack ratio={result.ratio} color={color} />
-                    ) : (
-                      <span />
-                    )}
+                    <BenchmarkTrack result={result} color={color} />
                   </span>
                 </li>
               ))}
@@ -421,19 +489,29 @@ export function BenchmarkEvidence({ entry, cards }: { entry: SheetEntry; cards: 
   );
 }
 
-/** A benchmark row's part in its card: the row asks for it under the pointer or a tap and stays lit while it is open. */
-export function cardRow(cards: BenchmarkCards, key: TableColumnKey) {
-  return {
-    "data-open": cards.open === key || undefined,
-    onMouseEnter: (event: MouseEvent<Element>) => cards.show(event, key),
-    onMouseLeave: cards.end,
-  };
+/** A benchmark result's mark: its star on the benchmark's observed range, or for an amount the table's bar from the column median, and an empty track where it has neither. */
+export function BenchmarkTrack({
+  result,
+  color,
+}: {
+  result: BenchmarkResult;
+  color: string | undefined;
+}) {
+  if (result.meter != null) return <ScoreMeter score={result.meter} color={color} />;
+  return result.ratio != null ? <RatioTrack ratio={result.ratio} color={color} /> : <span />;
 }
 
-/** A benchmark's name takes keyboard focus, which asks for the card as the pointer does on its row. */
+/** A benchmark row stays lit while its card is open. */
+export function cardRow(cards: BenchmarkCards, key: TableColumnKey) {
+  return { "data-open": cards.open === key || undefined };
+}
+
+/** A benchmark's name asks for its card under the pointer, on a tap, or with keyboard focus; the results beside it do not, so reading along a row never raises one. */
 export function cardName(cards: BenchmarkCards, key: TableColumnKey) {
   return {
     tabIndex: 0,
+    onMouseEnter: (event: MouseEvent<Element>) => cards.show(event, key),
+    onMouseLeave: cards.end,
     onFocus: (event: FocusEvent<Element>) => cards.show(event, key),
     onBlur: cards.end,
   };

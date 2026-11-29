@@ -1,6 +1,6 @@
 "use client";
 
-/** A comparison's benchmark evidence: every benchmark either model measured as one row leaning from a centre line toward the model that leads it and opening the card its leaderboard header does, with the rows arranged as the table groups them, by lead, or by label, and the leads counted per model over the whole list and over each group. */
+/** A comparison's benchmark evidence: every benchmark either model measured as one row, the two models' star tracks running outward from the row's centre to each one's value and the leader's margin, opening the card its leaderboard header does, with the rows arranged as the table groups them, by lead, or by label, and the leads counted per model over the whole list and over each group. */
 
 import type { CSSProperties, ReactNode } from "react";
 
@@ -11,7 +11,7 @@ import {
   benchmarkDisplayGroup,
 } from "../../../src/model-atlas/benchmarks/catalog";
 import { DomainChip, type DomainShare, domainShares } from "../../shared/DomainShares";
-import { formatResourceRatio } from "../../shared/resource-ratio-display";
+import { columnMedianNote } from "../../shared/resource-ratio-display";
 import { GraphToggle } from "../graphs/GraphToggle";
 import { benchmarkLabels } from "../shared/benchmark-display";
 import { providerBrandColor } from "../shared/provider-theme";
@@ -30,6 +30,7 @@ import {
   type BenchmarkCards,
   type BenchmarkResult,
   benchmarkResult,
+  BenchmarkTrack,
   BetterNote,
   cardName,
   cardRow,
@@ -61,9 +62,8 @@ type Row = {
 /** A `contested` group counts each model's leads in that model's column; any other belongs to one model or to neither, and gives its size beside its title. */
 type Group = { key: string; title: ReactNode; rows: Row[]; contested: boolean };
 
-type Bar = { side: Side; share: number; color: string | undefined; margin?: string };
-
 const SIDES: Pair<Side> = [0, 1];
+const SIDE_NAMES: Pair<string> = ["first", "second"];
 // The exported card sets each group's rows in this many columns.
 const CARD_COLUMNS = 2;
 
@@ -87,9 +87,6 @@ export function BenchmarkComparison({
   const colors = pair((side) => providerBrandColor(entries[side].row.model.provider));
   const shared = rows.filter(isShared).length;
   const leads = ledCounts(rows);
-  const mostLeads = Math.max(1, ...leads);
-  // Every bar is scaled to the list's longest lead, so bars compare across groups and arrangements; leads all under a point stay short.
-  const longest = Math.max(1, ...rows.map((row) => row.gap));
   const groups = arranged(arrangement, rows, names).filter((group) => group.rows.length > 0);
   return (
     <section className={styles.section} aria-labelledby="model-sheet-benchmarks">
@@ -100,7 +97,7 @@ export function BenchmarkComparison({
           {shared < rows.length ? ` · ${rows.length - shared} by one` : ""}
         </small>
       </h3>
-      <div className={styles.leanArrange} data-capture-exclude>
+      <div className={styles.compareArrange} data-capture-exclude>
         <GraphToggle
           legend="Arrange benchmarks by"
           options={ARRANGEMENTS}
@@ -108,18 +105,10 @@ export function BenchmarkComparison({
           onSelect={arrangeModelSheetComparison}
         />
       </div>
-      <div className={styles.leans}>
-        <p className={`${styles.leanRow} ${styles.leanTally}`}>
+      <div className={styles.compared}>
+        <p className={`${styles.comparedRow} ${styles.compareTally}`}>
           <span>Leads</span>
-          <Count name={names[0]} count={leads[0]} behind={leads[0] < leads[1]} />
-          <Lean
-            bars={SIDES.map((side) => ({
-              side,
-              share: leads[side] / mostLeads,
-              color: colors[side],
-            }))}
-          />
-          <Count name={names[1]} count={leads[1]} behind={leads[1] < leads[0]} />
+          <Counts names={names} counts={leads} />
         </p>
         {groups.map((group) => {
           // A group headed by its label's chip leaves the chip off its rows, and an index among labelled rows has none: both keep the chip's room, so names share a left edge.
@@ -136,31 +125,17 @@ export function BenchmarkComparison({
                 }
               >
                 {group.rows.map((row) => (
-                  <li key={row.key} className={styles.leanRow} {...cardRow(cards, row.key)}>
+                  <li key={row.key} className={styles.comparedRow} {...cardRow(cards, row.key)}>
                     <span className={styles.benchmarkName} {...cardName(cards, row.key)}>
                       {row.label != null && arrangement !== "label" ? (
                         <DomainChip domain={row.label.domain} name={row.label.name} />
                       ) : chipRoom ? (
-                        <span className={styles.leanNoChip} />
+                        <span className={styles.noChip} />
                       ) : null}
                       {row.name}
                     </span>
-                    <Result row={row} side={0} />
-                    <Lean
-                      bars={
-                        row.leader == null
-                          ? []
-                          : [
-                              {
-                                side: row.leader,
-                                share: row.gap / longest,
-                                color: colors[row.leader],
-                                margin: row.margin,
-                              },
-                            ]
-                      }
-                    />
-                    <Result row={row} side={1} />
+                    <Cell row={row} side={0} color={colors[0]} />
+                    <Cell row={row} side={1} color={colors[1]} />
                   </li>
                 ))}
               </ul>
@@ -173,15 +148,12 @@ export function BenchmarkComparison({
 }
 
 function GroupHead({ group, names }: { group: Group; names: Pair<string> }) {
-  const counts = ledCounts(group.rows);
   return (
-    <h4 className={`${styles.leanRow} ${styles.leanHead}`}>
+    <h4 className={`${styles.comparedRow} ${styles.compareHead}`}>
       {group.contested ? (
         <>
           <span>{group.title}</span>
-          <Count name={names[0]} count={counts[0]} behind={counts[0] < counts[1]} />
-          <span />
-          <Count name={names[1]} count={counts[1]} behind={counts[1] < counts[0]} />
+          <Counts names={names} counts={ledCounts(group.rows)} />
         </>
       ) : (
         <span>
@@ -192,55 +164,43 @@ function GroupHead({ group, names }: { group: Group; names: Pair<string> }) {
   );
 }
 
-/** The centre line with each bar growing from it toward its model's column, as long as its share of the room, and its margin read past the bar's end. */
-function Lean({ bars }: { bars: readonly Bar[] }) {
-  return (
-    <span className={styles.lean}>
-      {bars.map(({ side, share, color, margin }) => {
-        const placed = {
-          "data-side": side === 0 ? "first" : "second",
-          style: { "--lean": share, "--lean-color": color } as CSSProperties,
-        };
-        return (
-          <span key={side}>
-            <span className={styles.leanBar} aria-hidden="true" {...placed} />
-            {margin == null ? null : (
-              <span className={`${styles.delta} ${styles.leanMargin}`} {...placed}>
-                {margin}
-              </span>
-            )}
-          </span>
-        );
-      })}
-    </span>
-  );
-}
-
-function Result({ row, side }: { row: Row; side: Side }) {
+/** One model's result in a row: its value, its margin where it leads, and its mark on the benchmark's track, all stepped back where it trails or has none. The two models' tracks face each other at the row's centre and run outward from it, so the second model's cell opens with its track and the stylesheet turns the first model's to face the other way. */
+function Cell({ row, side, color }: { row: Row; side: Side; color: string | undefined }) {
   const result = row.results[side];
   const lead = row.leader == null ? undefined : row.leader === side ? "better" : "worse";
+  const track = result == null ? <span /> : <BenchmarkTrack result={result} color={color} />;
   return (
-    <strong
+    <span
+      className={styles.benchmarkCell}
+      data-side={SIDE_NAMES[side]}
       data-lead={lead}
       data-none={result == null || undefined}
-      title={
-        result?.ratio == null ? undefined : `${formatResourceRatio(result.ratio)} the column median`
-      }
+      title={columnMedianNote(result?.ratio)}
     >
-      {result?.text ?? "-"}
-      <BetterNote lead={lead} />
-    </strong>
+      {side === 1 ? track : null}
+      <strong>
+        {result?.text ?? "-"}
+        <BetterNote lead={lead} />
+      </strong>
+      <span className={styles.delta}>{lead === "better" ? row.margin : null}</span>
+      {side === 0 ? track : null}
+    </span>
   );
 }
 
-/** A count in a model's column, which only its place says is that model's, so the name is spoken with it. */
-function Count({ name, count, behind }: { name: string; count: number; behind: boolean }) {
-  return (
-    <span className={styles.leanCount} data-behind={behind || undefined}>
-      <span className="visually-hidden">{name}: </span>
-      {count}
+/** Each model's count over its values, which only its place says is that model's, so the name is spoken with it; the smaller count steps back. */
+function Counts({ names, counts }: { names: Pair<string>; counts: Pair<number> }) {
+  return SIDES.map((side) => (
+    <span
+      key={side}
+      className={styles.compareCount}
+      data-side={SIDE_NAMES[side]}
+      data-behind={counts[side] < counts[side === 0 ? 1 : 0] || undefined}
+    >
+      <span className="visually-hidden">{names[side]}: </span>
+      {counts[side]}
     </span>
-  );
+  ));
 }
 
 /** Every benchmark either model measured, in the table's order. */
@@ -304,7 +264,7 @@ function arranged(arrangement: Arrangement, rows: readonly Row[], names: Pair<st
     const labelled = (rows: readonly Row[], key: string, title: ReactNode): Group => ({
       key,
       title,
-      rows: [...rows].sort(byLean),
+      rows: [...rows].sort(byLead),
       contested: true,
     });
     return [
@@ -334,7 +294,7 @@ function arranged(arrangement: Arrangement, rows: readonly Row[], names: Pair<st
 }
 
 /** The first model's largest lead first, down through results that read the same to the second model's largest lead, then the benchmarks only one model measured. */
-function byLean(a: Row, b: Row): number {
+function byLead(a: Row, b: Row): number {
   const order = (row: Row): Pair<number> => {
     if (!isShared(row)) return [3, 0];
     if (row.leader === 0) return [0, -row.gap];

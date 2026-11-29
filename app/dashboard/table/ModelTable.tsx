@@ -10,7 +10,7 @@ import {
 } from "../../../src/model-atlas/stats/model-variants";
 import { DomainChip } from "../../shared/DomainShares";
 import { useMediaQuery } from "../../shared/use-media-query";
-import { rowShowsModelSheet } from "../model-sheet/open";
+import { type ModelSheetModel, rowShowsModelSheet } from "../model-sheet/open";
 import { useDragPan } from "../shared/use-drag-pan";
 import { useUrlState } from "../use-url-state";
 import {
@@ -25,7 +25,7 @@ import type { SearchedLabel } from "./column-views";
 import { scoreMetricColumns, staticSortableColumns } from "./Columns";
 import type { HeaderTooltipHandler } from "./ColumnTooltip";
 import { type TableRow } from "./leaderboard-rows";
-import { EmptyStateRow, LoadingRows, ModelRow } from "./Rows";
+import { EmptyStateRow, type KeptForComparison, LoadingRows, ModelRow } from "./Rows";
 import { type SortState } from "./sort";
 import { TableScrollRail } from "./TableScrollRail";
 import { useDetailedRowRange, useTableViewport } from "./viewport";
@@ -75,6 +75,7 @@ export const ModelTable = memo(function ModelTable({
   // A model pinned for comparison keeps its row marked while other rows open beside it, and while a click elsewhere has hidden the sheet.
   const [pinnedModel] = useUrlState("compare");
   const [pinnedEffort] = useUrlState("compare-effort");
+  const sheet = { sheetModel, sheetEffort, pinnedModel, pinnedEffort };
   const ruledColumnKeySet = useMemo(() => tableColumnRuleKeys(columnKeys), [columnKeys]);
   const runs = useMemo(() => tableColumnRuns(columnKeys), [columnKeys]);
   const {
@@ -192,12 +193,7 @@ export const ModelTable = memo(function ModelTable({
                     ruledColumnKeySet={ruledColumnKeySet}
                     scoreStrip={scoreStrip}
                     detailed={index >= detailedRows.start && index < detailedRows.end}
-                    sheetOpen={
-                      (sheetModel != null &&
-                        rowShowsModelSheet(rowData.model, sheetModel, sheetEffort)) ||
-                      (pinnedModel != null &&
-                        rowShowsModelSheet(rowData.model, pinnedModel, pinnedEffort))
-                    }
+                    {...rowSheetState(rowData.model, sheet)}
                   />
                 ))}
                 {visibleRows.length === 0 && (
@@ -211,6 +207,26 @@ export const ModelTable = memo(function ModelTable({
     </div>
   );
 });
+
+/** A row's marks from the sheet's URL: lit while it is the open model or the one kept for comparison, and as the kept one whether it still waits for a partner, which it does until a different model's sheet is open. */
+function rowSheetState(
+  model: ModelSheetModel,
+  sheet: {
+    sheetModel: string | null;
+    sheetEffort: string | null;
+    pinnedModel: string | null;
+    pinnedEffort: string | null;
+  },
+): { sheetOpen: boolean; kept: KeptForComparison | undefined } {
+  const opened =
+    sheet.sheetModel != null && rowShowsModelSheet(model, sheet.sheetModel, sheet.sheetEffort);
+  const pinned =
+    sheet.pinnedModel != null && rowShowsModelSheet(model, sheet.pinnedModel, sheet.pinnedEffort);
+  return {
+    sheetOpen: opened || pinned,
+    kept: !pinned ? undefined : sheet.sheetModel == null || opened ? "waiting" : "compared",
+  };
+}
 
 /** Keep each model's representative row mounted when expanded effort rows appear. */
 function stableModelRowKeys(rows: readonly TableRow[]): string[] {

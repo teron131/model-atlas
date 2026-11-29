@@ -2,7 +2,7 @@
 
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
 import { type DashboardUrlState, modelLinkId } from "../url-state";
-import { replaceDashboardUrl, updateDashboardUrl } from "../use-url-state";
+import { currentUrlValue, replaceDashboardUrl, updateDashboardUrl } from "../use-url-state";
 
 export type ModelSheetModel = Pick<ModelAtlasModel, "id" | "name" | "reasoning_effort">;
 
@@ -63,9 +63,50 @@ export function selectModelSheetEffort(slot: ModelSheetSlot, effort: string | nu
   replaceDashboardUrl(slot === "model" ? { effort } : { "compare-effort": effort });
 }
 
-/** Pin the sheet's model so the next model opened from any surface appears beside it for comparison. */
-export function pinModelSheet(model: ModelSheetModel, effort: string | null) {
-  replaceDashboardUrl({ compare: sheetKey(model), "compare-effort": effort });
+/** Pin the open sheet's model at the effort it shows and open `partner` beside it in one step, so Back still leaves the sheet at once; the pin then stays for whichever model opens next. */
+export function compareModelSheet(partner: ModelSheetModel) {
+  lastOpenedAt = performance.now();
+  replaceDashboardUrl({
+    compare: currentUrlValue("model"),
+    "compare-effort": currentUrlValue("effort"),
+    model: sheetKey(partner),
+    effort: partner.reasoning_effort ?? null,
+  });
+}
+
+/**
+ * A row's compare control, which starts a comparison without first opening the sheet.
+ * With nothing kept, the open sheet's model is kept and `model` opens beside it; with no sheet open, or its own sheet, `model` itself is kept and waits for the next model opened anywhere.
+ * With a model kept, `model` opens beside it, and the kept model's own control lets it go.
+ */
+export function chooseModelSheetComparison(model: ModelSheetModel) {
+  // The control sits outside the sheet, whose click-elsewhere rule would otherwise hide a sheet this choice leaves open.
+  lastOpenedAt = performance.now();
+  const kept = currentUrlValue("compare");
+  if (kept != null) {
+    if (rowShowsModelSheet(model, kept, currentUrlValue("compare-effort"))) unpinModelSheet();
+    else openModelSheet(model);
+    return;
+  }
+  const opened = currentUrlValue("model");
+  if (opened != null && !rowShowsModelSheet(model, opened, currentUrlValue("effort"))) {
+    compareModelSheet(model);
+    return;
+  }
+  replaceDashboardUrl({
+    compare: sheetKey(model),
+    "compare-effort": model.reasoning_effort ?? null,
+  });
+}
+
+/** Exchange a comparison's two models, so the pin, and with it the model the next choice replaces, changes sides. */
+export function swapModelSheetSides() {
+  replaceDashboardUrl({
+    model: currentUrlValue("compare"),
+    effort: currentUrlValue("compare-effort"),
+    compare: currentUrlValue("model"),
+    "compare-effort": currentUrlValue("effort"),
+  });
 }
 
 export function unpinModelSheet() {

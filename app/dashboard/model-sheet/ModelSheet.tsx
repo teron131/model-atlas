@@ -1,12 +1,11 @@
 "use client";
 
-/** The model sheet: one model's complete catalogue entry, opened from any leaderboard row, chart star, or frontier role and shared by URL; a pinned model sits beside it with every row aligned for comparison, and a benchmark's row opens the card its leaderboard header does, beside the sheet. */
+/** The model sheet: one model's complete catalogue entry, opened from any leaderboard row, chart star, or frontier role and shared by URL; its head's search opens any other model beside it with every row aligned for comparison, and a benchmark's row opens the card its leaderboard header does, beside the sheet. */
 
-import { Columns2, X } from "lucide-react";
+import { ArrowLeftRight, Columns2, X } from "lucide-react";
 import {
   type CSSProperties,
   memo,
-  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
@@ -38,10 +37,12 @@ import {
 import { FrontierInset } from "./FrontierInset";
 import {
   closeModelSheet,
+  compareModelSheet,
   dismissModelSheet,
   MODEL_SHEET_CHANGES_REQUESTED,
   modelSheetOpenedSince,
-  pinModelSheet,
+  openModelSheet,
+  swapModelSheetSides,
   takeModelSheetChangesRequest,
   unpinModelSheet,
 } from "./open";
@@ -58,7 +59,7 @@ const HEAD_FOLD_SCROLL = 8;
  *
  * The sheet is non-modal, so another row or star can switch it in place.
  * Opening from elsewhere moves focus to its heading; closing returns focus to whatever opened it.
- * A pinned model takes the left column and the opened model the right, so choosing other models keeps comparing against the pin.
+ * A pinned model takes the left column and the opened model the right, so choosing other models, from the head's search or anywhere on the page, keeps comparing against the pin.
  */
 export const ModelSheet = memo(function ModelSheet({
   payload,
@@ -159,7 +160,8 @@ export const ModelSheet = memo(function ModelSheet({
   useEffect(() => {
     if (!open) return;
     const dismissOnClickElsewhere = (event: MouseEvent) => {
-      if (!(event.target instanceof Node) || sheetRef.current?.contains(event.target)) return;
+      // The click's path is read as it was dispatched: a control that its own click removes, such as the one that ends a comparison, has left the sheet by now.
+      if (sheetRef.current != null && event.composedPath().includes(sheetRef.current)) return;
       // Openers act anywhere along the click's path, the sky's on the window itself, so decide once the click has finished.
       window.setTimeout(() => {
         if (!modelSheetOpenedSince(event.timeStamp)) dismissModelSheet();
@@ -180,7 +182,7 @@ export const ModelSheet = memo(function ModelSheet({
         aria-labelledby="model-sheet-title"
       >
         <header className={styles.head}>
-          <div className={styles.headEntry}>
+          <div className={styles.headControls}>
             <h2 id="model-sheet-title" ref={headingRef} tabIndex={-1} className={styles.name}>
               Model not found
             </h2>
@@ -238,44 +240,49 @@ export const ModelSheet = memo(function ModelSheet({
       }}
     >
       <header ref={headRef} className={styles.head}>
-        {comparing ? (
-          <>
-            {/* The Compare toggle takes a row of its own, which the other actions share in the single sheet's top-right corner, so each name keeps its column's full width; the image leaves both out. */}
-            <div className={styles.compareControls}>
-              <CompareToggle entry={opened} comparing />
-            </div>
-            <SheetIdentity entry={pinned} titleId="model-sheet-pinned-title" />
-            <SheetIdentity entry={opened} titleId="model-sheet-title" headingRef={headingRef} />
-            <div className={`${styles.actions} ${styles.compareActions}`} data-capture-exclude>
-              {capture}
-              <CopyDashboardLink />
-              <CloseButton />
-            </div>
-          </>
-        ) : (
-          <SheetIdentity
-            entry={opened}
-            titleId="model-sheet-title"
-            headingRef={headingRef}
-            actions={
-              <>
-                <CompareToggle entry={opened} comparing={compareKey != null} />
-                {capture}
-                <CopyDashboardLink />
-                <CloseButton />
-              </>
-            }
+        {/* One row of controls opens the head in every state, so the compare search is where a reader looks first and stays there once a comparison is up; the image leaves the row out. */}
+        <div className={styles.headControls} data-capture-exclude>
+          <CompareSearch
+            kept={pinned ?? opened}
+            partner={comparing ? opened : undefined}
+            models={payload.models}
+            onPick={(model) => (pinned == null ? compareModelSheet(model) : openModelSheet(model))}
           />
-        )}
-        {/* The waiting comparison stays in the sticky head, so its search reads wherever the sheet is scrolled. */}
-        {compareKey != null && !comparing ? (
-          pinned == null ? (
-            <p className={styles.pinNote} role="status" data-capture-exclude>
-              {compareKey} is set to compare but is not in the current snapshot.
-            </p>
-          ) : (
-            <CompareSearch pinned={pinned} models={payload.models} />
-          )
+          {comparing ? (
+            <button
+              type="button"
+              className="dashboard-action-button"
+              aria-label="Swap sides"
+              title="Swap sides, so the search replaces the other model"
+              onClick={swapModelSheetSides}
+            >
+              <ArrowLeftRight aria-hidden="true" />
+            </button>
+          ) : null}
+          {compareKey == null ? null : (
+            <button
+              type="button"
+              className={`selection-choice ${styles.compareToggle}`}
+              aria-pressed="true"
+              title="Stop comparing"
+              onClick={unpinModelSheet}
+            >
+              <Columns2 aria-hidden="true" />
+              <span>Compare</span>
+            </button>
+          )}
+          <div className={styles.actions}>
+            {capture}
+            <CopyDashboardLink />
+            <CloseButton />
+          </div>
+        </div>
+        {comparing ? <SheetIdentity entry={pinned} titleId="model-sheet-pinned-title" /> : null}
+        <SheetIdentity entry={opened} titleId="model-sheet-title" headingRef={headingRef} />
+        {compareKey != null && pinned == null ? (
+          <p className={styles.pinNote} role="status" data-capture-exclude>
+            {compareKey} is set to compare but is not in the current snapshot.
+          </p>
         ) : null}
       </header>
 
@@ -330,12 +337,10 @@ function SheetIdentity({
   entry,
   titleId,
   headingRef,
-  actions,
 }: {
   entry: SheetEntry;
   titleId: string;
   headingRef?: RefObject<HTMLHeadingElement | null>;
-  actions?: ReactNode;
 }) {
   const model = entry.row.model;
   // A no-break space holds the separator to the publisher, so a narrow column wraps after it rather than leaving it alone on a line.
@@ -346,43 +351,19 @@ function SheetIdentity({
         ? "\u00a0· Collapsed"
         : "";
   return (
-    <div className={styles.headEntry}>
-      <div className={styles.identity}>
-        <ProviderLogo model={model} />
-        <div>
-          <p className={styles.kicker}>
-            {providerDisplayName(model)}
-            {view}
-          </p>
-          <h2 id={titleId} ref={headingRef} tabIndex={-1} className={styles.name}>
-            {familyName(entry)}
-          </h2>
-          {model.id ? <p className={styles.slug}>{model.id}</p> : null}
-        </div>
+    <div className={styles.identity}>
+      <ProviderLogo model={model} />
+      <div>
+        <p className={styles.kicker}>
+          {providerDisplayName(model)}
+          {view}
+        </p>
+        <h2 id={titleId} ref={headingRef} tabIndex={-1} className={styles.name}>
+          {familyName(entry)}
+        </h2>
+        {model.id ? <p className={styles.slug}>{model.id}</p> : null}
       </div>
-      {actions == null ? null : (
-        <div className={styles.actions} data-capture-exclude>
-          {actions}
-        </div>
-      )}
     </div>
-  );
-}
-
-function CompareToggle({ entry, comparing }: { entry: SheetEntry; comparing: boolean }) {
-  return (
-    <button
-      type="button"
-      className={`selection-choice ${styles.compareToggle}`}
-      data-compare-toggle
-      data-capture-exclude
-      aria-pressed={comparing}
-      title={comparing ? "Stop comparing" : "Keep this model here and open another to compare"}
-      onClick={() => (comparing ? unpinModelSheet() : pinModelSheet(entry.row.model, entry.effort))}
-    >
-      <Columns2 aria-hidden="true" />
-      Compare
-    </button>
   );
 }
 
