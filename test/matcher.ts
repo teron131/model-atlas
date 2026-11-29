@@ -1324,6 +1324,7 @@ function modelStatsSourceData(
     handbookMd: { rows: [], rowsByModelName: new Map() },
     hemingwayBench: { rows: [], rowsByModelName: new Map() },
     intphys2: { rows: [], rowsByModelName: new Map() },
+    mazeBench: { rows: [], rowsByModelName: new Map() },
     mindcube: { rows: [], rowsByModelName: new Map() },
     mirrorCode: { rows: [], rowsByModelName: new Map() },
     mysteryMechanism: { rows: [], rowsByModelName: new Map() },

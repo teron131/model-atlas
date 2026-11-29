@@ -179,6 +179,10 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     group: "baseline",
     dimensionLoadings: { intelligence: 1, agentic: 0 },
   },
+  mazebench: {
+    group: "baseline",
+    dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
+  },
   mindcube: {
     group: "baseline",
     dimensionLoadings: { intelligence: 1, agentic: 0 },

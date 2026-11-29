@@ -317,6 +317,16 @@ export const BENCHMARK_STANDARD_SOURCES = {
     sourceDataKey: "intphys2",
     sourceRowsKey: "intphys2Rows",
   },
+  mazebench: {
+    group: "standalone",
+    id: "mazebench",
+    loader: {
+      kind: "mazebench",
+      sourceUrl: "https://mazebench.com/data/ai-leaderboards.json",
+    },
+    sourceDataKey: "mazeBench",
+    sourceRowsKey: "mazeBenchRows",
+  },
   mindcube: {
     group: "standalone",
     id: "cais",

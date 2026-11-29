@@ -528,6 +528,23 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
       "https://huggingface.co/datasets/facebook/IntPhys2",
     ],
   },
+  mazebench: {
+    given:
+      "an ASCII rendering of a 3D view of the current room from a camera the player can turn, refreshed after every action; the room belongs to one connected world of 256 rooms laid out 16 by 16, each 16 by 16 tiles, and the mechanics are not explained.",
+    produces:
+      "game actions over one continuous run: single moves or chains of moves, undoing moves, resetting the current room, teleporting to a visited room, and turning the camera.",
+    taskMix:
+      "one world played once: 100 gems spread over 92 of the 256 rooms, each behind a box-pushing puzzle built from boxes, ice, lifts, punchers, clones, and gates; the last ten gems take about twice as many actions as the first ten.",
+    environment:
+      "each lab's own coding agent (Codex, Claude Code, Antigravity, and others) at its highest reasoning effort, without code execution or network access; turn-based with no fixed action, token, or time limit, so runs last tens of thousands of moves and hundreds of millions of tokens and end when their operator stops them.",
+    gradedBy:
+      "the game engine, which counts a gem when the player ends an action on its tile; gems collected out of 100, from one run per model.",
+    sources: [
+      "https://mazebench.com/leaderboard/ai",
+      "https://mazebench.com/blog?post=introducing-mazebench",
+      "https://epoch.ai/benchmarks/mazebench/review",
+    ],
+  },
   mindcube: {
     given:
       "2 to 4 photographs of the same scene taken from different viewpoints, plus a text question about the scene.",

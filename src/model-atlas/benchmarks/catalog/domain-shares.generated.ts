@@ -41,6 +41,7 @@ export const BENCHMARK_DOMAIN_SHARES = {
   hemingway_bench: { writing: 100 },
   hle: { knowledge: 36, math: 25, science: 22, vision: 17 },
   intphys2: { vision: 62, science: 38 },
+  mazebench: { games: 51, puzzles: 33, vision: 16 },
   mindcube: { vision: 100 },
   mirrorcode: { coding: 75, tool_use: 25 },
   mlcr_aa: { healthcare: 100 },

@@ -24,6 +24,7 @@ import {
   getEpochExternalBenchmarkStats,
 } from "../epoch/results";
 import { getGdpxStats } from "../gdpx";
+import { getMazeBenchStats } from "../mazebench";
 import { getMercorStats, mercorCacheMatches } from "../mercor/results";
 import { sourceRowKey } from "../snapshots/policy";
 import { fetchRowsOrNone, harnessDistinguishesRuns } from "../snapshots/row-snapshot";
@@ -137,6 +138,8 @@ function loaderSource(binding: BenchmarkObservationBinding): ObservationSource {
       };
     case "gdpx":
       return { fetchRows: () => getGdpxStats(loader.sourceUrl) };
+    case "mazebench":
+      return { fetchRows: () => getMazeBenchStats(loader.sourceUrl) };
     case "mercor":
       return {
         fetchRows: () => getMercorStats(binding.benchmark, loader),

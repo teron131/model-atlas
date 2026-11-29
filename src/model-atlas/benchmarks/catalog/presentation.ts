@@ -340,6 +340,16 @@ export const BENCHMARK_TOOLTIPS = {
       ["Role", "intuitive physics understanding"],
     ],
   },
+  mazebench: {
+    version: "1",
+    body: "Explore one 256-room world of box-pushing puzzles from ASCII views and collect its 100 gems in a single long run.",
+    rows: [
+      ["Source", "MazeBench"],
+      ["Metric", "gems collected of 100 within $2,000 of estimated API cost"],
+      ["Harness", "each lab's own coding agent without code tools; model-plus-agent evidence"],
+      ["Role", "long-horizon exploration and puzzle solving"],
+    ],
+  },
   mindcube: {
     body: "Infer hidden spatial relationships and perspective changes from limited scene views.",
     rows: [
@@ -583,6 +593,7 @@ export const BENCHMARK_LABELS = {
   hemingway_bench: "Hemingway-bench",
   hle: "HLE-Diamond",
   intphys2: "IntPhys 2",
+  mazebench: "MazeBench",
   mindcube: "MindCube Tiny",
   mirrorcode: "MirrorCode",
   mlcr_aa: "MLCR-AA",
@@ -1508,6 +1519,11 @@ export const BENCHMARK_COLUMNS = {
   intphys2: {
     key: "intphys2",
     label: "IntPhys",
+    format: "percent",
+  },
+  mazebench: {
+    key: "mazeBench",
+    label: "MazeBench",
     format: "percent",
   },
   mindcube: {

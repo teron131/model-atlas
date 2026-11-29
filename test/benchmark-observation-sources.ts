@@ -22,6 +22,7 @@ import {
 } from "../src/model-atlas/sources/epoch/results";
 import { processEpochWeirdMlCsv } from "../src/model-atlas/sources/epoch/weirdml";
 import { processGdpxBundle } from "../src/model-atlas/sources/gdpx";
+import { processMazeBenchLeaderboard } from "../src/model-atlas/sources/mazebench";
 import {
   insertBenchmarkObservationRows,
   readBenchmarkObservationRawCache,
@@ -367,6 +368,189 @@ assert.deepEqual(
   ),
   [],
   "A partner outside the domain list changes the basket, so the bundle yields no rows",
+);
+
+const MAZEBENCH_URL = "https://mazebench.com/data/ai-leaderboards.json";
+const mazeBenchManifest = {
+  axis: { gems_max: 100 },
+  leaderboards: [
+    { mode: "vision", tools: true },
+    { mode: "vision", tools: false },
+    { mode: "ascii", tools: true },
+    { mode: "ascii", tools: false },
+  ],
+};
+const mazeBenchRun = (board: number, entry: object) => ({
+  board,
+  entry: { gem_total: 100, benchmark_version: { benchmark_release: "1.1" }, ...entry },
+});
+const mazeBenchParts = [
+  {
+    entries: [
+      mazeBenchRun(3, {
+        model: "gpt-6-astra",
+        reasoning: "max",
+        gems: 24,
+        harness: "Codex",
+        cost_usd: 3249.24,
+        time_spent_ms: 169_845_400,
+        total_tokens: 794_039_268,
+        benchmark_version: { label: "v1.1.86", benchmark_release: "1.1" },
+        series: {
+          performance: [
+            { action: 39_010, gems: 18, cost_usd: 1309.4, total_tokens: 370_512_000 },
+            { action: 47_655, gems: 19, cost_usd: 1774.1, total_tokens: 465_800_000 },
+            { action: 47_690, gems: 19, cost_usd: 1998.6, total_tokens: 476_530_000 },
+            { action: 47_702, gems: 20, cost_usd: 2041.3, total_tokens: 485_400_000 },
+          ],
+          time: [
+            { action: 47_655, time_spent_ms: 96_200_000 },
+            { action: 47_690, time_spent_ms: 97_300_400 },
+            { action: 47_702, time_spent_ms: 99_000_000 },
+          ],
+        },
+      }),
+      mazeBenchRun(2, { model: "gpt-6-astra", reasoning: "max", gems: 23, cost_usd: 734.2 }),
+    ],
+  },
+  {
+    entries: [
+      mazeBenchRun(3, {
+        model: "claude-fable-5-2",
+        reasoning: "max",
+        gems: 22,
+        cost_usd: 1790.06,
+        time_spent_ms: 344_127_000,
+        total_tokens: 192_979_441,
+        series: { performance: [{ action: 1, gems: 0, cost_usd: 0.2 }] },
+      }),
+      mazeBenchRun(3, {
+        model: "gemini-4-neon-xhigh",
+        reasoning: "xhigh",
+        gems: 17,
+        cost_usd: 206.04,
+      }),
+      mazeBenchRun(3, {
+        model: "claude-haiku-4-5",
+        reasoning: "",
+        gems: 1,
+        gem_total: 71,
+        cost_usd: 38.2,
+        benchmark_version: { label: "v1.0.1", benchmark_release: "1.0" },
+      }),
+      mazeBenchRun(3, { model: "muse-wonder-full-1.0", reasoning: "max", gems: 1, cost_usd: null }),
+      mazeBenchRun(3, {
+        model: "claude-opus-5-5",
+        reasoning: "max",
+        gems: 9,
+        cost_usd: 2400,
+        series: {
+          performance_estimated: true,
+          performance: [
+            { action: 10, gems: 8, cost_usd: 1900 },
+            { action: 20, gems: 9, cost_usd: 2100 },
+          ],
+        },
+      }),
+    ],
+  },
+];
+const mazeBenchRows = processMazeBenchLeaderboard(mazeBenchManifest, mazeBenchParts, MAZEBENCH_URL);
+assert.deepEqual(
+  mazeBenchRows.map(({ model, base_model, reasoning_effort, rank, canonical_value, metadata }) => ({
+    model,
+    base_model,
+    reasoning_effort,
+    rank,
+    canonical_value,
+    metadata,
+  })),
+  [
+    {
+      model: "claude-fable-5-2 (max)",
+      base_model: "claude-fable-5-2",
+      reasoning_effort: "max",
+      rank: 1,
+      canonical_value: 0.22,
+      metadata: {
+        benchmark_version: "1",
+        run_cost_usd: 1790.06,
+        run_seconds: 344_127,
+        run_tokens: 192_979_441,
+      },
+    },
+    {
+      model: "gpt-6-astra (max)",
+      base_model: "gpt-6-astra",
+      reasoning_effort: "max",
+      rank: 2,
+      canonical_value: 0.19,
+      metadata: {
+        benchmark_version: "1",
+        run_version: "v1.1.86",
+        harness: "Codex",
+        run_cost_usd: 1998.6,
+        run_seconds: 97_300,
+        run_tokens: 476_530_000,
+      },
+    },
+    {
+      model: "gemini-4-neon (xhigh)",
+      base_model: "gemini-4-neon",
+      reasoning_effort: "xhigh",
+      rank: 3,
+      canonical_value: 0.17,
+      metadata: { benchmark_version: "1", run_cost_usd: 206.04 },
+    },
+    {
+      model: "claude-haiku-4-5",
+      base_model: "claude-haiku-4-5",
+      reasoning_effort: null,
+      rank: 4,
+      canonical_value: 0.01,
+      metadata: { benchmark_version: "1", run_version: "v1.0.1", run_cost_usd: 38.2 },
+    },
+  ],
+  "A run that spent over $2,000 scores its last recorded state within it and a cheaper run its latest; gems count out of the leaderboard's 100 whatever world the run played, and runs with no cost, on another board, or with an unverified estimated series are left out",
+);
+assert.equal(
+  findBenchmarkObservation(["Gemini 4 Neon"], null, buildBenchmarkObservationLookup(mazeBenchRows))
+    ?.canonical_value,
+  0.17,
+  "A slug's repeated effort leaves the model's name, and its only effort stands for the model",
+);
+assert.equal(
+  processMazeBenchLeaderboard(
+    mazeBenchManifest,
+    [
+      ...mazeBenchParts,
+      {
+        entries: [
+          mazeBenchRun(3, {
+            model: "gpt-7",
+            reasoning: "max",
+            gems: 40,
+            cost_usd: 900,
+            benchmark_version: { label: "v2.0.1", benchmark_release: "2.0" },
+          }),
+        ],
+      },
+    ],
+    MAZEBENCH_URL,
+  )
+    .map(({ model, metadata }) => `${model} ${metadata.benchmark_version}`)
+    .join(),
+  "gpt-7 (max) 2",
+  "Releases of one major version share the board; runs of an earlier major version leave it once a newer one has runs",
+);
+assert.deepEqual(
+  processMazeBenchLeaderboard(
+    { ...mazeBenchManifest, leaderboards: mazeBenchManifest.leaderboards.slice(0, 3) },
+    mazeBenchParts,
+    MAZEBENCH_URL,
+  ),
+  [],
+  "A manifest without the ASCII, no-tools board yields no rows",
 );
 
 const conflictingModelIdLookup = buildBenchmarkObservationLookup([

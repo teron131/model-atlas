@@ -277,6 +277,7 @@ const lookups = {
   handbookMd: { rowsByModelName: new Map() },
   hemingwayBench: { rowsByModelName: emptyLookup() },
   intphys2: { rowsByModelName: emptyLookup() },
+  mazeBench: { rowsByModelName: emptyLookup() },
   mindcube: { rowsByModelName: emptyLookup() },
   mirrorCode: { rowsByModelName: emptyLookup() },
   mysteryMechanism: { rowsByModelName: emptyLookup() },

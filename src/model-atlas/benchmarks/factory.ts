@@ -53,6 +53,7 @@ export type BenchmarkObservationLoader =
       eligibility?: EpochRunEligibility;
     }
   | { kind: "gdpx"; sourceUrl: string }
+  | { kind: "mazebench"; sourceUrl: string }
   | {
       kind: "mercor";
       sourceUrl: string;

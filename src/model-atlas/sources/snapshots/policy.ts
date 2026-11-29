@@ -128,6 +128,41 @@ export function withoutSupersededVersions<T>(
   return cachedRows.filter((row) => !supersededSeries.has(seriesOf(row)));
 }
 
+/** How a source's per-run versions pool into one published version: the patch versions of the newest major.minor version, or every release of the newest major version where the publisher ranks them together. */
+export type VersionGranularity = "minor" | "major";
+
+/** The version label a run's version pools under, any patch part dropped (1.2.3 → 1.2, or 1 at `major` granularity); at `major` granularity `minor` is always 0, so ordering compares majors only. */
+export function pooledVersion(
+  version: unknown,
+  granularity: VersionGranularity,
+): { label: string; major: number; minor: number } | null {
+  const match = typeof version === "string" ? /^(\d+)\.(\d+)(?:\.\d+)?$/.exec(version) : null;
+  if (match == null) return null;
+  const major = Number(match[1]);
+  if (granularity === "major") return { label: `${major}`, major, minor: 0 };
+  const minor = Number(match[2]);
+  return { label: `${major}.${minor}`, major, minor };
+}
+
+/** The newest label the given run versions pool under, or null when none of them is a version. */
+export function newestPooledVersion(
+  versions: readonly unknown[],
+  granularity: VersionGranularity,
+): string | null {
+  let newest: ReturnType<typeof pooledVersion> = null;
+  for (const value of versions) {
+    const version = pooledVersion(value, granularity);
+    if (
+      version != null &&
+      (newest == null ||
+        version.major > newest.major ||
+        (version.major === newest.major && version.minor > newest.minor))
+    )
+      newest = version;
+  }
+  return newest?.label ?? null;
+}
+
 /** A row a working fetch omits is quarantined and keeps scoring for a grace period, then is dropped. A series the fetch returned nothing for, like a failed fetch, is no evidence of withdrawal, so its rows keep their state. */
 export function snapshotRowsWithStates<T>(config: SnapshotRowsConfig<T>): SnapshotRowsResult<T> {
   const hasUsableFetchedRows =

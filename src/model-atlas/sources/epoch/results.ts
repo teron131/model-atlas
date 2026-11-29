@@ -15,6 +15,7 @@ import { parseModelEffort } from "../../identity/normalization";
 import { asFiniteNumber, nowEpochSeconds } from "../../runtime";
 import { parseCsvRecords } from "../parsing";
 import { fetchSourceText } from "../request-scheduler";
+import { newestPooledVersion, pooledVersion, type VersionGranularity } from "../snapshots/policy";
 
 const EPOCH_BENCHMARKS_CSV_URL = "https://epoch.ai/data/benchmarks.csv";
 
@@ -63,10 +64,13 @@ export function epochBenchmarkObservationRows(
   });
   const granularity = eligibility.latestTaskVersion;
   if (granularity == null) return scoreRows;
-  const version = newestTaskVersion(scoreRows, granularity);
+  const version = newestPooledVersion(
+    scoreRows.map((row) => row.metadata.task_version),
+    granularity,
+  );
   if (version == null) return [];
   return scoreRows
-    .filter((row) => taskVersion(row.metadata.task_version, granularity)?.label === version)
+    .filter((row) => pooledVersion(row.metadata.task_version, granularity)?.label === version)
     .map((row) => ({ ...row, metadata: { ...row.metadata, benchmark_version: version } }));
 }
 
@@ -149,50 +153,17 @@ async function requestEpochBenchmarkRows(): Promise<EpochBenchmarkRowsPayload> {
   };
 }
 
-type TaskVersionGranularity = NonNullable<EpochRunEligibility["latestTaskVersion"]>;
-
-/** The version label a task version pools under, any patch part dropped (1.2.3 → 1.2, or 1 at `major` granularity); at `major` granularity `minor` is always 0, so ordering compares majors only. */
-function taskVersion(
-  version: unknown,
-  granularity: TaskVersionGranularity,
-): { label: string; major: number; minor: number } | null {
-  const match = typeof version === "string" ? /^(\d+)\.(\d+)(?:\.\d+)?$/.exec(version) : null;
-  if (match == null) return null;
-  const major = Number(match[1]);
-  if (granularity === "major") return { label: `${major}`, major, minor: 0 };
-  const minor = Number(match[2]);
-  return { label: `${major}.${minor}`, major, minor };
-}
-
-function newestTaskVersion(
-  rows: readonly BenchmarkObservationRow[],
-  granularity: TaskVersionGranularity,
-): string | null {
-  let newest: ReturnType<typeof taskVersion> = null;
-  for (const row of rows) {
-    const version = taskVersion(row.metadata.task_version, granularity);
-    if (
-      version != null &&
-      (newest == null ||
-        version.major > newest.major ||
-        (version.major === newest.major && version.minor > newest.minor))
-    )
-      newest = version;
-  }
-  return newest?.label ?? null;
-}
-
 /** Every row carries the same version label, and that label matches the row's own task version. */
 function holdsOneTaskVersion(
   rows: readonly BenchmarkObservationRow[],
-  granularity: TaskVersionGranularity,
+  granularity: VersionGranularity,
 ): boolean {
   const [version, ...others] = new Set(rows.map((row) => row.metadata.benchmark_version));
   return (
     others.length === 0 &&
     rows.every(
       (row) =>
-        version != null && taskVersion(row.metadata.task_version, granularity)?.label === version,
+        version != null && pooledVersion(row.metadata.task_version, granularity)?.label === version,
     )
   );
 }
