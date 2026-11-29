@@ -61,11 +61,17 @@ export function domainShares(key: string): DomainShare[] {
   }).sort((a, b) => b.share - a.share);
 }
 
-/** A label's icon on a small tile of its colour, as the legend marks a block and a card's title its label. */
-export function DomainChip({ domain }: { domain: BenchmarkDomain }) {
+/** A label's icon on a small tile of its colour, as the legend marks a block and a card's title its label. `name` is given where no text beside the chip names its label: it becomes the chip's hover title and spoken name. */
+export function DomainChip({ domain, name }: { domain: BenchmarkDomain; name?: string }) {
   const Icon = domainIcons[domain];
   return (
-    <span className="column-weights-chip" style={domainTone(domain)}>
+    <span
+      className="column-weights-chip"
+      style={domainTone(domain)}
+      role={name == null ? undefined : "img"}
+      aria-label={name}
+      title={name}
+    >
       <Icon className="column-weights-icon" aria-hidden />
     </span>
   );

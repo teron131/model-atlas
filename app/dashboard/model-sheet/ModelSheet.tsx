@@ -1,6 +1,6 @@
 "use client";
 
-/** The model sheet: one model's complete catalogue entry, opened from any leaderboard row, chart star, or frontier role and shared by URL; a pinned model sits beside it with every row aligned for comparison. */
+/** The model sheet: one model's complete catalogue entry, opened from any leaderboard row, chart star, or frontier role and shared by URL; a pinned model sits beside it with every row aligned for comparison, and a benchmark's row opens the card its leaderboard header does, beside the sheet. */
 
 import { Columns2, X } from "lucide-react";
 import {
@@ -8,6 +8,7 @@ import {
   memo,
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -20,10 +21,20 @@ import { CopyDashboardLink } from "../CopyDashboardLink";
 import { redrawPlotsForCapture } from "../graphs/use-chart-layout";
 import { providerDisplayName } from "../shared/provider-theme";
 import { ProviderLogo } from "../shared/ProviderLogo";
+import type { TableColumnKey } from "../table/column-registry";
+import { useRowCards } from "../table/ColumnTooltip";
+import { columnCard } from "../table/tooltips";
 import { useUrlState } from "../use-url-state";
+import { BenchmarkComparison } from "./BenchmarkComparison";
 import { ChangeHistory, MODEL_SHEET_CHANGES_ID } from "./ChangeHistory";
 import { CompareSearch } from "./CompareSearch";
-import { entryEffort, familyName, type SheetEntry, useSheetEntries } from "./entries";
+import {
+  comparedNames,
+  entryEffort,
+  familyName,
+  type SheetEntry,
+  useSheetEntries,
+} from "./entries";
 import { FrontierInset } from "./FrontierInset";
 import {
   closeModelSheet,
@@ -35,7 +46,7 @@ import {
   unpinModelSheet,
 } from "./open";
 import { ReasoningEffort } from "./ReasoningEffort";
-import { BenchmarkEvidence, Facts, Resources, Scores } from "./Sections";
+import { type BenchmarkCards, BenchmarkEvidence, Facts, Resources, Scores } from "./Sections";
 
 import styles from "./model-sheet.module.css";
 
@@ -66,6 +77,21 @@ export const ModelSheet = memo(function ModelSheet({
   const { opened, pinned } = useSheetEntries(payload, modelKey, effort, compareKey, compareEffort);
   const target = modelKey == null ? null : `${modelKey}\u0000${effort ?? ""}`;
   const found = opened != null;
+  // A card's coverage and field are taken over the population the sheet measures its model against.
+  const benchmarkCard = useCallback(
+    (key: TableColumnKey) =>
+      opened == null
+        ? undefined
+        : columnCard(
+            key,
+            payload,
+            opened.rows.map((row) => row.model),
+            opened.effort == null ? "models" : "variants",
+          ),
+    [payload, opened],
+  );
+  const rowCards = useRowCards(benchmarkCard);
+  const closeCard = rowCards.close;
 
   // A model chosen outside the sheet takes focus into it and remembers the opener; choices inside the sheet keep their own focus.
   useLayoutEffect(() => {
@@ -102,16 +128,17 @@ export const ModelSheet = memo(function ModelSheet({
     };
   }, [target, found]);
 
-  // Closing by button, Escape, or Back unmounts the sheet; focus then returns to its opener.
+  // Closing by button, Escape, or Back unmounts the sheet, and an open benchmark card with it; focus then returns to its opener.
   useLayoutEffect(() => {
     if (open) return;
+    closeCard();
     const opener = returnFocusRef.current;
     returnFocusRef.current = null;
     const active = document.activeElement;
     if (opener?.isConnected && (active == null || active === document.body)) {
       opener.focus({ preventScroll: true });
     }
-  }, [open]);
+  }, [open, closeCard]);
 
   useEffect(() => {
     if (!open) return;
@@ -173,7 +200,15 @@ export const ModelSheet = memo(function ModelSheet({
   // A pin naming the opened model itself waits for another model before the sheet splits.
   const comparing = pinned != null && pinned.row !== opened.row;
   const entries = comparing ? [pinned, opened] : [opened];
-  const captureTitle = entries.map(familyName).join(" vs ");
+  const cards: BenchmarkCards = {
+    open: rowCards.open,
+    // The card goes beside the whole sheet, so it covers none of it.
+    show: (event, key) => rowCards.show(event, key, sheetRef.current ?? undefined),
+    end: rowCards.end,
+  };
+  const captureTitle = comparing
+    ? comparedNames([pinned, opened]).join(" vs ")
+    : familyName(opened);
   // The image is a wide card for sharing, laid out in columns rather than the panel's single tall column.
   const capture = (
     <CaptureButton
@@ -252,7 +287,11 @@ export const ModelSheet = memo(function ModelSheet({
         {entries.some((entry) => entry.variants.length > 1) ? (
           <ReasoningEffort entries={entries} />
         ) : null}
-        <BenchmarkEvidence entries={entries} />
+        {comparing ? (
+          <BenchmarkComparison entries={[pinned, opened]} cards={cards} />
+        ) : (
+          <BenchmarkEvidence entry={opened} cards={cards} />
+        )}
         {!comparing && opened.row.model.latest_change ? (
           <ChangeHistory
             change={opened.row.model.latest_change}
@@ -262,6 +301,7 @@ export const ModelSheet = memo(function ModelSheet({
           />
         ) : null}
       </div>
+      {rowCards.card}
     </aside>
   );
 });

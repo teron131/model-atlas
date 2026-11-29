@@ -7,6 +7,8 @@
   /* Aligned rows open with this label column, then one column per model. */
   --sheet-label: 112px;
   --sheet-columns: var(--sheet-label) repeat(var(--sheet-entries, 1), minmax(0, 1fr));
+  /* Every benchmark result's value column fits the widest result, a dollar balance included, so values keep one right edge down the list. */
+  --benchmark-value: 82px;
   position: fixed;
   z-index: 35;
   top: calc(var(--header-height) + env(safe-area-inset-top));
@@ -80,18 +82,26 @@
   column-gap: 40px;
 }
 
+/* An image has no hover to give a cut name back, so a name longer than its column takes a second line. */
+.sheet[data-capture-layout="artifact"] .benchmarkName {
+  padding-block: 3px;
+  white-space: normal;
+}
+
 /* A comparison's benchmark rows carry a value per model, so they need the wider columns of two. */
 .sheet[data-compare][data-capture-layout="artifact"] .benchmarks {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* In those columns each result keeps only its own width, its bar at the leaderboard track's 52px, and the name takes the rest, so long names stay whole instead of stopping at the plane's label column. */
-.sheet[data-compare][data-capture-layout="artifact"] .benchmarks li {
-  grid-template-columns: minmax(0, 1fr) repeat(var(--sheet-entries, 1), max-content);
+/* In those columns the name and the centre line share the room the results leave, so long names stay whole instead of stopping at the plane's label column; the tally and each group's heading keep their counts over the first column's results, a heading's rule still running the card's width. */
+.sheet[data-capture-layout="artifact"] .leans .leanRow {
+  grid-template-columns:
+    minmax(0, 1fr) var(--benchmark-value) minmax(0, 1fr)
+    var(--benchmark-value);
 }
 
-.sheet[data-compare][data-capture-layout="artifact"] .benchmarkCell {
-  grid-template-columns: var(--benchmark-value) 52px 52px;
+.sheet[data-capture-layout="artifact"] .leans :is(.leanTally, .leanHead) {
+  padding-right: calc(50% + 20px);
 }
 
 /* The card leaves the toggle and the actions out, so their row folds into the empty label cell beside the names. */
@@ -363,6 +373,7 @@
   margin: 0;
 }
 
+/* A section's title and a benchmark group's heading stand out from the labels inside them, in full ink on a strong rule, the title a size larger than the heading. */
 .section h3 {
   display: flex;
   align-items: baseline;
@@ -370,13 +381,15 @@
   gap: 12px;
   margin: 0 0 10px;
   padding-bottom: 7px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--ink);
+  font-size: var(--type-label-size);
 }
 
 .section h3 small,
 .benchmarkGroup h4 small {
   color: var(--faint);
-  font-size: inherit;
+  font-size: var(--type-caption-size);
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
@@ -533,8 +546,10 @@
   margin: 0;
 }
 
+/* A heading over an unruled list takes a group heading's ink without its rule. */
 .amountsTitle {
   margin: 0 0 9px;
+  color: var(--ink);
 }
 
 /* The range details the blended price above it, so it steps back rather than competing with the compared prices. */
@@ -801,10 +816,6 @@
   grid-template-columns: 52px 44px minmax(60px, 1fr);
 }
 
-.sheet[data-compare] .benchmarkCell {
-  grid-template-columns: var(--benchmark-value) 52px 72px;
-}
-
 .delta {
   color: var(--muted);
   font-family: var(--font-mono);
@@ -831,7 +842,7 @@
 }
 
 .benchmarkGroup + .benchmarkGroup {
-  margin-top: 16px;
+  margin-top: 28px;
 }
 
 .benchmarkGroup h4 {
@@ -839,12 +850,10 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 0 4px;
-}
-
-/* Every result's value column fits the widest result, a dollar balance included, so values and their margins keep one right edge down the list. */
-.benchmarks {
-  --benchmark-value: 82px;
+  margin: 0;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line-strong);
+  color: var(--ink);
 }
 
 .benchmarks li {
@@ -856,10 +865,6 @@
   gap: 10px;
   min-height: 30px;
   border-bottom: 1px solid var(--line);
-}
-
-.sheet[data-compare] .benchmarks li {
-  grid-template-columns: var(--sheet-columns);
 }
 
 .benchmarkCell {
@@ -877,6 +882,136 @@
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A benchmark's row lights under the pointer, while its name holds keyboard focus, and while its card is open, a little past its ends so the wash clears the text; the light is the name's focus mark, so the browser's ring is dropped. */
+.benchmarks li:is(:hover, :has(:focus-visible), [data-open]) {
+  background: var(--hover);
+  box-shadow:
+    -6px 0 var(--hover),
+    6px 0 var(--hover);
+}
+
+.benchmarkName:focus-visible {
+  outline: none;
+}
+
+.benchmarkName :global(.column-weights-chip),
+.leanHead :global(.column-weights-chip) {
+  margin-right: 8px;
+  vertical-align: -2px;
+}
+
+/* A comparison's benchmark rows, their group headings, and the tally above them share one grid: the name, the first model's result, the centre line a lead's bar grows from, and the second model's result. The name's column runs wider than the sheet's label column, which a benchmark's name outgrows where a score's does not. */
+.leans .leanRow {
+  display: grid;
+  grid-template-columns:
+    calc(var(--sheet-label) + 40px) var(--benchmark-value) minmax(0, 1fr)
+    var(--benchmark-value);
+  align-items: center;
+  gap: 10px;
+}
+
+.leanArrange {
+  margin: -4px 0 6px -6px;
+}
+
+.leanTally {
+  margin: 0 0 14px;
+}
+
+/* The tally's bars carry no margins, so they take the whole of each half. */
+.leanTally .lean {
+  --lean-room: 0px;
+}
+
+.leanTally > :first-child {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-label-weight);
+  letter-spacing: var(--type-label-tracking);
+  text-transform: uppercase;
+}
+
+.leanCount {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.leanTally .leanCount {
+  font-family: var(--font-mono);
+  font-size: var(--type-data-size);
+  font-weight: 700;
+}
+
+/* The trailing result, a missing one, and the smaller count step back, as a comparison's other rows do. */
+.leans strong:is([data-lead="worse"], [data-none]),
+.leanCount[data-behind] {
+  color: var(--faint);
+  font-weight: 500;
+}
+
+/* A heading with no counts runs the row's width, so a model's name stays on one line. */
+.leanHead > :only-child {
+  grid-column: 1 / -1;
+}
+
+.leanNoChip {
+  display: inline-block;
+  width: 14px;
+  margin-right: 8px;
+}
+
+/* The centre line runs unbroken down a group's rows, over each row's rule. */
+.lean {
+  --lean-room: 48px;
+  position: relative;
+  align-self: stretch;
+  min-height: 30px;
+}
+
+.lean::before {
+  position: absolute;
+  top: 0;
+  bottom: -1px;
+  left: 50%;
+  width: 1px;
+  background: var(--line-strong);
+  content: "";
+}
+
+/* A bar fills its half of the line, less the room its margin takes past it, in proportion to its lead; a lead too small to draw keeps a stub, so the side it leans to still reads. */
+.leanBar,
+.leanMargin {
+  --lean-length: max(2px, var(--lean) * (50% - var(--lean-room)));
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.leanBar {
+  width: var(--lean-length);
+  height: 4px;
+  background: var(--lean-color, var(--ink));
+}
+
+.leanBar[data-side="first"] {
+  right: 50%;
+}
+
+/* The second model's bar starts past the line, so the line still parts two bars of one lab's colour. */
+.leanBar[data-side="second"] {
+  left: calc(50% + 1px);
+}
+
+.leanMargin[data-side="first"] {
+  right: calc(50% + var(--lean-length) + 6px);
+}
+
+.leanMargin[data-side="second"] {
+  left: calc(50% + var(--lean-length) + 6px);
 }
 
 .note {
@@ -1104,17 +1239,12 @@
   }
 
   .sheet[data-compare]
-    :is(
-      .scoreCell > :nth-child(3),
-      .scoreCell > :last-child,
-      .ratioCell > :nth-child(3),
-      .benchmarkCell > :nth-child(3)
-    ) {
+    :is(.scoreCell > :nth-child(3), .scoreCell > :last-child, .ratioCell > :nth-child(3)) {
     display: none;
   }
 
-  /* Phone data runs at 12px, so a narrower value column still fits a dollar balance; values keep one right edge so margins line up down the list. */
-  .benchmarks {
+  /* Phone data runs at 12px, so a narrower value column still fits a dollar balance; values keep one right edge down the list. */
+  .sheet {
     --benchmark-value: 70px;
   }
 
@@ -1123,9 +1253,23 @@
     gap: 6px;
   }
 
-  .sheet[data-compare] .benchmarkCell {
-    grid-template-columns: var(--benchmark-value) minmax(0, 1fr);
-    gap: 6px;
+  /* A comparison's benchmark rows give the name a line of its own, so the centre line keeps the room its bars need. */
+  .leans .leanRow {
+    grid-template-columns: var(--benchmark-value) minmax(0, 1fr) var(--benchmark-value);
+    row-gap: 0;
+  }
+
+  .leans .leanRow > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .leans li.leanRow {
+    padding-top: 7px;
+  }
+
+  .lean {
+    --lean-room: 44px;
+    min-height: 24px;
   }
 }
 
@@ -1274,14 +1418,11 @@
 @media (max-width: 380px) {
   .sheet[data-compare] {
     --sheet-label: 92px;
+    --benchmark-value: 62px;
   }
 
   .sheet[data-compare] .scoreCell {
     gap: 4px;
-  }
-
-  .sheet[data-compare] .benchmarks {
-    --benchmark-value: 62px;
   }
 }
 
@@ -1294,15 +1435,5 @@
 
   .sheet[data-compare] .scoreCell {
     grid-template-columns: 38px minmax(30px, 1fr);
-  }
-
-  /* A dollar balance and its margin outgrow a column this narrow side by side, so each margin sits beneath its value. */
-  .sheet[data-compare] .benchmarkCell {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 0;
-  }
-
-  .sheet[data-compare] .benchmarkCell .delta {
-    justify-self: end;
   }
 }

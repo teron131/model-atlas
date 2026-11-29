@@ -1,12 +1,13 @@
 "use client";
 
-/** Duels: the strongest models, and any the find field brings in, ranked by their duels with each other, where a duel goes to the model that leads on more of the Intelligence benchmarks both report, each with its move from its Intelligence place; beside them the pointed duel, or the first of the model found last or else of the top model, benchmark by benchmark as the lead the model sheet's Compare shows. */
+/** Duels: the strongest models, and any the find field brings in, ranked by their duels with each other, where a duel goes to the model that leads on more of the Intelligence benchmarks both report, each with its move from its Intelligence place; beside them the pointed duel, or the first of the model found last or else of the top model, benchmark by benchmark as the lead the model sheet's Compare shows, each benchmark opening the card its leaderboard header does. */
 
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { BenchmarkDomain } from "../../../../src/model-atlas/benchmarks/catalog";
 import { medianOfFinite } from "../../../../src/model-atlas/math-utils";
 import { providerChartColor, providerLogo } from "../../shared/provider-theme";
+import { type HeaderTooltipHandler, useRowCards } from "../../table/ColumnTooltip";
 import {
   type ChartBenchmark,
   type ChartData,
@@ -96,6 +97,7 @@ type Placement = { open: string | null; order: string; rowHeight: number; tops: 
 
 export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }) {
   const [hovered, setHovered] = useState<Pointed | null>(null);
+  const cards = useRowCards(data.benchmarkCard);
   const documents = useMemo(() => findDocuments(data.rows), [data.rows]);
   const [find, setFind] = useChartFind("duels-find", documents, findSuggestion, findId);
   const layout = useChartLayout(CHART_WIDTH);
@@ -279,224 +281,233 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
       </FigureRegion>
     );
   return (
-    <FigureRegion
-      id="leaderboard"
-      capture={CAPTURE}
-      top={
-        <>
-          <ChartReadout
-            label="Duel details"
-            factRows={2}
-            sentence
-            entry={pointed == null ? null : duelEntry(pointed)}
-          />
-          <ChartFind
-            label="Bring models into the duels"
-            find={find}
-            documents={documents}
-            describe={findSuggestion}
-            onChange={setFind}
-            nothingFound={() => NOTHING_FOUND}
-          />
-        </>
-      }
-      caption={
-        <p>
-          {`Compare the top ${strongest.length} models by Intelligence${foundPhrase == null ? "" : `, ${foundPhrase},`} head to head: a duel goes to the model that leads on more of the Intelligence benchmarks both report; pairs sharing fewer than ${MIN_SHARED} have none.`}
-        </p>
-      }
-    >
-      <SkyFigure
-        layout={layout}
-        height={height}
-        bounds={{ left: 0, right: width, top: 0, bottom: height }}
-        sky={false}
-        stars={stars}
-        flare={pointed == null || outcome(pointed) !== "won" ? null : duelKey(pointed)}
-        found={standings.flatMap((standing) => {
-          const at = find.located.get(standing.row.key);
-          return at == null
-            ? []
-            : [...standing.duels.values()].flatMap((duel) =>
-                outcome(duel) === "won" ? [{ key: duelKey(duel), at }] : [],
-              );
-        })}
-        label={`Duel records of ${count} models, and one duel's lead on each benchmark`}
-        onLeave={() => setHovered(null)}
+    <>
+      <FigureRegion
+        id="leaderboard"
+        capture={CAPTURE}
+        top={
+          <>
+            <ChartReadout
+              label="Duel details"
+              factRows={2}
+              sentence
+              entry={pointed == null ? null : duelEntry(pointed)}
+            />
+            <ChartFind
+              label="Bring models into the duels"
+              find={find}
+              documents={documents}
+              describe={findSuggestion}
+              onChange={setFind}
+              nothingFound={() => NOTHING_FOUND}
+            />
+          </>
+        }
+        caption={
+          <p>
+            {`Compare the top ${strongest.length} models by Intelligence${foundPhrase == null ? "" : `, ${foundPhrase},`} head to head: a duel goes to the model that leads on more of the Intelligence benchmarks both report; pairs sharing fewer than ${MIN_SHARED} have none.`}
+          </p>
+        }
       >
-        {/* The lit duel's opponent column lights as well as its row, so the dot reads where the two cross. */}
-        {litDuel == null
-          ? null
-          : columnRuns.map((run) => (
-              <rect
-                key={run.top}
-                className={styles.row}
-                x={dotsStart + columns.get(litDuel.opponent)! * slot}
-                y={run.top}
-                width={slot}
-                height={run.bottom - run.top}
-              />
-            ))}
-        <text className={graphs.plotNote} x={PAD} y={twoLine ? HEAD / 2 : top - COLUMN.gap}>
-          {`Record against the other ${Math.max(0, count - 1)}`}
-        </text>
-        {heads.map(({ key, x, text, logo: href, lit }) => (
-          <g key={key}>
-            {href ? (
-              <image
-                href={href}
-                x={x - logo / 2}
-                y={top - COLUMN.gap - logo}
-                width={logo}
-                height={logo}
-              />
-            ) : null}
-            <text
-              className={`${graphs.plotNote} ${styles.column}`}
-              data-pointed={lit || undefined}
-              x={x}
-              y={top - nameBase}
-              dy="0.34em"
-              transform={`rotate(-90 ${x} ${top - nameBase})`}
-            >
-              {text}
-            </text>
-          </g>
-        ))}
-        {standings.map((standing, index) => {
-          const y = textY(index);
-          const dots = dotY(index);
-          const shift = standing.place - index;
-          return (
-            <g key={standing.row.key}>
-              {litDuel?.row === standing.row ? (
+        <SkyFigure
+          layout={layout}
+          height={height}
+          bounds={{ left: 0, right: width, top: 0, bottom: height }}
+          sky={false}
+          stars={stars}
+          flare={pointed == null || outcome(pointed) !== "won" ? null : duelKey(pointed)}
+          found={standings.flatMap((standing) => {
+            const at = find.located.get(standing.row.key);
+            return at == null
+              ? []
+              : [...standing.duels.values()].flatMap((duel) =>
+                  outcome(duel) === "won" ? [{ key: duelKey(duel), at }] : [],
+                );
+          })}
+          label={`Duel records of ${count} models, and one duel's lead on each benchmark`}
+          onLeave={() => setHovered(null)}
+        >
+          {/* The lit duel's opponent column lights as well as its row, so the dot reads where the two cross. */}
+          {litDuel == null
+            ? null
+            : columnRuns.map((run) => (
                 <rect
+                  key={run.top}
                   className={styles.row}
-                  x={0}
-                  y={rowY(index)}
-                  width={side}
-                  height={rowHeight}
+                  x={dotsStart + columns.get(litDuel.opponent)! * slot}
+                  y={run.top}
+                  width={slot}
+                  height={run.bottom - run.top}
+                />
+              ))}
+          <text className={graphs.plotNote} x={PAD} y={twoLine ? HEAD / 2 : top - COLUMN.gap}>
+            {`Record against the other ${Math.max(0, count - 1)}`}
+          </text>
+          {heads.map(({ key, x, text, logo: href, lit }) => (
+            <g key={key}>
+              {href ? (
+                <image
+                  href={href}
+                  x={x - logo / 2}
+                  y={top - COLUMN.gap - logo}
+                  width={logo}
+                  height={logo}
                 />
               ) : null}
-              {/* A rule closes each row, under its duel when that is open. */}
-              <line
-                className={styles.rule}
-                x1={0}
-                x2={side}
-                y1={rowY(index) + rowHeight + below(index) - 0.5}
-                y2={rowY(index) + rowHeight + below(index) - 0.5}
-              />
-              <g transform={`translate(${PAD} 0)`}>
-                <RowLabel
-                  y={y}
-                  name={standing.row.name}
-                  provider={standing.row.provider}
-                  dimmed={dimmed(standing)}
-                />
-              </g>
               <text
-                className={graphs.plotValue}
-                x={recordX}
-                y={y}
+                className={`${graphs.plotNote} ${styles.column}`}
+                data-pointed={lit || undefined}
+                x={x}
+                y={top - nameBase}
                 dy="0.34em"
-                textAnchor="end"
-                opacity={dimmed(standing) ? 0.4 : 1}
+                transform={`rotate(-90 ${x} ${top - nameBase})`}
               >
-                {standing.draws > 0
-                  ? `${standing.wins} – ${standing.losses} – ${standing.draws}`
-                  : `${standing.wins} – ${standing.losses}`}
+                {text}
               </text>
-              {shift === 0 ? null : (
+            </g>
+          ))}
+          {standings.map((standing, index) => {
+            const y = textY(index);
+            const dots = dotY(index);
+            const shift = standing.place - index;
+            return (
+              <g key={standing.row.key}>
+                {litDuel?.row === standing.row ? (
+                  <rect
+                    className={styles.row}
+                    x={0}
+                    y={rowY(index)}
+                    width={side}
+                    height={rowHeight}
+                  />
+                ) : null}
+                {/* A rule closes each row, under its duel when that is open. */}
+                <line
+                  className={styles.rule}
+                  x1={0}
+                  x2={side}
+                  y1={rowY(index) + rowHeight + below(index) - 0.5}
+                  y2={rowY(index) + rowHeight + below(index) - 0.5}
+                />
+                <g transform={`translate(${PAD} 0)`}>
+                  <RowLabel
+                    y={y}
+                    name={standing.row.name}
+                    provider={standing.row.provider}
+                    dimmed={dimmed(standing)}
+                  />
+                </g>
                 <text
-                  className={styles.shift}
-                  data-direction={shift > 0 ? "up" : "down"}
-                  x={shiftRight}
+                  className={graphs.plotValue}
+                  x={recordX}
                   y={y}
                   dy="0.34em"
                   textAnchor="end"
+                  opacity={dimmed(standing) ? 0.4 : 1}
                 >
-                  {`${shift > 0 ? "↑" : "↓"}${Math.abs(shift)}`}
+                  {standing.draws > 0
+                    ? `${standing.wins} – ${standing.losses} – ${standing.draws}`
+                    : `${standing.wins} – ${standing.losses}`}
                 </text>
-              )}
-              <g opacity={dimmed(standing) ? 0.4 : 1}>
-                {/* A lost duel leaves its slot empty, since the winner's row already holds its star. */}
-                {[...standing.duels.values()].map((duel) => {
-                  const x = columnX(duel.opponent);
-                  switch (outcome(duel)) {
-                    case "won":
-                      return (
-                        <StarMark
-                          key={duelKey(duel)}
-                          cx={x}
-                          cy={dots}
-                          provider={standing.row.provider}
-                          radius={
-                            MARGIN.core.least +
-                            (MARGIN.core.most - MARGIN.core.least) * margin(duel)
-                          }
-                        />
-                      );
-                    case "drawn":
-                      return (
-                        <circle
-                          key={duelKey(duel)}
-                          className={styles.draw}
-                          cx={x}
-                          cy={dots}
-                          r={1.5}
-                        />
-                      );
-                    case "lost":
-                      return null;
-                  }
-                })}
+                {shift === 0 ? null : (
+                  <text
+                    className={styles.shift}
+                    data-direction={shift > 0 ? "up" : "down"}
+                    x={shiftRight}
+                    y={y}
+                    dy="0.34em"
+                    textAnchor="end"
+                  >
+                    {`${shift > 0 ? "↑" : "↓"}${Math.abs(shift)}`}
+                  </text>
+                )}
+                <g opacity={dimmed(standing) ? 0.4 : 1}>
+                  {/* A lost duel leaves its slot empty, since the winner's row already holds its star. */}
+                  {[...standing.duels.values()].map((duel) => {
+                    const x = columnX(duel.opponent);
+                    switch (outcome(duel)) {
+                      case "won":
+                        return (
+                          <StarMark
+                            key={duelKey(duel)}
+                            cx={x}
+                            cy={dots}
+                            provider={standing.row.provider}
+                            radius={
+                              MARGIN.core.least +
+                              (MARGIN.core.most - MARGIN.core.least) * margin(duel)
+                            }
+                          />
+                        );
+                      case "drawn":
+                        return (
+                          <circle
+                            key={duelKey(duel)}
+                            className={styles.draw}
+                            cx={x}
+                            cy={dots}
+                            r={1.5}
+                          />
+                        );
+                      case "lost":
+                        return null;
+                    }
+                  })}
+                </g>
               </g>
-            </g>
-          );
-        })}
-        {/* Every slot holds a hit, its own and unplayed ones inert, so the pointer crosses the dots without a gap and leaving them returns the bout to the held or resting duel. */}
-        <g ref={held.hits} onPointerLeave={() => setHovered(null)}>
-          {standings.map((standing, index) =>
-            standings.map((opponent, column) => {
-              const duel = standing.duels.get(opponent.row.key);
-              const area = {
-                x: dotsStart + column * slot,
-                y: rowY(index) + (twoLine ? TWO_LINE.hitTop : 0),
-                width: slot,
-                height: rowHeight - (twoLine ? TWO_LINE.hitTop : 0),
-              };
-              if (duel == null)
+            );
+          })}
+          {/* Every slot holds a hit, its own and unplayed ones inert, so the pointer crosses the dots without a gap and leaving them returns the bout to the held or resting duel. */}
+          <g ref={held.hits} onPointerLeave={() => setHovered(null)}>
+            {standings.map((standing, index) =>
+              standings.map((opponent, column) => {
+                const duel = standing.duels.get(opponent.row.key);
+                const area = {
+                  x: dotsStart + column * slot,
+                  y: rowY(index) + (twoLine ? TWO_LINE.hitTop : 0),
+                  width: slot,
+                  height: rowHeight - (twoLine ? TWO_LINE.hitTop : 0),
+                };
+                if (duel == null)
+                  return (
+                    <rect
+                      key={`${standing.row.key}|${opponent.row.key}`}
+                      {...area}
+                      fill="transparent"
+                    />
+                  );
+                const point = { row: standing.row.key, opponent: opponent.row.key };
                 return (
                   <rect
-                    key={`${standing.row.key}|${opponent.row.key}`}
+                    key={duelKey(duel)}
+                    className={graphs.hit}
                     {...area}
-                    fill="transparent"
+                    data-keeps-pick
+                    onPointerEnter={() => setHovered(point)}
+                    onClick={() => {
+                      if (stacked) held.tap(index);
+                      setPicked(point);
+                    }}
                   />
                 );
-              const point = { row: standing.row.key, opponent: opponent.row.key };
-              return (
-                <rect
-                  key={duelKey(duel)}
-                  className={graphs.hit}
-                  {...area}
-                  data-keeps-pick
-                  onPointerEnter={() => setHovered(point)}
-                  onClick={() => {
-                    if (stacked) held.tap(index);
-                    setPicked(point);
-                  }}
-                />
-              );
-            }),
-          )}
-        </g>
-        {bouts.map((bout) => (
-          <g key={duelKey(bout.duel)} data-keeps-pick>
-            <Bout {...bout} names={names} />
+              }),
+            )}
           </g>
-        ))}
-      </SkyFigure>
-    </FigureRegion>
+          {bouts.map((bout) => (
+            <g key={duelKey(bout.duel)} data-keeps-pick>
+              <Bout
+                {...bout}
+                names={names}
+                openLead={cards.open}
+                onLead={cards.show}
+                onLeadEnd={cards.end}
+              />
+            </g>
+          ))}
+        </SkyFigure>
+      </FigureRegion>
+      {cards.card}
+    </>
   );
 });
 
@@ -531,7 +542,7 @@ function useHeldRows(now: Placement) {
   };
 }
 
-/** The pointed duel as two lists meeting at the centre, each model's leads on its own side under its logo and name, largest first, so each side's length is its score: a benchmark's chip and name against the centre, then a bar as long as the lead. The duel is scaled to its own longest lead, so its bars fill the bout whichever duel is pointed; beside each name that side's model's result reads as Compare prints it, and past each bar its lead reads as that side's margin. */
+/** The pointed duel as two lists meeting at the centre, each model's leads on its own side under its logo and name, largest first, so each side's length is its score: a benchmark's chip and name against the centre, then a bar as long as the lead. The duel is scaled to its own longest lead, so its bars fill the bout whichever duel is pointed; beside each name that side's model's result reads as Compare prints it, and past each bar its lead reads as that side's margin. A row answers the pointer, a tap, and the keyboard by asking for its benchmark's card. */
 function Bout({
   duel,
   left,
@@ -539,6 +550,9 @@ function Bout({
   width,
   box,
   names,
+  openLead,
+  onLead,
+  onLeadEnd,
 }: {
   duel: Duel;
   left: number;
@@ -547,7 +561,12 @@ function Bout({
   /** The height the bout's rows share at most. */
   box: number;
   names: number;
+  /** The key of the benchmark whose card is open, whose row stays lit. */
+  openLead: string | undefined;
+  onLead: HeaderTooltipHandler<string>;
+  onLeadEnd: () => void;
 }) {
+  const area = useRef<SVGRectElement>(null);
   const spine = left + width / 2;
   const longest = Math.max(1, ...duel.leads.map(({ points }) => Math.abs(points)));
   const resultRoom =
@@ -564,6 +583,9 @@ function Bout({
   const tile = Math.min(DOMAIN_TILE.size, step - 2);
   const thickness = Math.min(BAR.most, step * BAR.share);
   const rowY = (index: number) => top + HEAD + (index + 0.5) * step;
+  // The card goes beside the whole duel, so it covers neither side's rows.
+  const ask: HeaderTooltipHandler<string> = (event, key) =>
+    onLead(event, key, area.current ?? undefined);
   const side = (model: ChartRow, leads: Lead[], right: boolean, result: (lead: Lead) => number) => {
     const fill = providerChartColor(model.provider);
     const logo = providerLogo(model.provider);
@@ -586,7 +608,18 @@ function Bout({
           const y = rowY(index);
           const length = Math.abs(lead.points) * perPoint;
           return (
-            <g key={lead.benchmark.key}>
+            <g
+              key={lead.benchmark.key}
+              className={styles.lead}
+              data-open={openLead === lead.benchmark.key || undefined}
+            >
+              <rect
+                className={styles.leadBack}
+                x={right ? spine : left}
+                y={y - step / 2}
+                width={width / 2}
+                height={step}
+              />
               <DomainTile
                 domain={topDomain(lead.benchmark)}
                 x={chip}
@@ -628,6 +661,20 @@ function Bout({
               >
                 {formatLead(Math.abs(lead.points))}
               </text>
+              <rect
+                className={styles.leadHit}
+                x={right ? spine : left}
+                y={y - step / 2}
+                width={width / 2}
+                height={step}
+                tabIndex={0}
+                role="img"
+                aria-label={`${lead.benchmark.label} benchmark`}
+                onMouseEnter={(event) => ask(event, lead.benchmark.key)}
+                onFocus={(event) => ask(event, lead.benchmark.key)}
+                onMouseLeave={onLeadEnd}
+                onBlur={onLeadEnd}
+              />
             </g>
           );
         })}
@@ -637,7 +684,14 @@ function Bout({
   return (
     <g>
       {/* The duel's whole area keeps the pick, so a click between its bars is not a click elsewhere. */}
-      <rect x={left} y={top} width={width} height={HEAD + rows * step} fill="transparent" />
+      <rect
+        ref={area}
+        x={left}
+        y={top}
+        width={width}
+        height={HEAD + rows * step}
+        fill="transparent"
+      />
       <line
         className={graphs.rowRule}
         x1={spine}

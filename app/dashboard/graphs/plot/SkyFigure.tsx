@@ -19,6 +19,7 @@ export function SkyFigure({
   layout,
   width = layout.width,
   pinned,
+  textEdges,
   height,
   bounds,
   stars,
@@ -38,6 +39,8 @@ export function SkyFigure({
   width?: number;
   /** Marks in the plot's coordinates that hold the left edge while the plot scrolls, on an opaque strip `width` wide; they are drawn here and not in `children`. */
   pinned?: { width: number; marks: ReactNode };
+  /** Set where names stand at both of the plot's edges, as a row chart's do: on a phone the plot then keeps the panel's text inset, so they line up under its head, where other plots take the page gutters; a pinned strip keeps the left inset on its own. */
+  textEdges?: "both";
   height: number;
   bounds: PlotBounds;
   /** Paints the plot as sky; a table's rows leave it off, so their stars sit on the bare panel at one size and light. */
@@ -101,6 +104,7 @@ export function SkyFigure({
     <div
       {...plotHost}
       className={styles.chartWrap}
+      data-text-edges={textEdges ?? (pinned == null ? undefined : "left")}
       // The cap fits a plot to its host; a plot drawn wider than the cap keeps its own width and scrolls rather than shrinking into it.
       style={{ "--chart-max-width": `${Math.max(width, CHART_WIDTH)}px` } as CSSProperties}
     >

@@ -10,10 +10,15 @@ import { filterSearchDocuments, hasSearchQuery } from "../app/dashboard/shared/s
 import { dashboardMetricColumns, tableColumnRuns } from "../app/dashboard/table/column-registry";
 import {
   ALWAYS_VISIBLE_TABLE_COLUMN_KEYS,
+  searchedLabels,
+  splitTableSearch,
   tableColumnView,
+  tableSearchSuggestions,
+  withSuggestion,
 } from "../app/dashboard/table/column-views";
 import { dashboardMetricValue } from "../app/dashboard/table/leaderboard-rows";
 import { DEFAULT_GLOBAL_MODEL_FILTERS } from "../app/dashboard/url-state";
+import { benchmarkDomainShares } from "../src/model-atlas/benchmarks/catalog";
 import { minimalModelAtlasModel } from "./model-atlas-fixtures";
 
 const documents = [
@@ -65,6 +70,45 @@ assert.deepEqual(
   tableColumnView("cost", "", {}),
   "A search without column matches retains the selected preset",
 );
+
+// A part that is a label's name, in any case, picks exactly the benchmark columns with a share of that label; a part that only starts the name searches names and descriptions.
+const mathColumns = dashboardMetricColumns
+  .filter(
+    (column) =>
+      column.group === "benchmarks" && benchmarkDomainShares(column.benchmark)?.math != null,
+  )
+  .map((column) => column.key);
+assert.ok(mathColumns.length > 1);
+assert.deepEqual(tableColumnView("all", " MATH ", {}).keys, [
+  ...ALWAYS_VISIBLE_TABLE_COLUMN_KEYS,
+  ...mathColumns,
+  "change",
+]);
+assert.deepEqual(searchedLabels("hle, MATH"), [
+  { domain: "math", name: "Math", benchmarks: mathColumns.length },
+]);
+assert.deepEqual(searchedLabels("mat"), []);
+assert.ok(tableColumnView("all", "mat", {}).searchMatchCount < mathColumns.length);
+assert.deepEqual(
+  splitTableSearch("math, sol", {}, [
+    { value: "tutor", primary: ["Math Tutor"] },
+    { value: "sol", primary: ["GPT-6 Sol"] },
+  ]),
+  { columnQuery: "math", modelQuery: " sol" },
+  "A label's name picks its columns before a model's name narrows the rows",
+);
+// The field suggests for the part being typed: a label until the part names it in full, and a pick replaces that part alone.
+assert.deepEqual(
+  tableSearchSuggestions("hle, mat").map(({ kind, name }) => [kind, name]),
+  [["label", "Math"]],
+);
+assert.deepEqual(
+  tableSearchSuggestions("math").filter(({ kind }) => kind === "label"),
+  [],
+);
+assert.deepEqual(tableSearchSuggestions("hle, "), []);
+assert.equal(withSuggestion("hle, mat", "Math"), "hle, Math");
+assert.equal(withSuggestion("mat", "Math"), "Math");
 
 const communityTooltips = {
   tmbIndex: { title: "Trust Me Bro Index", body: "Overall practical capability." },

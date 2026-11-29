@@ -306,6 +306,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                 {domain.ranked.slice(0, PODIUM.length).map((standing, place) => {
                   const [first, second] = podiumLines(standing.row.name);
                   const top = placeTop(place);
+                  const scoreLine = top + (second == null ? 25 : 38);
                   const dimmed = !lit(standing.row.key);
                   const logo = providerLogo(standing.row.provider);
                   return (
@@ -314,10 +315,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                       opacity={dimmed ? 0.4 : 1}
                       {...point(standing.row.key, domain.key)}
                     >
-                      {logo ? (
-                        <image href={logo} x={left + INSET} y={top + 2} width={12} height={12} />
-                      ) : null}
-                      <text className={styles.podiumName} x={left + INSET + 16} y={top + 12}>
+                      <text className={styles.podiumName} x={left + INSET} y={top + 12}>
                         {first}
                       </text>
                       {second == null ? null : (
@@ -325,10 +323,20 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                           {second}
                         </text>
                       )}
+                      {/* The logo heads the score's line, so both of the name's lines get the column's whole width. */}
+                      {logo ? (
+                        <image
+                          href={logo}
+                          x={left + INSET}
+                          y={scoreLine - 10}
+                          width={12}
+                          height={12}
+                        />
+                      ) : null}
                       <text
                         className={graphs.plotNote}
-                        x={left + INSET}
-                        y={top + (second == null ? 25 : 38)}
+                        x={left + INSET + (logo ? 16 : 0)}
+                        y={scoreLine}
                       >
                         {Math.round(standing.score * 100)}
                       </text>
@@ -542,16 +550,16 @@ function spread(position: number, key: string): number {
   return (((step % 1) + 1) % 1) * 2 - 1;
 }
 
-// A podium name in at most two lines, the first beside the logo, broken at the space that keeps the longer line shortest with the logo counted as three characters: `Muse Wonder Full` → `Muse`, `Wonder Full`.
+// A podium name in at most two lines, broken at the space, which is dropped, or after the hyphen, which stays, that keeps the longer line shortest, a space winning a tie so a version stays whole: `Muse Wonder Full` → `Muse`, `Wonder Full`; `GLM-5.3-Flash` → `GLM-5.3-`, `Flash`; `GPT-6.2 Sol` → `GPT-6.2`, `Sol`. A name whose shorter split still runs past the column's width overflows it.
 function podiumLines(name: string): [string, string | null] {
-  if (name.length <= 9 || !name.includes(" ")) return [name, null];
+  if (name.length <= 9) return [name, null];
   let best: [string, string | null] = [name, null];
   let widest = Infinity;
-  for (let index = name.indexOf(" "); index >= 0; index = name.indexOf(" ", index + 1)) {
-    const first = name.slice(0, index);
+  for (const { index, 0: mark } of name.matchAll(/[ -]/g)) {
+    const first = name.slice(0, mark === " " ? index : index + 1);
     const second = name.slice(index + 1);
-    const longest = Math.max(first.length + 3, second.length);
-    if (longest < widest) {
+    const longest = Math.max(first.length, second.length) + (mark === "-" ? 0.5 : 0);
+    if (second.length > 0 && longest < widest) {
       widest = longest;
       best = [first, second];
     }

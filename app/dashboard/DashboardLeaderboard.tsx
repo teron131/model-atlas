@@ -16,6 +16,7 @@ import {
 import { filterSearchDocuments, hasSearchQuery } from "./shared/search";
 import { type SortKey, type TableColumnKey } from "./table/column-registry";
 import {
+  searchedLabels,
   splitTableSearch,
   type TableColumnPreset,
   tableColumnView,
@@ -27,7 +28,7 @@ import { effortChoices, leaderboardRows } from "./table/leaderboard-rows";
 import { LeaderboardControls } from "./table/LeaderboardControls";
 import { ModelTable } from "./table/ModelTable";
 import { sortedRows, toggledSort } from "./table/sort";
-import { tableColumnTooltip } from "./table/tooltips";
+import { columnCard, tableColumnTooltip } from "./table/tooltips";
 import type { DashboardUrlPatch } from "./url-state";
 import { updateDashboardUrl, useUrlState } from "./use-url-state";
 
@@ -97,6 +98,7 @@ export function DashboardLeaderboard({
     () => tableColumnView(columnPreset, columnQuery, columnTooltips),
     [columnPreset, columnQuery, columnTooltips],
   );
+  const labels = useMemo(() => searchedLabels(columnFilterQuery), [columnFilterQuery]);
   const sortState = useMemo(
     () => visibleSort(requestedSort, columnPreset, columnFilterQuery, visibleColumnKeys),
     [requestedSort, columnPreset, columnFilterQuery, visibleColumnKeys],
@@ -161,15 +163,13 @@ export function DashboardLeaderboard({
     () =>
       tooltipKey == null
         ? undefined
-        : tableColumnTooltip(tooltipKey, columnTooltips, {
-            models: visibleRows.map((row) => row.model),
-            population: payload?.models ?? [],
-            scoring: payload?.metadata.scoring,
-            versions: payload?.metadata.benchmark_versions,
-            health: payload?.metadata.benchmark_update_health,
-            unit: rowKind,
-          }),
-    [tooltipKey, columnTooltips, visibleRows, payload, rowKind],
+        : columnCard(
+            tooltipKey,
+            payload,
+            visibleRows.map((row) => row.model),
+            rowKind,
+          ),
+    [tooltipKey, visibleRows, payload, rowKind],
   );
   const searchResultLabel =
     [
@@ -246,6 +246,7 @@ export function DashboardLeaderboard({
           preset={columnPreset}
           query={tableQuery}
           resultLabel={searchResultLabel}
+          searchedLabels={labels}
           isColumnSearch={hasSearchQuery(columnFilterQuery)}
           display={{
             itemKind: rowKind,
@@ -266,6 +267,7 @@ export function DashboardLeaderboard({
           sortState={sortState}
           fitColumnContent={columnFilterQuery.trim().length > 0}
           visibleColumnKeys={visibleColumnKeys}
+          searchedLabels={labels}
           visibleRows={visibleRows}
           emptyMessage={emptyMessage}
           isLoading={isLoading}

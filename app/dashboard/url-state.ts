@@ -30,6 +30,7 @@ import { TABLE_COLUMN_PRESETS, type TableColumnPreset } from "./table/column-vie
 import { sorters, type SortState } from "./table/sort";
 
 const EFFORT_MEASURES = ["intelligence", "agentic", "cost", "time", "tokens"] as const;
+const COMPARE_ARRANGEMENTS = ["table", "lead", "label"] as const;
 // The sections whose chart has find pills, each kept as "<section>-find" and named `find` on the section's address: `/duels?find=gemini-3.7-flash` holds the Duels find pill kept as "duels-find".
 const FIND_SECTIONS = [
   "spectra",
@@ -64,6 +65,8 @@ export type DashboardUrlState = {
   /** A model pinned beside the sheet's model for comparison, named the same way as `model` and `effort`. */
   compare: string | null;
   "compare-effort": string | null;
+  /** How a comparison arranges its benchmarks: as the table groups them, by each model's leads, or by label. */
+  "compare-by": (typeof COMPARE_ARRANGEMENTS)[number];
   "effort-measure": (typeof EFFORT_MEASURES)[number];
 } & {
   /** A chart's find pills, each a model's short id where the pill names one model, otherwise as typed. */
@@ -117,6 +120,7 @@ const PAGE_KEYS = [
   "effort",
   "compare",
   "compare-effort",
+  "compare-by",
 ] as const satisfies readonly DashboardUrlKey[];
 // Controls holding several values, which an address joins with commas, `find=gemini-4-argon,muse-wonder-full`; none of their values can hold a comma, which a find field takes as the end of a pill, while the free-text searches can and stay whole.
 const LIST_KEYS = new Set<DashboardUrlKey>([
@@ -214,6 +218,7 @@ const CODECS: { [K in DashboardUrlKey]: UrlCodec<DashboardUrlState[K]> } = {
   effort: effortCodec,
   compare: modelCodec,
   "compare-effort": effortCodec,
+  "compare-by": { read: ([value]) => choice(value, COMPARE_ARRANGEMENTS, "table") },
   "effort-measure": { read: ([value]) => choice(value, EFFORT_MEASURES, "cost") },
   "spectra-find": findCodec,
   "duels-find": findCodec,

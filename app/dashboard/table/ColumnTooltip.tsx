@@ -1,4 +1,4 @@
-/** Column header tooltips: when a header's card opens and closes, and the card itself, placed under its header or above it so it never covers the header row, widened for an inequality graph or a weights map, with benchmark headers handed to their own body and a blended price's token mix drawn as a bar. */
+/** Column header tooltips: when a header's card opens and closes, and the card itself, placed under its header or above it so it never covers the header row, or beside the list a row belongs to so it covers none of the list, widened for an inequality graph or a weights map, with benchmark headers handed to their own body and a blended price's token mix drawn as a bar. */
 
 import {
   type FocusEvent,
@@ -38,22 +38,30 @@ const leaveGraceMs = 100;
 // The `.leaving` fade in globals.css.
 const fadeOutMs = 400;
 
-/** Where a card of the usual width starts when centred under its header, and that header's top and bottom edges. */
-type HeaderAnchor = { left: number; top: number; bottom: number };
+/** A header's card goes under it, and a list row's beside the list, so moving on to the next header or row never crosses the card. */
+type CardSide = "under" | "beside";
+
+/** The edges on screen a card is placed against, and the side it takes: a header's own edges, or a row's top and bottom with its list's left and right. */
+type CardAnchor = { left: number; right: number; top: number; bottom: number; side: CardSide };
 
 /** `maxHeight` is set only when the card is taller than the room on its side. */
 type Placement = { left: number; top: number; maxHeight: number | undefined };
 
 type Phase = "visible" | "leaving";
 
+/** `list` is the list a row belongs to, which a card set beside takes its left and right from. */
 export type HeaderTooltipHandler<TKey extends string = string> = (
   event: MouseEvent<Element> | FocusEvent<Element>,
   key: TKey,
+  list?: Element,
 ) => void;
 
 /** Times a header's card: it opens once the pointer rests on its header, at once for keyboard focus, a touch screen's tap, or while another card is showing, and on leaving stays live briefly so the pointer can move into it before it fades. */
-export function useColumnTooltip<TKey extends string>(hasTooltip: (key: TKey) => boolean) {
-  const [tooltip, setTooltip] = useState<{ key: TKey; anchor: HeaderAnchor; phase: Phase } | null>(
+export function useColumnTooltip<TKey extends string>(
+  hasTooltip: (key: TKey) => boolean,
+  side: CardSide = "under",
+) {
+  const [tooltip, setTooltip] = useState<{ key: TKey; anchor: CardAnchor; phase: Phase } | null>(
     null,
   );
   const showing = useRef(false);
@@ -65,14 +73,15 @@ export function useColumnTooltip<TKey extends string>(hasTooltip: (key: TKey) =>
   useEffect(() => () => cancel(timer), []);
 
   const show = useCallback<HeaderTooltipHandler<TKey>>(
-    (event, key) => {
+    (event, key, list) => {
       const header = event.currentTarget;
       const isFocus = event.type === "focus";
       // A mouse click focuses its button too, so focus opens a card only when it came from the keyboard.
       if (!hasTooltip(key) || (isFocus && !header.matches(":focus-visible"))) {
         return;
       }
-      const open = () => setTooltip({ key, phase: "visible", anchor: headerAnchor(header) });
+      const open = () =>
+        setTooltip({ key, phase: "visible", anchor: cardAnchor(header, side, list) });
       if (isFocus || showing.current || !canHover()) {
         cancel(timer);
         open();
@@ -80,7 +89,7 @@ export function useColumnTooltip<TKey extends string>(hasTooltip: (key: TKey) =>
         schedule(timer, openDelayMs, open);
       }
     },
-    [hasTooltip],
+    [hasTooltip, side],
   );
 
   const end = useCallback(() => {
@@ -97,15 +106,41 @@ export function useColumnTooltip<TKey extends string>(hasTooltip: (key: TKey) =>
   // A leaving card ignores the pointer, so only a live one can be held.
   const hold = useCallback(() => cancel(timer), []);
 
-  /** Closes the card at once when its header sorts, except on a touch screen, where the tap that sorts is also the only way to open it. */
-  const closeOnSort = useCallback(() => {
-    if (canHover()) {
-      cancel(timer);
-      setTooltip(null);
-    }
+  /** Closes the card at once, for when what it describes leaves the screen without the pointer or focus leaving it first. */
+  const close = useCallback(() => {
+    cancel(timer);
+    setTooltip(null);
   }, []);
 
-  return { tooltip, show, end, hold, closeOnSort };
+  /** Closes the card at once when its header sorts, except on a touch screen, where the tap that sorts is also the only way to open it. */
+  const closeOnSort = useCallback(() => {
+    if (canHover()) close();
+  }, [close]);
+
+  return { tooltip, show, end, hold, close, closeOnSort };
+}
+
+/**
+ * A list's rows opening their cards beside it, as a duel's benchmarks and the model sheet's do.
+ * `content` resolves a row's key to its card and keeps its identity while its answers hold; `open` is the key whose row stays lit, `show` takes the list as its third argument, and `card` is the open card to render.
+ */
+export function useRowCards<TKey extends string>(
+  content: (key: TKey) => DashboardColumnTooltip | undefined,
+) {
+  const { tooltip, show, end, hold, close } = useColumnTooltip<TKey>(everyRow, "beside");
+  const open = tooltip?.key;
+  const shown = useMemo(() => (open == null ? undefined : content(open)), [content, open]);
+  const card =
+    tooltip == null || shown == null ? null : (
+      <ColumnTooltip
+        content={shown}
+        anchor={tooltip.anchor}
+        phase={tooltip.phase}
+        onMouseEnter={hold}
+        onMouseLeave={end}
+      />
+    );
+  return { open, show, end, close, card };
 }
 
 export function ColumnTooltip({
@@ -116,18 +151,18 @@ export function ColumnTooltip({
   onMouseLeave,
 }: {
   content: DashboardColumnTooltip;
-  anchor: HeaderAnchor;
+  anchor: CardAnchor;
   phase: Phase;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
 }) {
   const tooltipRef = useRef<HTMLDivElement>(null);
-  const [placement, setPlacement] = useState<(Placement & { anchor: HeaderAnchor }) | null>(null);
+  const [placement, setPlacement] = useState<(Placement & { anchor: CardAnchor }) | null>(null);
   // Until it is placed for this header, the card renders unconstrained below it so the effect measures its full height.
   const position: Placement =
     placement?.anchor === anchor
       ? placement
-      : { left: anchor.left, top: anchor.bottom + headerGap, maxHeight: undefined };
+      : { left: centredLeft(anchor), top: anchor.bottom + headerGap, maxHeight: undefined };
   const hasRows = (content.rows?.length ?? 0) > 0;
   const hasSections = (content.sections?.length ?? 0) > 0;
   const graphLayout = useMemo(
@@ -287,15 +322,47 @@ function cancel(timer: RefObject<number | null>) {
   }
 }
 
-function headerAnchor(header: Element): HeaderAnchor {
-  const rect = header.getBoundingClientRect();
-  const width = Math.min(tooltipMaxWidth, window.innerWidth - viewportMargin * 2);
-  return { left: rect.left + rect.width / 2 - width / 2, top: rect.top, bottom: rect.bottom };
+// A row whose key has no card resolves to none in `content`, so every row may ask.
+function everyRow(): boolean {
+  return true;
 }
 
-/** The card goes under its header, or above it when it doesn't fit below and more of it fits above, so it never covers the header row; a card taller than its side's room scrolls. */
-function placeCard(anchor: HeaderAnchor, width: number, height: number): Placement {
-  const left = clamp(anchor.left, viewportMargin, window.innerWidth - width - viewportMargin);
+function cardAnchor(element: Element, side: CardSide, list: Element = element): CardAnchor {
+  const { top, bottom } = element.getBoundingClientRect();
+  const { left, right } = list.getBoundingClientRect();
+  return { left, right, top, bottom, side };
+}
+
+// Where a card of the usual width starts when centred on its anchor.
+function centredLeft(anchor: CardAnchor): number {
+  const width = Math.min(tooltipMaxWidth, window.innerWidth - viewportMargin * 2);
+  return (anchor.left + anchor.right) / 2 - width / 2;
+}
+
+/**
+ * A row's card goes beside its list, level with the row's top, on the right where it fits and otherwise on the left, moved up as far as the window needs to show it whole.
+ * A header's card, and a row's on a screen with room on neither side, goes under its anchor, or above it when it doesn't fit below and more of it fits above, so it never covers the header row.
+ * A card taller than its room scrolls.
+ */
+function placeCard(anchor: CardAnchor, width: number, height: number): Placement {
+  if (anchor.side === "beside") {
+    const onRight = anchor.right + headerGap;
+    const onLeft = anchor.left - headerGap - width;
+    const fitsRight = onRight + width <= window.innerWidth - viewportMargin;
+    if (fitsRight || onLeft >= viewportMargin) {
+      const room = window.innerHeight - viewportMargin * 2;
+      return {
+        left: fitsRight ? onRight : onLeft,
+        top: clamp(anchor.top, viewportMargin, viewportMargin + Math.max(0, room - height)),
+        maxHeight: height > room ? room : undefined,
+      };
+    }
+  }
+  const left = clamp(
+    centredLeft(anchor),
+    viewportMargin,
+    window.innerWidth - width - viewportMargin,
+  );
   const below = anchor.bottom + headerGap;
   const roomBelow = window.innerHeight - viewportMargin - below;
   const roomAbove = anchor.top - headerGap - viewportMargin;

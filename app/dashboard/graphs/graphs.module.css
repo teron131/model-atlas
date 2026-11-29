@@ -1462,6 +1462,17 @@ svg:has(.cursorProjection) .axisLabel {
     scrollbar-width: thin;
   }
 
+  /* Names at a plot's edge stand at the panel's text inset, under the head or readout above them: a pinned strip's on the left, the plot still taking the right gutter it scrolls from, and a row chart's on both sides. */
+  .chartWrap[data-text-edges="left"] {
+    width: calc(100% + var(--page-gutter) - 4px);
+    margin-left: 0;
+  }
+
+  .chartWrap[data-text-edges="both"] {
+    width: 100%;
+    margin-inline: 0;
+  }
+
   .chartWrap svg {
     width: min(100%, var(--chart-max-width));
     max-width: 100%;

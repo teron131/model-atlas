@@ -1,9 +1,25 @@
-/** Table column views own preset membership, canonical order, and full-metadata search matching. */
+/** Table column views own preset membership, canonical order, full-metadata search matching, the labels a search names, and what a search suggests. */
 
+import {
+  BENCHMARK_DOMAINS,
+  type BenchmarkDomain,
+  benchmarkDomainShares,
+} from "../../../src/model-atlas/benchmarks/catalog";
 import type { ModelAtlasColumnTooltips } from "../../../src/model-atlas/config/tooltips";
+import { domainShares } from "../../shared/DomainShares";
 import { benchmarkLabels } from "../shared/benchmark-display";
-import { filterSearchDocuments, hasSearchQuery, type SearchDocument } from "../shared/search";
-import { dashboardMetricColumns, type SortKey, type TableColumnKey } from "./column-registry";
+import {
+  filterSearchDocuments,
+  hasSearchQuery,
+  normalizeSearchText,
+  type SearchDocument,
+} from "../shared/search";
+import {
+  benchmarkMetricColumns,
+  dashboardMetricColumns,
+  type SortKey,
+  type TableColumnKey,
+} from "./column-registry";
 import { staticSortableColumns } from "./Columns";
 import { sorters, type SortState } from "./sort";
 import { tableColumnTooltip } from "./tooltips";
@@ -86,18 +102,100 @@ const presetDefaultSortKeys: Record<TableColumnPreset, SortKey> = {
   all: "intelligence",
 };
 
-/** Resolve search feedback and visible columns together, retaining the preset when only model names match. */
+/** A label a table search names, with how many benchmark columns carry a share of it. */
+export type SearchedLabel = { domain: BenchmarkDomain; name: string; benchmarks: number };
+
+/** What a table search's field offers for the part being typed: a label, or a benchmark by its full name beside its column's short one and under its primary label. */
+export type TableSearchSuggestion =
+  | ({ kind: "label" } & SearchedLabel)
+  | {
+      kind: "benchmark";
+      key: TableColumnKey;
+      name: string;
+      column: string;
+      domain: BenchmarkDomain | null;
+    };
+
+const searchLabels = BENCHMARK_DOMAINS.map(({ key, name }) => {
+  const columns = benchmarkMetricColumns
+    .filter((column) => benchmarkDomainShares(column.benchmark)?.[key] != null)
+    .map((column): TableColumnKey => column.key);
+  return { label: { domain: key, name, benchmarks: columns.length }, columns };
+});
+const searchLabelsByName = new Map(
+  searchLabels.map((entry) => [normalizeSearchText(entry.label.name), entry]),
+);
+const labelSuggestions = searchLabels.map(
+  ({ label }): SearchDocument<TableSearchSuggestion> => ({
+    value: { kind: "label", ...label },
+    primary: [label.name],
+  }),
+);
+const benchmarkSuggestions = benchmarkMetricColumns.map(
+  (column): SearchDocument<TableSearchSuggestion> => {
+    const name = benchmarkLabels[column.benchmark] ?? column.label;
+    return {
+      value: {
+        kind: "benchmark",
+        key: column.key,
+        name,
+        column: column.label,
+        domain: domainShares(column.benchmark)[0]?.domain ?? null,
+      },
+      primary: [name, column.label],
+    };
+  },
+);
+
+// A comma-separated part that is a label's name, in any case, stands for that label; a part that only starts or resembles one is an ordinary search.
+function labelPart(part: string) {
+  return searchLabelsByName.get(normalizeSearchText(part));
+}
+
+/** The labels a column search names, in the catalog's order. */
+export function searchedLabels(columnQuery: string): SearchedLabel[] {
+  const named = new Set(columnQuery.split(",").map(labelPart));
+  return searchLabels.filter((entry) => named.has(entry)).map(({ label }) => label);
+}
+
+/** Labels, then benchmarks in the table's order, that the part being typed, the text after the last comma, matches by name; a part that already names a label is offered none. */
+export function tableSearchSuggestions(query: string): TableSearchSuggestion[] {
+  const part = query.slice(query.lastIndexOf(",") + 1);
+  if (!hasSearchQuery(part)) return [];
+  return [
+    ...(labelPart(part) == null ? filterSearchDocuments(part, labelSuggestions) : []),
+    ...filterSearchDocuments(part, benchmarkSuggestions),
+  ];
+}
+
+/** `query` with the part being typed replaced by `name`, as choosing a suggestion does: ("hle, cod", "Coding") → "hle, Coding". */
+export function withSuggestion(query: string, name: string): string {
+  const typed = query.lastIndexOf(",") + 1;
+  return `${query.slice(0, typed)}${typed > 0 ? " " : ""}${name}`;
+}
+
+/**
+ * Resolve search feedback and visible columns together, retaining the preset when only model names match.
+ * A part that is a label's name picks that label's benchmark columns and nothing else; every other part is matched against each column's names and description.
+ */
 export function tableColumnView(
   preset: TableColumnPreset,
   query: string,
   columnTooltips: ModelAtlasColumnTooltips,
 ) {
-  const searchMatches = hasSearchQuery(query)
-    ? filterSearchDocuments(
-        query,
-        ALL_TABLE_COLUMN_KEYS.map((key) => columnSearchDocument(key, columnTooltips)),
-      )
-    : [];
+  const parts = query.split(",");
+  const described = parts.filter((part) => labelPart(part) == null).join(",");
+  const searchMatches = [
+    ...new Set([
+      ...parts.flatMap((part) => labelPart(part)?.columns ?? []),
+      ...(hasSearchQuery(described)
+        ? filterSearchDocuments(
+            described,
+            ALL_TABLE_COLUMN_KEYS.map((key) => columnSearchDocument(key, columnTooltips)),
+          )
+        : []),
+    ]),
+  ];
   const searchMatchCount = searchMatches.length;
   const searchQuery = searchMatchCount > 0 ? query : "";
   // Reuse the full-column ranking so the visible set and match count cannot promote different fuzzy matches.
@@ -116,7 +214,7 @@ export function tableColumnView(
 }
 
 /**
- * Splits the table search's comma-separated parts between columns and models: a part naming a column picks columns, then one naming a model narrows the rows, then one a column's description matches picks columns.
+ * Splits the table search's comma-separated parts between columns and models: a part naming a label or a column picks columns, then one naming a model narrows the rows, then one a column's description matches picks columns.
  * A part that matches nothing narrows the rows, so the table says no model matches.
  */
 export function splitTableSearch(
@@ -132,7 +230,8 @@ export function splitTableSearch(
   const modelParts: string[] = [];
   for (const part of query.split(",")) {
     if (!part.trim()) continue;
-    const column = finds(part, named) || (!finds(part, rows) && finds(part, columns));
+    const column =
+      labelPart(part) != null || finds(part, named) || (!finds(part, rows) && finds(part, columns));
     (column ? columnParts : modelParts).push(part);
   }
   return { columnQuery: columnParts.join(","), modelQuery: modelParts.join(",") };

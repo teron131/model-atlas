@@ -147,6 +147,11 @@ export function displayedNumber(text: string): number {
   return Number(text.replace(/[^\d.-]/g, ""));
 }
 
+/** How far apart two printed values stand, so a lead matches what their cells show whatever scale the source reports. */
+export function displayedGap(text: string, other: string): number {
+  return Math.abs(displayedNumber(text) - displayedNumber(other));
+}
+
 export function formatDashboardMetric(
   value: number | string | null | undefined,
   column: DashboardMetricColumn,

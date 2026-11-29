@@ -2,22 +2,26 @@
 
 import { type CSSProperties, memo, type ReactNode, useMemo } from "react";
 
+import { benchmarkDomainShares } from "../../../src/model-atlas/benchmarks/catalog";
 import { canonicalModelKey } from "../../../src/model-atlas/identity/normalization";
 import {
   modelVariantKey,
   strongestModelVariants,
 } from "../../../src/model-atlas/stats/model-variants";
+import { DomainChip } from "../../shared/DomainShares";
 import { useMediaQuery } from "../../shared/use-media-query";
 import { rowShowsModelSheet } from "../model-sheet/open";
 import { useDragPan } from "../shared/use-drag-pan";
 import { useUrlState } from "../use-url-state";
 import {
+  type DashboardMetricColumn,
   dashboardMetricColumns,
   type SortKey,
   type TableColumnKey,
   tableColumnRuleKeys,
   tableColumnRuns,
 } from "./column-registry";
+import type { SearchedLabel } from "./column-views";
 import { scoreMetricColumns, staticSortableColumns } from "./Columns";
 import type { HeaderTooltipHandler } from "./ColumnTooltip";
 import { type TableRow } from "./leaderboard-rows";
@@ -35,6 +39,8 @@ type ModelTableProps = {
   sortState: SortState;
   fitColumnContent: boolean;
   visibleColumnKeys: readonly TableColumnKey[];
+  /** The labels the table search names: a benchmark's header leads with the chip of each one it carries a share of. */
+  searchedLabels: readonly SearchedLabel[];
   visibleRows: TableRow[];
   emptyMessage: string;
   isLoading: boolean;
@@ -48,6 +54,7 @@ export const ModelTable = memo(function ModelTable({
   sortState,
   fitColumnContent,
   visibleColumnKeys,
+  searchedLabels,
   visibleRows,
   emptyMessage,
   isLoading,
@@ -143,6 +150,7 @@ export const ModelTable = memo(function ModelTable({
               visibleColumnKeySet={visibleColumnKeySet}
               ruledColumnKeySet={ruledColumnKeySet}
               scoreStrip={scoreStrip}
+              searchedLabels={searchedLabels}
             />
           </thead>
         </table>
@@ -168,6 +176,7 @@ export const ModelTable = memo(function ModelTable({
               visibleColumnKeySet={visibleColumnKeySet}
               ruledColumnKeySet={ruledColumnKeySet}
               scoreStrip={scoreStrip}
+              searchedLabels={searchedLabels}
             />
           </thead>
           <tbody>
@@ -240,6 +249,7 @@ const TableHeaderRow = memo(function TableHeaderRow({
   visibleColumnKeySet,
   ruledColumnKeySet,
   scoreStrip,
+  searchedLabels,
 }: Omit<
   ModelTableProps,
   | "visibleRows"
@@ -288,7 +298,12 @@ const TableHeaderRow = memo(function TableHeaderRow({
         .map((column) => (
           <SortableHeader
             key={column.key}
-            label={column.label}
+            label={
+              <>
+                {searchedChips(column, searchedLabels)}
+                {column.label}
+              </>
+            }
             keyName={column.key}
             className={[
               column.key === "modalities" ? "modality-cell" : undefined,
@@ -333,6 +348,14 @@ const TableHeaderRow = memo(function TableHeaderRow({
     </tr>
   );
 });
+
+function searchedChips(column: DashboardMetricColumn, labels: readonly SearchedLabel[]) {
+  if (column.group !== "benchmarks") return null;
+  const shares = benchmarkDomainShares(column.benchmark);
+  return labels
+    .filter(({ domain }) => shares?.[domain] != null)
+    .map(({ domain }) => <DomainChip key={domain} domain={domain} />);
+}
 
 /** `children` follow the sort button inside the header cell. */
 function SortableHeader({

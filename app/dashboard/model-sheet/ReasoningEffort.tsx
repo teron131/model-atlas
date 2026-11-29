@@ -149,9 +149,19 @@ function EffortPlot({
     })),
   );
   // A single model, or a series being pointed at, names every effort; otherwise a comparison names each curve once, at its highest effort.
+  // Two views of one family share a curve and a name, so each is named by its view at its own star.
+  const oneFamily = new Set(curves.map(({ entry }) => familyName(entry))).size === 1;
   const labels =
     comparing && activeSlot == null
-      ? series.map(({ entry, anchors }) => ({ ...anchors.at(-1)!, label: familyName(entry) }))
+      ? series.map(({ entry, anchors }) =>
+          oneFamily
+            ? {
+                ...(anchors.find((mark) => mark.point.effort === entryEffort(entry)) ??
+                  anchors.at(-1)!),
+                label: entry.effort ?? COLLAPSED,
+              }
+            : { ...anchors.at(-1)!, label: familyName(entry) },
+        )
       : marks.filter((mark) => !mark.muted).map((mark) => ({ ...mark, label: mark.point.effort }));
   const { svgRef, labelSizes } = useLabelSizes(
     labels.map((label) => label.label).join("\0"),

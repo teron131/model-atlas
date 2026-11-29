@@ -175,7 +175,8 @@ function collectTextValues(value: unknown): string[] {
   return [];
 }
 
-function normalizeSearchText(value: string): string {
+/** Text as the search compares it: lower case, with each run of whitespace one space and none at the ends. */
+export function normalizeSearchText(value: string): string {
   return value.toLocaleLowerCase("en").replaceAll(/\s+/g, " ").trim();
 }
 

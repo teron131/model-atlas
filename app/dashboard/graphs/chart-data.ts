@@ -1,4 +1,4 @@
-/** The data of the charts that read the leaderboard model by model or variant by variant, such as Spectra, Duels, and Effort: the dashboard's filtered models and reasoning variants reduced to what they draw, their results and resource ratios as the leaderboard prints them, each benchmark's model-assigned shares across the domains it is labelled with and its range across the whole leaderboard, and the find field's search over those rows. */
+/** The data of the charts that read the leaderboard model by model or variant by variant, such as Spectra, Duels, and Effort: the dashboard's filtered models and reasoning variants reduced to what they draw, their results and resource ratios as the leaderboard prints them, each benchmark's model-assigned shares across the domains it is labelled with, its range across the whole leaderboard, and the card its leaderboard header opens, and the find field's search over those rows. */
 
 import {
   BENCHMARK_DOMAINS,
@@ -19,6 +19,7 @@ import type { SearchDocument } from "../shared/search";
 import { type BenchmarkMetricColumn, benchmarkMetricColumns } from "../table/column-registry";
 import { displayedNumber, formatDashboardMetric } from "../table/format";
 import { benchmarkDisplayValue, leaderboardRows, type TableRow } from "../table/leaderboard-rows";
+import { columnCard, type DashboardColumnTooltip } from "../table/tooltips";
 
 type ChartModel = {
   /** One reasoning variant: its family's id and its effort. */
@@ -60,6 +61,8 @@ export type ChartData = {
   benchmarks: ChartBenchmark[];
   /** Domains holding a share of at least one benchmark, the one with the most share summed across benchmarks first. */
   domains: ChartDomain[];
+  /** The card the leaderboard's header opens for one of `benchmarks`, by its key, with its coverage and field taken over the filtered models. */
+  benchmarkCard: (key: string) => DashboardColumnTooltip | undefined;
 };
 
 const NO_RATIOS = { cost: null, time: null, tokens: null };
@@ -150,6 +153,10 @@ export function chartData(
     ),
     benchmarks,
     domains,
+    benchmarkCard: (key) => {
+      const column = columns.get(key);
+      return column == null ? undefined : columnCard(column.key, payload, models);
+    },
   };
 }
 

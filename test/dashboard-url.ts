@@ -190,6 +190,16 @@ assert.equal(
   "/duels?find=gemini-3.7-flash&model=claude-opus-5.5&effort=high",
   "The model sheet stays open on any section",
 );
+assert.equal(
+  address(patched({ model: "claude-opus-5.5", compare: "gpt-6-astra", "compare-by": "lead" })),
+  "/?model=claude-opus-5.5&compare=gpt-6-astra&compare-by=lead",
+  "A comparison's link keeps how its benchmarks are arranged",
+);
+assert.equal(
+  address(patched({ model: "claude-opus-5.5", compare: "gpt-6-astra", "compare-by": "table" })),
+  "/?model=claude-opus-5.5&compare=gpt-6-astra",
+  "The table's own arrangement is the default and stays off the link",
+);
 assert.deepEqual(readUrlValue(at("/duels?find=x,+x+,").params, "duels-find"), ["x"]);
 assert.equal(address(patched({ "duels-find": [] }, duels)), "/duels");
 

@@ -1,6 +1,6 @@
 "use client";
 
-/** Model suggestions for a search field: the strongest models a query admits, offered as a combobox's options. The rail's global search, the sheet's compare search, and the charts' find fields share them; each caller decides what choosing one does. */
+/** Model suggestions for a search field: the strongest models a query admits, offered as a combobox's options. The rail's global search, the sheet's compare search, and the charts' find fields share them; each caller decides what choosing one does. The table search's list of labels and benchmarks takes the same combobox behaviour and option. */
 
 import { type CSSProperties, type KeyboardEvent, type ReactNode, useState } from "react";
 
@@ -142,16 +142,13 @@ export function ModelSuggestionList<T>({
       {suggestions.map((item, index) => {
         const row = describe(item);
         return (
-          <li
+          <SuggestionOption
             key={row.key}
             id={`${id}-${index}`}
-            role="option"
-            aria-selected={index === active}
+            selected={index === active}
             style={{ "--row-provider": providerBrandColor(row.provider) } as CSSProperties}
-            // Keep focus in the search so choosing never blurs and closes the list first.
-            onMouseDown={(event) => event.preventDefault()}
-            onMouseEnter={() => onActive(index)}
-            onClick={() => onPick(item)}
+            onActive={() => onActive(index)}
+            onPick={() => onPick(item)}
           >
             {row.logo ? (
               <img className={styles.logo} src={row.logo} alt="" width={16} height={16} />
@@ -164,7 +161,7 @@ export function ModelSuggestionList<T>({
               <span className="visually-hidden">Intelligence</span>
               {formatScore(row.intelligence)}
             </span>
-          </li>
+          </SuggestionOption>
         );
       })}
     </ul>
@@ -177,5 +174,36 @@ export function ModelSuggestionStatus({ children }: { children: ReactNode }) {
     <p className={`${styles.suggestions} ${styles.status}`} role="status">
       {children}
     </p>
+  );
+}
+
+/** One option of a suggestion list: the pointer lights it and a click picks it, with focus kept in the search so choosing never blurs the field and closes the list first. */
+export function SuggestionOption({
+  id,
+  selected,
+  style,
+  onActive,
+  onPick,
+  children,
+}: {
+  id: string;
+  selected: boolean;
+  style?: CSSProperties;
+  onActive: () => void;
+  onPick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <li
+      id={id}
+      role="option"
+      aria-selected={selected}
+      style={style}
+      onMouseDown={(event) => event.preventDefault()}
+      onMouseEnter={onActive}
+      onClick={onPick}
+    >
+      {children}
+    </li>
   );
 }

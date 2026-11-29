@@ -10,6 +10,7 @@ import { topAndFound } from "../chart-data";
 import { foundModelsPhrase, lastLocated } from "../ChartFind";
 import { ChartReadout, type ReadoutEntry } from "../ChartReadout";
 import { usePick, XAxisGuides } from "../plot/Interaction";
+import { boxesMeet } from "../plot/label-placement";
 import {
   axisTextsOverlap,
   CHART_WIDTH,
@@ -21,6 +22,7 @@ import {
 import { noteBox, rowChartRows, RowLabel, rowTextBoxes, Trail } from "../plot/RowChart";
 import { MUTED_STAR_GLOW, type SkyPlotStar } from "../plot/sky-renderer";
 import { SkyFigure } from "../plot/SkyFigure";
+import { lineBehind } from "../plot/star-marks";
 import { useChartLayout } from "../use-chart-layout";
 import { DATE_FORMAT, DAY_MS, type TimelinePoint } from "./chart-data";
 import { coverageFrontier } from "./frontier";
@@ -179,7 +181,7 @@ export const TimelineLookback = memo(function TimelineLookback({
     };
   });
 
-  // A model's score reads over its trail, ending at its star; where the trail is too short to hold it clear of the stem and its head's note, it reads under the trail from the stem instead. A frontier setter's reads beside its star.
+  // A model's score reads over its trail, ending at its star; where the trail is too short to hold it clear of the stem and its head's note, it reads under the trail from the stem instead, or, where the next row's name or value stands there, as in two-line rows, beside its star level with the trail. A frontier setter's reads beside its star.
   const scoreNotes = lookbacks.map(({ point, matched }, index) => {
     const y = markY(index);
     const from = at(matched);
@@ -188,13 +190,19 @@ export const TimelineLookback = memo(function TimelineLookback({
     const text = point.score.toFixed(1);
     const textWidth = monoWidth(text, "micro");
     const clear = Math.max(from + 7, head == null ? 0 : head.x + monoWidth(head.text, "micro") + 6);
-    const place: { x: number; y: number; anchor: Anchor } =
-      matched === point
-        ? { x: noteStart(to, text) ?? bounds.left, y: y - 6, anchor: "start" }
-        : to - 7 - textWidth >= clear
-          ? { x: to - 7, y: y - 6, anchor: "end" }
-          : { x: Math.min(from + 7, bounds.right - textWidth), y: y + 14, anchor: "start" };
-    return { text, ...place };
+    const beside = noteStart(to, text) ?? bounds.left;
+    if (matched === point) return { text, x: beside, y: y - 6, anchor: "start" as Anchor };
+    if (to - 7 - textWidth >= clear) return { text, x: to - 7, y: y - 6, anchor: "end" as Anchor };
+    const under = { x: Math.min(from + 7, bounds.right - textWidth), y: y + 14 };
+    const next = lookbacks[index + 1];
+    const taken =
+      next != null &&
+      rowTextBoxes(textY(index + 1), next.point.name, daysAfter(next), width).some((box) =>
+        boxesMeet(box, noteBox(under.x, under.y, text, "start")),
+      );
+    return taken
+      ? { text, x: beside, y: y + 4, anchor: "start" as Anchor }
+      : { text, ...under, anchor: "start" as Anchor };
   });
   // The text a pointer's guide passes behind: every row's name, day count, and score, and each stem's head note.
   const textBoxes = [
@@ -228,6 +236,7 @@ export const TimelineLookback = memo(function TimelineLookback({
         height={height}
         bounds={bounds}
         sky={false}
+        textEdges="both"
         stars={stars}
         flare={pointedId}
         found={lookbacks.flatMap(({ point }) => {
@@ -242,17 +251,23 @@ export const TimelineLookback = memo(function TimelineLookback({
             {runs.map((run) => {
               const foot = run.own ? run.last + 1 : run.last;
               // A lone row with its record's star beside it needs no stem.
+              // Two-line rows set their names across the plot, so a stem passes behind the names it crosses.
               return foot === run.first ? null : (
-                <line
+                <g
                   key={`${run.record.id}:${run.first}`}
                   className={timeline.recordStem}
                   stroke={providerChartColor(run.record.provider)}
                   opacity={runQuiet(run) ? 0.35 : 1}
-                  x1={at(run.record)}
-                  x2={at(run.record)}
-                  y1={markY(run.first)}
-                  y2={markY(foot)}
-                />
+                >
+                  {lineBehind(
+                    { x: at(run.record), y: markY(run.first) },
+                    { x: at(run.record), y: markY(foot) },
+                    [],
+                    textBoxes,
+                  ).map((piece) => (
+                    <line key={piece.y1} {...piece} />
+                  ))}
+                </g>
               );
             })}
             {lookbacks.map(({ point, matched }, index) =>

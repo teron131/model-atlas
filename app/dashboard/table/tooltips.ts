@@ -30,6 +30,7 @@ import type {
   ModelAtlasBenchmarkUpdateEntry,
   ModelAtlasMetadata,
   ModelAtlasModel,
+  ModelAtlasPayload,
   ModelAtlasScoreKey,
 } from "../../../src/model-atlas/stats/types";
 import { type DomainShare, domainShares } from "../../shared/DomainShares";
@@ -314,6 +315,23 @@ function taskMetricTooltipEntry(
       },
     ],
   ];
+}
+
+/** A column's card as its leaderboard header opens it wherever a view shows it: a benchmark's coverage and field are taken over `models`, the models that view lists, counted in `unit`. */
+export function columnCard(
+  key: TableColumnKey,
+  payload: ModelAtlasPayload | null,
+  models: readonly ModelAtlasModel[],
+  unit?: BenchmarkTooltipContext["unit"],
+): DashboardColumnTooltip | undefined {
+  return tableColumnTooltip(key, payload?.metadata.scoring.column_tooltips ?? {}, {
+    models,
+    population: payload?.models ?? [],
+    scoring: payload?.metadata.scoring,
+    versions: payload?.metadata.benchmark_versions,
+    health: payload?.metadata.benchmark_update_health,
+    unit,
+  });
 }
 
 /** With a context, a benchmark column gets its live header facts and a resource ratio the benchmarks it counts; otherwise table-owned tooltips win over the payload's column tooltips. */

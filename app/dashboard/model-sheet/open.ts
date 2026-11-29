@@ -1,7 +1,7 @@
 /** Every dashboard surface opens and closes the model sheet through the URL, so a sheet, or a comparison of two, is shareable and Back leaves it. */
 
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
-import { modelLinkId } from "../url-state";
+import { type DashboardUrlState, modelLinkId } from "../url-state";
 import { replaceDashboardUrl, updateDashboardUrl } from "../use-url-state";
 
 export type ModelSheetModel = Pick<ModelAtlasModel, "id" | "name" | "reasoning_effort">;
@@ -40,9 +40,12 @@ export function takeModelSheetChangesRequest(): boolean {
   return requested;
 }
 
+// A comparison's end: the pinned model let go, and its benchmarks' arrangement with it, so the next comparison opens as the table groups them.
+const NO_COMPARISON = { compare: null, "compare-effort": null, "compare-by": "table" } as const;
+
 /** Closing the sheet also lets go of a pinned model, so the next sheet opens alone. */
 export function closeModelSheet() {
-  replaceDashboardUrl({ model: null, effort: null, compare: null, "compare-effort": null });
+  replaceDashboardUrl({ model: null, effort: null, ...NO_COMPARISON });
 }
 
 /** Hiding the sheet, as a click elsewhere does, keeps a pinned model, so the next model opened from any surface appears beside it. */
@@ -66,7 +69,12 @@ export function pinModelSheet(model: ModelSheetModel, effort: string | null) {
 }
 
 export function unpinModelSheet() {
-  replaceDashboardUrl({ compare: null, "compare-effort": null });
+  replaceDashboardUrl(NO_COMPARISON);
+}
+
+/** Rearrange a comparison's benchmarks in place, so Back still leaves the sheet in one step. */
+export function arrangeModelSheetComparison(arrangement: DashboardUrlState["compare-by"]) {
+  replaceDashboardUrl({ "compare-by": arrangement });
 }
 
 /** Whether a displayed model is the one a sheet URL names; without an effort, any variant's collapsed row matches. */

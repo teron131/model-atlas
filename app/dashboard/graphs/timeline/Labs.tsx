@@ -136,6 +136,7 @@ export const TimelineLabs = memo(function TimelineLabs({
         height={height}
         bounds={bounds}
         sky={false}
+        textEdges="both"
         stars={stars}
         flare={pointed?.model.id ?? null}
         label="Labs: each leading lab's strongest models by Intelligence Index"

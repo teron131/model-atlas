@@ -30,3 +30,19 @@
 .shift[data-direction="down"] {
   fill: var(--muted);
 }
+
+/* A bout's row lights under the pointer, under keyboard focus, and while its benchmark's card is open; the light is its focus mark, so the browser's ring is dropped. */
+.leadBack,
+.leadHit {
+  fill: transparent;
+}
+
+.leadHit {
+  outline: none;
+}
+
+.lead:hover .leadBack,
+.lead:has(:focus-visible) .leadBack,
+.lead[data-open] .leadBack {
+  fill: var(--hover);
+}

@@ -123,6 +123,14 @@ export function familyName(entry: SheetEntry): string {
   return modelName({ ...entry.row.model, reasoning_effort: null });
 }
 
+/** The two compared models' family names, each followed by the view it shows, an effort or `collapsed`, in brackets as a variant's name carries its effort, where both are one family and the name alone would not tell them apart. */
+export function comparedNames(entries: readonly [SheetEntry, SheetEntry]): [string, string] {
+  const [first, second] = entries.map(familyName) as [string, string];
+  if (first !== second) return [first, second];
+  const viewed = (entry: SheetEntry) => `${familyName(entry)} (${entry.effort ?? "collapsed"})`;
+  return [viewed(entries[0]), viewed(entries[1])];
+}
+
 /** Place a family's efforts exactly as the Pareto chart does with variants shown, against Intelligence on its default cost axis. */
 function effortCurve(
   models: ModelAtlasModel[],
