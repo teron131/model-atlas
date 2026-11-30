@@ -197,7 +197,7 @@ export const BENCHMARK_TOOLTIPS = {
     body: "Complete complex finance assignments from documents, calculations, and business context.",
     rows: [
       ["Source", "Surge AI"],
-      ["Metric", "strict pass@1 (five attempts per task)"],
+      ["Metric", "pass@1 at 95% of rubric criteria (five attempts per task)"],
       ["Scope", "80 tasks; 3 public samples"],
       ["Role", "financial reasoning and deliverable completion"],
     ],
@@ -206,9 +206,27 @@ export const BENCHMARK_TOOLTIPS = {
     body: "Complete clinical care and coverage assignments from fragmented medical records.",
     rows: [
       ["Source", "Surge AI"],
-      ["Metric", "strict pass@1 (five attempts per task)"],
+      ["Metric", "pass@1 at 95% of rubric criteria (five attempts per task)"],
       ["Scope", "50 tasks; 3 public samples"],
       ["Role", "clinical judgment and deliverable completion"],
+    ],
+  },
+  dayjob_law: {
+    body: "Complete legal matters from brief requests and contradictory case files.",
+    rows: [
+      ["Source", "Surge AI"],
+      ["Metric", "pass@1 at 95% of rubric criteria (five attempts per task)"],
+      ["Scope", "71 tasks; 2 public samples"],
+      ["Role", "legal judgment and deliverable completion"],
+    ],
+  },
+  dayjob_tax: {
+    body: "Complete tax returns, workpapers, reviews, and client advice from conflicting client records.",
+    rows: [
+      ["Source", "Surge AI"],
+      ["Metric", "pass@1 at 95% of rubric criteria (five attempts per task)"],
+      ["Scope", "50 tasks; 2 public samples"],
+      ["Role", "tax judgment and deliverable completion"],
     ],
   },
   ebr_bench: {
@@ -405,6 +423,15 @@ export const BENCHMARK_TOOLTIPS = {
       ["Role", "research-level math reasoning"],
     ],
   },
+  robo_bench: {
+    body: "Control a simulated robot arm and humanoid in real time from motor commands and camera images, with three minutes per task.",
+    rows: [
+      ["Source", "Vals AI"],
+      ["Metric", "mean milestone score across 24 tasks"],
+      ["Harness", "each lab's own coding agent; model-plus-agent evidence"],
+      ["Role", "real-time robot control"],
+    ],
+  },
   rsi_benchmark: {
     version: "1.1",
     body: "Conduct autonomous LLM research across compression, training, harness design, and post-training.",
@@ -570,6 +597,8 @@ export const BENCHMARK_LABELS = {
   critpt: "CritPt",
   dayjob_finance: "DAYJOB: Finance",
   dayjob_healthcare: "DAYJOB: Healthcare",
+  dayjob_law: "DAYJOB: Law",
+  dayjob_tax: "DAYJOB: Tax",
   ebr_bench: "EBR-Bench",
   emb: "EMB",
   enigmaeval: "EnigmaEval",
@@ -594,6 +623,7 @@ export const BENCHMARK_LABELS = {
   programbench: "ProgramBench",
   public_benefits_bench: "Public Benefits Bench",
   riemann_bench: "Riemann-bench",
+  robo_bench: "Robo-bench",
   rsi_benchmark: "RSI",
   simpleqa_verified: "SimpleQA Verified",
   spatialviz: "SpatialViz-Bench",
@@ -1415,6 +1445,16 @@ export const BENCHMARK_COLUMNS = {
     label: "DayHealth",
     format: "percent",
   },
+  dayjob_law: {
+    key: "dayjobLaw",
+    label: "DayLaw",
+    format: "percent",
+  },
+  dayjob_tax: {
+    key: "dayjobTax",
+    label: "DayTax",
+    format: "percent",
+  },
   ebr_bench: {
     key: "ebrBench",
     label: "EBR",
@@ -1533,6 +1573,11 @@ export const BENCHMARK_COLUMNS = {
   riemann_bench: {
     key: "riemannBench",
     label: "Riemann",
+    format: "percent",
+  },
+  robo_bench: {
+    key: "roboBench",
+    label: "Robo",
     format: "percent",
   },
   rsi_benchmark: {

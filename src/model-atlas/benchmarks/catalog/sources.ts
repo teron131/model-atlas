@@ -183,6 +183,26 @@ export const BENCHMARK_STANDARD_SOURCES = {
     sourceDataKey: "dayjobHealthcare",
     sourceRowsKey: "dayjobHealthcareRows",
   },
+  dayjob_law: {
+    group: "surge",
+    id: "surge",
+    loader: {
+      kind: "surge",
+      sourceUrl: "https://surgehq.ai/benchmarks/dayjob-law",
+    },
+    sourceDataKey: "dayjobLaw",
+    sourceRowsKey: "dayjobLawRows",
+  },
+  dayjob_tax: {
+    group: "surge",
+    id: "surge",
+    loader: {
+      kind: "surge",
+      sourceUrl: "https://surgehq.ai/benchmarks/dayjob-tax",
+    },
+    sourceDataKey: "dayjobTax",
+    sourceRowsKey: "dayjobTaxRows",
+  },
   ebr_bench: {
     group: "epoch",
     id: "epoch",
@@ -368,6 +388,18 @@ export const BENCHMARK_STANDARD_SOURCES = {
     },
     sourceDataKey: "publicBenefitsBench",
     sourceRowsKey: "publicBenefitsBenchRows",
+  },
+  robo_bench: {
+    group: "vals",
+    id: "vals",
+    loader: {
+      kind: "vals",
+      canonicalTask: "overall",
+      sourceUrl: "https://www.vals.ai/benchmarks/robo_bench",
+      costAndLatencyPerTask: false,
+    },
+    sourceDataKey: "roboBench",
+    sourceRowsKey: "roboBenchRows",
   },
   rsi_benchmark: {
     group: "vals",

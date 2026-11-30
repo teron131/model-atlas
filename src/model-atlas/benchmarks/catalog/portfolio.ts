@@ -118,6 +118,14 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     group: "frontier",
     dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
   },
+  dayjob_law: {
+    group: "frontier",
+    dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
+  },
+  dayjob_tax: {
+    group: "baseline",
+    dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
+  },
   ebr_bench: {
     group: "frontier",
     dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
@@ -210,6 +218,10 @@ export const BENCHMARK_SCORING_WEIGHTS = {
   riemann_bench: {
     group: "baseline",
     dimensionLoadings: { intelligence: 1, agentic: 0 },
+  },
+  robo_bench: {
+    group: "baseline",
+    dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
   },
   rsi_benchmark: {
     group: "frontier",

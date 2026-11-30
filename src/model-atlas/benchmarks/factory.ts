@@ -69,6 +69,8 @@ export type BenchmarkObservationLoader =
       kind: "vals";
       sourceUrl: string;
       canonicalTask: string;
+      /** Set where the page's cost and latency are not amounts per task, so neither is read. */
+      costAndLatencyPerTask?: false;
     }
   | { kind: "vals_rsi"; sourceUrl: string }
   | { kind: "voxelbench"; sourceUrl: string }

@@ -160,12 +160,7 @@ function loaderSource(binding: BenchmarkObservationBinding): ObservationSource {
       };
     case "vals":
       return {
-        fetchRows: () =>
-          getValsBenchmarkStats({
-            benchmarkKey: binding.benchmark,
-            canonicalTask: loader.canonicalTask,
-            sourceUrl: loader.sourceUrl,
-          }),
+        fetchRows: () => getValsBenchmarkStats({ ...loader, benchmarkKey: binding.benchmark }),
         acceptsCache: (rows) => valsBenchmarkCacheMatches(rows, loader.canonicalTask),
       };
     case "vals_rsi":

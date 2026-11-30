@@ -299,7 +299,7 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
     environment:
       "containerized Harbor environment; long many-step agent run; specific tools not published.",
     gradedBy:
-      "an expert rubric of binary criteria (median 57.5 per task) applied to the delivered files by an agentic model judge; an attempt passes only if it meets every criterion.",
+      "an expert rubric of binary criteria (median 57.5 per task) applied to the delivered files by an agentic model judge; an attempt passes only if it meets at least 95% of them.",
     sources: ["https://surgehq.ai/benchmarks/dayjob-finance", "https://arxiv.org/abs/2610.01306"],
   },
   dayjob_healthcare: {
@@ -311,10 +311,45 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
     environment:
       "containerized Harbor environment; long many-step agent run; specific tools not published.",
     gradedBy:
-      "an expert rubric of binary criteria (median 47.5 per task) applied to the delivered files by an agentic model judge; an attempt passes only if it meets every criterion.",
+      "an expert rubric of binary criteria (median 47.5 per task) applied to the delivered files by an agentic model judge; an attempt passes only if it meets at least 95% of them.",
     sources: [
       "https://surgehq.ai/benchmarks/dayjob-healthcare",
       "https://arxiv.org/abs/2610.01306",
+    ],
+  },
+  dayjob_law: {
+    given:
+      "a brief legal request, sometimes one line, with the matter's synthetic case files in the working directory: 6 to 160 files per task (median 28), mostly PDFs plus Word documents, spreadsheets, emails, and images, some of them outdated, irrelevant, or contradictory.",
+    produces:
+      "delivered work-product files such as memos, opinion letters, briefs, agreements, and client advice.",
+    taskMix:
+      "71 tasks (2 public) written by practicing lawyers across corporate transactions, litigation, criminal defense, employment disputes, intellectual property, and estates; examples: a memo on a copyright-ownership demand against a museum, a sentencing exposure memo for aggregated shoplifting charges, pricing an investment against conflicting ownership records. Per-area counts not published.",
+    environment:
+      "containerized Harbor environment with no network beyond the model API; one OpenHands-based harness for every model, with a terminal, file editor, and task tracker; long many-step run of up to 6 hours.",
+    gradedBy:
+      "an expert rubric of binary criteria (median 67 per task) applied to the delivered files by an agentic model judge; an attempt passes only if it meets at least 95% of them; mean over five attempts per task.",
+    sources: [
+      "https://surgehq.ai/benchmarks/dayjob-law",
+      "https://surgehq.ai/blog/dayjob-law",
+      "https://huggingface.co/datasets/surgeai/DAYJOB-law",
+      "https://github.com/surge-ai/dayjob",
+    ],
+  },
+  dayjob_tax: {
+    given:
+      "a client request or a handoff from another adviser, with synthetic client records in the working directory: 12 to 123 files per task (median 30), mostly PDFs such as returns, K-1s, and IRS notices, plus Excel workbooks, Word documents, emails, and images, some of them conflicting or incomplete.",
+    produces: "delivered tax returns, workpapers, technical reviews, or client advice.",
+    taskMix:
+      "50 tasks (2 public) created by tax professionals across individual and family, small-business, partnership, property and investment, estate and trust, international, corporate-transaction, and review-and-dispute work; examples: a reply to a sole proprietor's six questions, draft returns and multistate filings for a silo-cleaning company whose dispatch log shows out-of-state crews, tracing cryptocurrency across exchanges and wallets. Per-area counts not published.",
+    environment:
+      "containerized Harbor environment with no network beyond the model API; one OpenHands-based harness for every model, with a terminal, file editor, and task tracker; long many-step run of up to 6 hours.",
+    gradedBy:
+      "an expert rubric of binary criteria (median 30.5 per task) applied to the delivered files by an agentic model judge; an attempt passes only if it meets at least 95% of them; mean over five attempts per task.",
+    sources: [
+      "https://surgehq.ai/benchmarks/dayjob-tax",
+      "https://surgehq.ai/blog/dayjob-tax",
+      "https://huggingface.co/datasets/surgeai/DAYJOB-tax",
+      "https://github.com/surge-ai/dayjob",
     ],
   },
   ebr_bench: {
@@ -628,6 +663,22 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
     sources: [
       "https://arxiv.org/abs/2604.06802",
       "https://surgehq.ai/blog/riemann-bench-a-benchmark-for-moonshot-mathematics",
+    ],
+  },
+  robo_bench: {
+    given:
+      "a written task for a simulated robot, the robot's datasheet (command format, joint axes and limits, sensor frames, link masses, camera calibration), its MuJoCo model without the scene, and a Python client that reads sensors, sends motor commands, and takes color or depth camera images; object positions are not given.",
+    produces:
+      "motor commands sent while the physics runs, mostly from controller code the agent writes during the task: joint position targets and gripper width and force for the arm, and a target position, velocity, stiffness, damping, and torque for every motor of the humanoid.",
+    taskMix:
+      "24 tasks, 13 on a 7-joint Franka Panda arm and 11 on a 29-joint Unitree G1 humanoid, of which 21 are private; the public ones are leveling a beam scale against a sealed load of unknown mass with labelled weights, building a five- or six-brick model from an illustrated manual, and a course of stairs, a swinging platform over water, a ramp, and a crawl space; the private ones include assembly and stacking on the arm, and moving obstacles and carrying while walking on the humanoid.",
+    environment:
+      "each lab's own coding agent (Codex, Claude Code, Antigravity, and others; OpenCode for one model) at its highest reasoning effort, with a shell, Python, numpy, scipy, and MuJoCo but no web access; three minutes of real time per task, reading and planning included, with the simulation never pausing; no motion planner and no grasping, balance, or walking controller is supplied.",
+    gradedBy:
+      "the simulator, by milestones worth 100 points per task that count only in order; mean over all 24 tasks, from one run per task.",
+    sources: [
+      "https://www.vals.ai/benchmarks/robo_bench",
+      "https://github.com/vals-ai/robo-bench-public",
     ],
   },
   rsi_benchmark: {

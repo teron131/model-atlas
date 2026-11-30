@@ -4,6 +4,10 @@
  * Page sources:
  * - https://surgehq.ai/benchmarks/chartography
  * - https://surgehq.ai/benchmarks/complex-constraints
+ * - https://surgehq.ai/benchmarks/dayjob-finance
+ * - https://surgehq.ai/benchmarks/dayjob-healthcare
+ * - https://surgehq.ai/benchmarks/dayjob-law
+ * - https://surgehq.ai/benchmarks/dayjob-tax
  * - https://surgehq.ai/benchmarks/gdp-pdf
  * - https://surgehq.ai/benchmarks/gdp-xlsx
  * - https://surgehq.ai/benchmarks/handbook

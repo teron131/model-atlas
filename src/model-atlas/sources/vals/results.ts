@@ -4,6 +4,7 @@
  * Page source: https://www.vals.ai/benchmarks
  */
 
+import type { BenchmarkObservationLoader } from "../../benchmarks/factory";
 import type {
   BenchmarkObservationMetadata,
   BenchmarkObservationPayload,
@@ -36,10 +37,11 @@ const RELEASED_MODEL_SLUGS: Readonly<Record<string, string>> = {
   "thinkingmachines/inkling-mini-1117": "inkling-2-mini",
 };
 
-type ValsBenchmarkDefinition = {
+type ValsBenchmarkDefinition = Omit<
+  Extract<BenchmarkObservationLoader, { kind: "vals" }>,
+  "kind"
+> & {
   benchmarkKey: string;
-  canonicalTask: string;
-  sourceUrl: string;
   /** Pins one version where another source's suite must match; omitted, the page's current version is used. */
   version?: string;
 };
@@ -101,10 +103,13 @@ function scoreRow(
   const baseModel = valsModelSlug(modelId);
   const reasoningEffort = valsReasoningEffort(modelId, value);
   const metadata: BenchmarkObservationMetadata = { source_result_json: stableJson(value) };
-  const costPerTask = asFiniteNumber(value.cost_per_test);
-  const secondsPerTask = asFiniteNumber(value.latency);
+  const perTask = definition.costAndLatencyPerTask !== false;
+  const costPerTask = perTask ? asFiniteNumber(value.cost_per_test) : null;
+  const secondsPerTask = perTask ? asFiniteNumber(value.latency) : null;
   const tokens = valsTokensPerTask(value);
-  const scoreStandardError = percentToUnitScore(value.stderr);
+  // A board that publishes no standard errors fills every row's `stderr` with 0.
+  const scoreStandardError =
+    view.metadata.show_stderr === false ? null : percentToUnitScore(value.stderr);
   if (secondsPerTask != null) metadata.seconds_per_task = secondsPerTask;
   if (tokens.input != null) metadata.input_tokens_per_task = tokens.input;
   if (tokens.output != null) metadata.output_tokens_per_task = tokens.output;

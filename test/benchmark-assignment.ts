@@ -260,6 +260,8 @@ const lookups = {
   complexConstraints: { rowsByModelName: emptyLookup() },
   dayjobFinance: { rowsByModelName: emptyLookup() },
   dayjobHealthcare: { rowsByModelName: emptyLookup() },
+  dayjobLaw: { rowsByModelName: emptyLookup() },
+  dayjobTax: { rowsByModelName: emptyLookup() },
   ebrBench: { rowsByModelName: new Map() },
   emb: { rowsByModelName: emptyLookup() },
   enigmaeval: { rowsByModelName: emptyLookup() },
@@ -286,6 +288,7 @@ const lookups = {
   riemannBench: {
     rowsByModelName: emptyLookup(),
   },
+  roboBench: { rowsByModelName: emptyLookup() },
   rsiBenchmark: { rowsByModelName: emptyLookup() },
   simpleQaVerified: { rowsByModelName: emptyLookup() },
   spatialviz: { rowsByModelName: emptyLookup() },

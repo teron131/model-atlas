@@ -76,12 +76,14 @@ export const INDEX_POLICIES = {
   surge_intelligence_index: {
     representedBenchmarks: REPORTED_BREADTH.surge_intelligence_index,
     resources: null,
-    // The index page lists 14 boards; Antidote, CoreCraft, DAYJOB: Law, DAYJOB: Tax, and Hemingway-bench are the five Atlas does not score.
+    // The index page lists 14 boards; Antidote, CoreCraft, and Hemingway-bench are the three Atlas does not score.
     componentBenchmarkKeys: [
       "chartography",
       "complex_constraints",
       "dayjob_finance",
       "dayjob_healthcare",
+      "dayjob_law",
+      "dayjob_tax",
       "gdp_pdf",
       "gdp_xlsx",
       "handbook_md",

@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 
+import type { BenchmarkObservationLoader } from "../src/model-atlas/benchmarks/factory";
 import {
   type BenchmarkObservationRow,
   buildBenchmarkObservationLookup,
@@ -11,6 +12,7 @@ import {
 import {
   BENCHMARK_OBSERVATION_BINDINGS,
   BENCHMARK_OBSERVATION_RAW_TABLE,
+  type BenchmarkObservationBinding,
 } from "../src/model-atlas/benchmarks/registry";
 import { parseModelEffort, parseSlugEffort } from "../src/model-atlas/identity/normalization";
 import { buildTaskMetrics } from "../src/model-atlas/pipeline/selection/candidate";
@@ -846,48 +848,37 @@ function valsView(version: string, tasks: Record<string, unknown>) {
   return { metadata: { updated: "2026-10-07", version }, tasks };
 }
 
-const programBinding = benchmarkObservationBinding("programBench");
-assert.equal(programBinding.loader.kind, "vals");
-if (programBinding.loader.kind !== "vals") throw new Error("Expected VALS loader");
+function valsDefinition(binding: BenchmarkObservationBinding) {
+  const loader: BenchmarkObservationLoader = binding.loader;
+  if (loader.kind !== "vals") throw new Error("Expected VALS loader");
+  return { ...loader, benchmarkKey: binding.benchmark };
+}
+
 const program = processValsBenchmarkView(
   valsView("1", {
     partial: { "openai/gpt-5.6-sol": { accuracy: 82.3 } },
     almost: { "openai/gpt-5.6-sol": { accuracy: 41.5 } },
     strict: { "openai/gpt-5.6-sol": { accuracy: 3 } },
   }),
-  {
-    benchmarkKey: programBinding.benchmark,
-    canonicalTask: programBinding.loader.canonicalTask,
-    sourceUrl: programBinding.loader.sourceUrl,
-  },
+  valsDefinition(benchmarkObservationBinding("programBench")),
 );
 assert.deepEqual(
   program.map((row) => row.canonical_value),
   [0.415],
 );
 
-const sreBinding = benchmarkObservationBinding("sreBench");
-assert.equal(sreBinding.loader.kind, "vals");
-if (sreBinding.loader.kind !== "vals") throw new Error("Expected VALS loader");
 const sre = processValsBenchmarkView(
   valsView("1", {
     overall: { "openai/gpt-5.6-sol": { accuracy: 12 } },
     partial: { "openai/gpt-5.6-sol": { accuracy: 59.542 } },
   }),
-  {
-    benchmarkKey: sreBinding.benchmark,
-    canonicalTask: sreBinding.loader.canonicalTask,
-    sourceUrl: sreBinding.loader.sourceUrl,
-  },
+  valsDefinition(benchmarkObservationBinding("sreBench")),
 );
 assert.deepEqual(
   sre.map((row) => row.canonical_value),
   [0.59542],
 );
 
-const bioBinding = benchmarkObservationBinding("bioMysteryBench");
-assert.equal(bioBinding.loader.kind, "vals");
-if (bioBinding.loader.kind !== "vals") throw new Error("Expected VALS loader");
 const bio = processValsBenchmarkView(
   valsView("1", {
     overall: {
@@ -913,11 +904,7 @@ const bio = processValsBenchmarkView(
     },
     human_difficult: { "openai/gpt-6-astra": { accuracy: 37.255 } },
   }),
-  {
-    benchmarkKey: bioBinding.benchmark,
-    canonicalTask: bioBinding.loader.canonicalTask,
-    sourceUrl: bioBinding.loader.sourceUrl,
-  },
+  valsDefinition(benchmarkObservationBinding("bioMysteryBench")),
 );
 assert.deepEqual(
   bio.map((row) => row.canonical_value),
@@ -946,9 +933,6 @@ assert.deepEqual(buildTaskMetrics(null, { biomysterybench: bio[0] })?.biomystery
   output_tokens: 5_000,
 });
 
-const mysteryBinding = benchmarkObservationBinding("mysteryMechanism");
-assert.equal(mysteryBinding.loader.kind, "vals");
-if (mysteryBinding.loader.kind !== "vals") throw new Error("Expected VALS loader");
 const mystery = processValsBenchmarkView(
   valsView("1", {
     overall: {
@@ -956,25 +940,43 @@ const mystery = processValsBenchmarkView(
       "anthropic/claude-opus-5-5": { accuracy: 49.55, compute_effort: "max" },
     },
   }),
-  {
-    benchmarkKey: mysteryBinding.benchmark,
-    canonicalTask: mysteryBinding.loader.canonicalTask,
-    sourceUrl: mysteryBinding.loader.sourceUrl,
-  },
+  valsDefinition(benchmarkObservationBinding("mysteryMechanism")),
 );
 assert.deepEqual(
   mystery.map((row) => row.canonical_value),
   [0.53153, 0.4955],
 );
 
+// The board's cost covers the whole run, its latency ends at the first motor command, and its stderr is a filler 0.
+const robo = processValsBenchmarkView(
+  {
+    metadata: { updated: "2026-11-18", version: "1", show_stderr: false },
+    tasks: {
+      overall: {
+        "openai/gpt-6.2-astra": {
+          accuracy: 32.708,
+          reasoning_effort: "max",
+          stderr: 0,
+          cost_per_test: 19.705,
+          latency: 58.8,
+        },
+      },
+      arm: { "openai/gpt-6.2-astra": { accuracy: 59.615 } },
+    },
+  },
+  valsDefinition(benchmarkObservationBinding("roboBench")),
+);
+assert.deepEqual(
+  robo.map((row) => row.canonical_value),
+  [0.32708],
+);
+assert.equal(robo[0]?.metadata.score_standard_error, undefined);
+assert.equal(buildTaskMetrics(null, { robo_bench: robo[0] }), null);
+
 for (const binding of BENCHMARK_OBSERVATION_BINDINGS) {
   if (binding.loader.kind !== "vals") continue;
-  const definition = {
-    benchmarkKey: binding.benchmark,
-    canonicalTask: binding.loader.canonicalTask,
-    sourceUrl: binding.loader.sourceUrl,
-  };
-  const task = binding.loader.canonicalTask;
+  const definition = valsDefinition(binding);
+  const task = definition.canonicalTask;
   const tasks = (accuracy: number) => ({
     [task]: {
       "anthropic/claude-opus-5-5": { accuracy, compute_effort: "max", stderr: 0.7 },
