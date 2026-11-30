@@ -7,7 +7,6 @@
  * - https://surgehq.ai/benchmarks/gdp-pdf
  * - https://surgehq.ai/benchmarks/gdp-xlsx
  * - https://surgehq.ai/benchmarks/handbook
- * - https://surgehq.ai/benchmarks/hemingway-bench
  * - https://surgehq.ai/benchmarks/sudo-l7
  * - https://surgehq.ai/benchmarks
  */
@@ -46,8 +45,6 @@ export type SurgeLeaderboardScoreRow = {
   version: string | null;
 };
 
-type SurgeScoreKind = "percent" | "elo";
-
 /** Fetch the aggregate Surge Intelligence Index without inventing resource measurements. */
 export async function getSurgeIntelligenceIndexStats(
   benchmarkKey: string,
@@ -63,12 +60,11 @@ export async function getSurgeIntelligenceIndexStats(
 export async function getSurgeLeaderboardStats(
   benchmarkKey: string,
   sourceUrl: string,
-  scoreKind: SurgeScoreKind = "percent",
 ): Promise<BenchmarkObservationPayload> {
   const pageHtml = await fetchSourceText(sourceUrl);
   return {
     fetched_at_epoch_seconds: nowEpochSeconds(),
-    data: processSurgeBenchmarkPageHtml(pageHtml, benchmarkKey, sourceUrl, scoreKind),
+    data: processSurgeBenchmarkPageHtml(pageHtml, benchmarkKey, sourceUrl),
   };
 }
 
@@ -83,11 +79,10 @@ export function processSurgeBenchmarkPageHtml(
   pageHtml: string,
   benchmarkKey: string,
   sourceUrl: string,
-  scoreKind: SurgeScoreKind = "percent",
 ): BenchmarkObservationRow[] {
   const page = surgePageFields(pageHtml);
   const rows = surgeLeaderboardRowHtml(pageHtml)
-    .map((rowHtml) => surgeLeaderboardScoreRow(rowHtml, page, scoreKind))
+    .map((rowHtml) => surgeLeaderboardScoreRow(rowHtml, page))
     .filter((row): row is SurgeLeaderboardScoreRow => row != null);
   return mapWithCompetitionRank(
     rows,
@@ -205,18 +200,16 @@ function surgeLeaderboardSegment(pageHtml: string): string {
 function surgeLeaderboardScoreRow(
   rowHtml: string,
   page: Pick<SurgeLeaderboardScoreRow, "last_updated" | "version">,
-  scoreKind: SurgeScoreKind = "percent",
 ): SurgeLeaderboardScoreRow | null {
   const model = surgeModelName(rowHtml);
   const scoreText = surgeScoreText(rowHtml);
   if (model == null || scoreText == null) return null;
-  const reportedValue = Number(scoreText);
-  const canonicalValue = scoreKind === "percent" ? percentToUnitScore(scoreText) : reportedValue;
-  if (!Number.isFinite(reportedValue) || canonicalValue == null) return null;
+  const score = percentToUnitScore(scoreText);
+  if (score == null) return null;
   return {
     provider: surgeProvider(rowHtml),
     model,
-    score: canonicalValue,
+    score,
     ...page,
   };
 }

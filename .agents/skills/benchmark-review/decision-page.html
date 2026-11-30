@@ -1,4 +1,4 @@
-<!-- Decision page for the weekly benchmark review: one plate per open decision, showing the question, the recommended change, at most two notes, the source leaderboards, and a ballot. It is a local file: the page renders entirely from REVIEW and DECISIONS, picks persist in this browser's localStorage, and Copy answers puts them on the clipboard for the user to paste into the chat. -->
+<!-- Decision page for the weekly benchmark review: one plate per open decision, showing the question, the recommended change, at most two notes, the source leaderboards, and a ballot. It is a local file: the page renders entirely from REVIEW and DECISIONS, picks persist in localStorage where the viewer allows it, and Copy answers puts them on the clipboard for the user to paste into the chat. -->
 <meta charset="utf-8" />
 <title>Atlas Benchmark Decisions</title>
 <style>
@@ -366,7 +366,16 @@
     // },
   ];
   const LOCAL_KEY = "atlas-benchmark-decisions";
-  const answers = JSON.parse(localStorage.getItem(LOCAL_KEY) || "{}");
+  const answers = storedAnswers();
+
+  // The app's preview pane blocks storage, so picks made there last only while the page stays open.
+  function storedAnswers() {
+    try {
+      return JSON.parse(localStorage.getItem(LOCAL_KEY) || "{}");
+    } catch {
+      return {};
+    }
+  }
 
   function node(tag, className, text) {
     const element = document.createElement(tag);
@@ -489,7 +498,9 @@
   }
 
   function store() {
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(answers));
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(answers));
+    } catch {}
     render();
   }
 
@@ -502,15 +513,15 @@
     try {
       await navigator.clipboard.writeText(text);
       button.textContent = "Copied";
-    } catch (error) {
+    } catch {
+      // The app's preview pane refuses the clipboard API but runs the older command.
       const area = node("textarea");
       area.value = text;
-      area.readOnly = true;
-      area.style.cssText = "position: fixed; opacity: 0";
-      document.body.appendChild(area);
+      button.after(area);
       area.select();
-      button.textContent = "Selected: press Copy";
-      setTimeout(() => area.remove(), 4000);
+      const copied = document.execCommand("copy");
+      area.remove();
+      button.textContent = copied ? "Copied" : "Copy failed";
     }
     setTimeout(() => {
       button.textContent = "Copy answers";

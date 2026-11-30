@@ -73,7 +73,6 @@ function readAgentsLastExamRawCache(
         accuracy != null &&
         score != null &&
         totalDurationSeconds != null &&
-        totalInputTokens != null &&
         totalOutputTokens != null
         ? [
             {
@@ -106,6 +105,7 @@ async function agentsLastExamSnapshot(
   const snapshot = await snapshotSourceRows({
     ...request,
     fetchRows: getAgentsLastExamHarnessStats,
+    versions: { versionOf: (row) => row.split },
     rowKey: (row) => sourceRowKey(row.split, row.harness, row.model, row.harness_variant),
     rowLabel: (row) => `${row.model} ${row.split}`,
   });

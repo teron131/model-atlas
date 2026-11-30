@@ -78,4 +78,4 @@ assert.deepEqual(
   [],
 );
 assert.equal(BENCHMARK_CATALOG.apex_swe.scoring.group, "baseline");
-assert.equal(BENCHMARK_CATALOG.superchem.scoring.group, "frontier");
+assert.equal(BENCHMARK_CATALOG.superchem.scoring.group, "baseline");

@@ -176,6 +176,7 @@ const bodies = new Map([
         almost: {
           "openai/gpt-6-astra": { accuracy: 42.3, reasoning_effort: "max", stderr: 2.1 },
           "thinkingmachines/inkling": { accuracy: 8.8, reasoning_effort: "0.99" },
+          "google/cobalt-c-high-1p00": { accuracy: 7.5, reasoning_effort: "xhigh" },
         },
         strict: { "openai/gpt-6-astra": { accuracy: 3 } },
       },
@@ -206,8 +207,9 @@ try {
     [
       ["gpt-6-astra (max)", "max"],
       ["inkling (xhigh)", "xhigh"],
+      ["gemini-4-neon (xhigh)", "xhigh"],
     ],
-    "Inkling's numeric effort maps to its named preset",
+    "Inkling's numeric effort maps to its named preset, and a codenamed id to its released name",
   );
   assert.deepEqual(requests, [genericUrl, genericAsset]);
   const fetchedIndex = await getValsIndexStats();

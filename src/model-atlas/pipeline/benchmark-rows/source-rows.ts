@@ -235,6 +235,8 @@ const STANDALONE_SOURCE_ROW_ADAPTERS = {
       label: row.model,
       reasoningEffort: row.reasoning_effort,
       value: agentsLastExamBenchmarkScore(row),
+      // The board names its ranking by version: `v1.1` → `1.1`.
+      version: row.split.replace(/^v/, ""),
     })),
   ale_bench: (sourceData) => [
     ...benchmarkRowDrafts("ale_bench", sourceData.aleBench.sourceDefaultRows, (row) => ({

@@ -31,7 +31,7 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
     produces:
       "output artifacts written to an output/ directory, such as files, spreadsheets, models, or reports.",
     taskMix:
-      "1,490 task instances from 960 task workflows across 55 subdomains grouped into 13 domains; public set of about 150 tasks in three difficulty tiers (Near-Term 67, Full-Spectrum 55, Last-Exam 38).",
+      "1,490 task instances from 960 task workflows across 55 subdomains grouped into 13 domains; public set of 122 tasks, 86 on Linux and 36 on Windows.",
     environment:
       "harness with shell and file access plus 14 desktop-action tools for operating GUI applications; many steps, capped at five hours per run.",
     gradedBy:
@@ -39,6 +39,7 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
     sources: [
       "https://arxiv.org/html/2606.05405",
       "https://snorkel.ai/blog/agents-last-exam-reading-group/",
+      "https://github.com/rdi-berkeley/agents-last-exam/blob/main/docs/releases/v1.1.md",
     ],
   },
   ale_bench: {
@@ -488,19 +489,6 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
       "https://surgehq.ai/blog/handbook-md-draft",
     ],
   },
-  hemingway_bench: {
-    given: "a text writing prompt.",
-    produces: "a piece of prose responding to the prompt.",
-    taskMix:
-      "real-world everyday creative, business, and personal writing (e.g. bedtime stories, complex business documents, an email to a landlord) and harder prompts with style, long-form consistency, and creative constraints (e.g. writing in the style of 1950s Beat poetry); counts per category not published.",
-    environment: "no tools; one response per prompt.",
-    gradedBy:
-      "expert human writers (screenwriters, poets, speechwriters, copyeditors) in over 5,000 blind side-by-side pairwise comparisons, rating overall quality plus sub-dimensions (implicit intent, creativity, writing quality, truthfulness, coherence, instruction following, verbosity, humor); results shown as ratings with ranges, rating formula not published.",
-    sources: [
-      "https://surgehq.ai/blog/hemingway-bench-ai-writing-leaderboard",
-      "https://surgehq.ai/benchmarks/hemingway-bench",
-    ],
-  },
   hle: {
     given:
       "a closed-ended academic question in text, with an image for 272 of the 1,000 questions; the official HLE system prompt.",
@@ -788,8 +776,8 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
     environment:
       "full development environment with over thirty tools, including file editing, bash, a browser for the running app, SQL execution, Supabase state, and web search; many steps.",
     gradedBy:
-      "an evaluator agent runs multi-step point-and-click browser tests against the running app, checking each step; pass rate per test.",
-    sources: ["https://www.vals.ai/benchmarks/vibe-code"],
+      "an evaluator agent runs multi-step point-and-click browser tests against the running app, checking each step, and a second judge model reviews each failed check; an application's score is the share of its tests whose every step passes, averaged over applications.",
+    sources: ["https://www.vals.ai/benchmarks/vibe-code-v1-1-1"],
   },
   voxelbench: {
     given: "a natural-language text prompt describing a scene or object to build.",

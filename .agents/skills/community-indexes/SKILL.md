@@ -24,9 +24,9 @@ Record `prompt_version` in the run log as `community-research-` followed by one 
 ## Stages
 
 1. **Scope:** fetch `GET /api/community/candidates` and the baseline from `GET /api/community/rankings/current`, resolve latest versions, and update the baseline by the research standard's rules: remove models that are no longer retained candidates, reopen comparisons that ran only through them, and mark which models are new to each index. This opens the grid's rows.
-2. **Field search:** split the retained models into three groups of equal workload, counting a model new to either index as 2 and any other as 1, and mix providers within each group. For each group, a Reddit, a YouTube, and an X subagent search its models against the whole field: general use, visual work, and the comparisons people make with other candidates, with X searched only by comparison, and in an index where a model holds baseline relationships only sources since the baseline's `ranked_at`, which mainly check those relationships. Every cross-group pair is then searched from both sides, so no search runs per pair.
+2. **Field search:** split the retained models into three groups of equal workload, counting a model new to either index as 2 and any other as 1, and mix providers within each group. For each group, a Reddit and a YouTube subagent search its models against the whole field: general use, visual work, and the comparisons people make with other candidates, so every cross-group pair is searched from both sides and no search runs per pair; one X subagent searches all the models, only by comparison and each pair once. In an index where a model holds baseline relationships, search only sources since the baseline's `ranked_at`, which mainly check those relationships, except a comparison the baseline left open, which is searched directly in the full window.
 3. **Draft:** judge both graphs from the stage 2 summaries, starting from the retained baseline relationships.
-4. **Targeted pairs:** list the open comparisons that matter, namely each new model against its neighbors in the draft, comparisons reopened in Scope, and any relationship the draft would revise; split them into up to three groups and search each directly in every lane, including the models' common shorthand.
+4. **Targeted pairs:** list the open comparisons that matter, namely each new model against its neighbors in the draft, comparisons reopened in Scope, and any relationship the draft would revise; a comparison the baseline left open joins them only when stage 2 found new evidence on it, and otherwise closes on stage 2's searches. One unit per lane searches the list directly, including the models' common shorthand; split a list too long for one unit into up to three groups.
 5. **Judge and report:** settle both graphs on top of every stage summary, opening the underlying sources only where summaries disagree or a consequential relationship rests on one source, then write the report and ranking JSON by the research standard and the contract.
 6. **Publish:** a configured publishing run fetches the candidates again, submits with `pnpm community:submit`, and verifies the read-back as [the contract](references/contract.md) describes; a rehearsal stops after the local report and ranking and never turns a trial into a published ranking.
 
@@ -44,9 +44,12 @@ A summary's lean weighs only its own sources, so it is a lead for the judgment, 
 
 ## Subagents
 
-Each search unit is one subagent for one group in one lane, Reddit, YouTube, or X, so a search stage runs up to nine.
-Each writes its summary to `stage-<n>/<lane>-<group>.md` in the run folder, keeps its outputs in `sources/<lane>-<group>/`, leaves nothing else in the run folder, and returns only its summary path and leans, never raw search output.
-Brief each with its lane, its group's models, the candidate list with `as_of`, the source window, the baseline relationships its models bear on, the summary format above, and an expected size of about ten minutes, and have it read [the research standard](references/research.md) before searching.
+Each search unit is one subagent in one lane: in stage 2, Reddit and YouTube take one per group and X takes one, so the stage runs seven, and in stage 4 each lane takes one unless its list is split.
+X takes one because its search returns posts without replies, so units searching the same pairs mostly repeat each other.
+YouTube searches run at once compete for the toolkit's lookup slots, so search the whole field once before the units need it: during Scope, run one `youtube search` from `sources/youtube/`, where its output stays, with the field's names and comparisons as separate query arguments and `--uploaded-after` at the earliest date the stage may use.
+A YouTube unit takes the list's entries that name its models, one naming models of several groups going to the lowest-numbered group and one naming none to group 1, and runs further searches, one at a time, for what the list misses.
+Each unit writes its summary to `stage-<n>/<lane>-<group>.md` in the run folder and keeps its outputs in `sources/<lane>-<group>/`, both without the group where a lane has one unit, leaves nothing else in the run folder, and returns only its summary path and leans, never raw search output.
+Brief each with its lane, its models or comparisons, the candidate list with `as_of`, the source window, the baseline relationships its models bear on, the summary format above, and an expected size of about ten minutes, and have it read [the research standard](references/research.md) before searching.
 Launch a stage's units together: the slowest one sets the stage's length, so their expected size, not a source quota, keeps the run near half an hour.
 
 ## Coverage
@@ -54,7 +57,7 @@ Launch a stage's units together: the slowest one sets the stage's length, so the
 Keep the grid in `coverage.md` in the run folder as two tables:
 
 - **Models:** a row per retained candidate, with Use and Visual closed in stage 2 and TMB and Slop in stage 5.
-- **Pairs:** a row per targeted comparison and index from stage 4.
+- **Pairs:** a row per targeted comparison and index from stage 4, and per comparison the baseline left open.
 
 Close every cell as one of:
 

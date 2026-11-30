@@ -395,7 +395,7 @@ function indexTooltip(
     title: definition.title,
     body: `${definition.description} ${definition.label} has a ${definition.weight * 100}% say when the community indexes adjust Intelligence.`,
     rows: [
-      ["Source", "Reddit and YouTube users' experiences"],
+      ["Source", "Reddit, YouTube, and X users' experiences"],
       [
         "Candidates",
         `Intelligence top ${CANDIDATE_POOL_SIZE}, released within ${CANDIDATE_RELEASE_DAYS} days; research omits superseded versions`,

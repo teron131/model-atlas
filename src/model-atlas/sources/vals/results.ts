@@ -30,6 +30,12 @@ const THINKING_MACHINES_EFFORT_PRESETS: Readonly<Record<string, string>> = {
   "0.99": "xhigh",
 };
 
+/** Released names for the models whose Vals id keeps a pre-release or build codename after Vals' own pages show the release. */
+const RELEASED_MODEL_SLUGS: Readonly<Record<string, string>> = {
+  "google/cobalt-c-high-1p00": "gemini-4-neon",
+  "thinkingmachines/inkling-mini-1117": "inkling-2-mini",
+};
+
 type ValsBenchmarkDefinition = {
   benchmarkKey: string;
   canonicalTask: string;
@@ -165,7 +171,7 @@ export function valsReasoningEffort(
   return preset ?? canonicalReasoningEffort(value);
 }
 
-/** Vals model IDs are provider paths; the last segment names the model. */
+/** Vals model IDs are provider paths; the last segment names the model unless it is a codename. */
 export function valsModelSlug(modelId: string): string {
-  return modelId.split("/").at(-1) ?? modelId;
+  return RELEASED_MODEL_SLUGS[modelId] ?? modelId.split("/").at(-1) ?? modelId;
 }

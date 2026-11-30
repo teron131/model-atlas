@@ -149,7 +149,7 @@ function loaderSource(binding: BenchmarkObservationBinding): ObservationSource {
       const fetchRows =
         loader.view === "index"
           ? () => getSurgeIntelligenceIndexStats(binding.benchmark, loader.sourceUrl)
-          : () => getSurgeLeaderboardStats(binding.benchmark, loader.sourceUrl, loader.scoreKind);
+          : () => getSurgeLeaderboardStats(binding.benchmark, loader.sourceUrl);
       return { fetchRows };
     }
     case "terminal_bench_science":

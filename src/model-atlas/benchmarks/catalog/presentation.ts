@@ -30,10 +30,10 @@ export const BENCHMARK_TOOLTIPS = {
     ],
   },
   agents_last_exam: {
+    version: "1.1",
     body: "Software and professional tasks with credit for complete solutions and partial progress.",
     rows: [
       ["Source", "Agents' Last Exam"],
-      ["Split", "Full Overall"],
       ["Role", "instruction- and tool-driven work"],
     ],
   },
@@ -317,14 +317,6 @@ export const BENCHMARK_TOOLTIPS = {
       ["Role", "policy-grounded workflow execution"],
     ],
   },
-  hemingway_bench: {
-    body: "Write creative, business, and everyday text judged by experts for quality, originality, coherence, instruction following, and emotional intelligence.",
-    rows: [
-      ["Source", "Surge AI"],
-      ["Metric", "expert pairwise Elo"],
-      ["Role", "writing quality and judgment"],
-    ],
-  },
   hle: {
     body: "Answer 1,000 refined expert questions across mathematics, science, humanities, and other academic fields, including image questions.",
     rows: [
@@ -516,6 +508,7 @@ export const BENCHMARK_TOOLTIPS = {
     ],
   },
   vibe_code: {
+    version: "1.1.1",
     body: "Build web apps from natural-language specs, graded by browser interaction tests.",
     rows: [
       ["Source", "Vals AI"],
@@ -590,7 +583,6 @@ export const BENCHMARK_LABELS = {
   gdpval_normalized: "GDPval-AA",
   gdpx: "GDPx",
   handbook_md: "HANDBOOK.md",
-  hemingway_bench: "Hemingway-bench",
   hle: "HLE-Diamond",
   intphys2: "IntPhys 2",
   mazebench: "MazeBench",
@@ -649,10 +641,9 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       label: "ALE$",
       tooltip: {
         title: "Agents' Last Exam cost ↓",
-        body: "Estimated cost per Full Overall task, using the lower of median and mean per-task cost.",
+        body: "Estimated cost per task, using the lower of median and mean per-task cost.",
         details: [
           ["Source", "Agents' Last Exam"],
-          ["Split", "Full Overall"],
           ["Metric", "cost per task"],
         ],
       },
@@ -665,26 +656,10 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       format: "duration",
       tooltip: {
         title: "Agents' Last Exam runtime ↓",
-        body: "Runtime per Full Overall task, using the lower of median and mean per-task duration.",
+        body: "Runtime per task, using the lower of median and mean per-task duration.",
         details: [
           ["Source", "Agents' Last Exam"],
-          ["Split", "Full Overall"],
           ["Metric", "runtime per task"],
-        ],
-      },
-    },
-    {
-      key: "agentsLastExamInputTokens",
-      metric: "input_tokens",
-      direction: "ascending",
-      label: "ALE In",
-      tooltip: {
-        title: "Agents' Last Exam input tokens ↓",
-        body: "Input tokens per Full Overall task, using the lower of median and mean per-task token usage.",
-        details: [
-          ["Source", "Agents' Last Exam"],
-          ["Split", "Full Overall"],
-          ["Metric", "input tokens per task"],
         ],
       },
     },
@@ -695,10 +670,9 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       label: "ALE Out",
       tooltip: {
         title: "Agents' Last Exam output tokens ↓",
-        body: "Output tokens per Full Overall task, using the lower of median and mean per-task token usage.",
+        body: "Output tokens per task, using the lower of median and mean per-task token usage.",
         details: [
           ["Source", "Agents' Last Exam"],
-          ["Split", "Full Overall"],
           ["Metric", "output tokens per task"],
         ],
       },
@@ -1505,11 +1479,6 @@ export const BENCHMARK_COLUMNS = {
     key: "handbookMd",
     label: "Handbook",
     format: "percent",
-  },
-  hemingway_bench: {
-    key: "hemingwayBench",
-    label: "Hemingway",
-    format: "score",
   },
   hle: {
     key: "hle",

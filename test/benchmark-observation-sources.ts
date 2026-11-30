@@ -151,7 +151,7 @@ const frontierMath = epochBenchmarkObservationRows(
   epochRuns,
   "frontiermath_tier_4",
   "FrontierMath-Tier-4-v2-Private",
-  { latestTaskVersion: "minor" },
+  { latestTaskVersion: "major" },
 );
 assert.equal(frontierMath.length, 2);
 assert.equal(frontierMath[0]?.canonical_value, 0.561);
@@ -1331,38 +1331,36 @@ assert.deepEqual(
   ],
 );
 
-const hemingway = processSurgeBenchmarkPageHtml(
+const gdpXlsx = processSurgeBenchmarkPageHtml(
   `
 	<div>Model Rankings</div>
-	<div role="listitem" data-leaderboard-ci-lower="1096" data-leaderboard-ci-upper="1139"><div fs-list-field="rank">1</div><img alt="Anthropic Logo"><div class="head-rank-table-brand">Claude</div><div class="head-rank-table-name">Fable 5 (default)</div><div data-score="" fs-list-field="foundational-score">1118</div></div>
-	<div role="listitem" data-leaderboard-ci-lower="1080" data-leaderboard-ci-upper="1120"><div fs-list-field="rank">2</div><img alt="OpenAI Logo"><div class="head-rank-table-brand">GPT</div><div class="head-rank-table-name">5.6 Sol (Max reasoning)</div><div data-score="" fs-list-field="foundational-score">1100</div></div>
-	<div role="listitem" data-leaderboard-ci-lower="1079" data-leaderboard-ci-upper="1121"><div fs-list-field="rank">2</div><img alt="Google Logo"><div class="head-rank-table-brand">Gemini</div><div class="head-rank-table-name">3 Pro</div><div data-score="" fs-list-field="foundational-score">1100</div></div>
+	<div role="listitem"><div fs-list-field="rank">1</div><img alt="Anthropic Logo"><div class="head-rank-table-brand">Claude</div><div class="head-rank-table-name">Fable 5 (default)</div><div data-score="" fs-list-field="foundational-score">43.1</div></div>
+	<div role="listitem"><div fs-list-field="rank">2</div><img alt="OpenAI Logo"><div class="head-rank-table-brand">GPT</div><div class="head-rank-table-name">5.6 Sol (Max reasoning)</div><div data-score="" fs-list-field="foundational-score">40</div></div>
+	<div role="listitem"><div fs-list-field="rank">2</div><img alt="Google Logo"><div class="head-rank-table-brand">Gemini</div><div class="head-rank-table-name">3 Pro</div><div data-score="" fs-list-field="foundational-score">40</div></div>
 	<div role="listitem"><div class="head-rank-table-name">Unscored placeholder</div></div>
-	<section><div role="listitem" data-score="9999"><div class="head-rank-table-name">Embedded leaderboard row</div></div></section>
+	<section><div role="listitem" data-score="99"><div class="head-rank-table-name">Embedded leaderboard row</div></div></section>
 `,
-  "hemingway_bench",
-  "https://surgehq.ai/benchmarks/hemingway-bench",
-  "elo",
+  "gdp_xlsx",
+  "https://surgehq.ai/benchmarks/gdp-xlsx",
 );
-assert.equal(hemingway.length, 3);
+assert.equal(gdpXlsx.length, 3);
 assert.deepEqual(
-  hemingway.map(({ rank, canonical_value }) => ({ rank, canonical_value })),
+  gdpXlsx.map(({ rank, canonical_value }) => ({ rank, canonical_value })),
   [
-    { rank: 1, canonical_value: 1118 },
-    { rank: 2, canonical_value: 1100 },
-    { rank: 2, canonical_value: 1100 },
+    { rank: 1, canonical_value: 0.431 },
+    { rank: 2, canonical_value: 0.4 },
+    { rank: 2, canonical_value: 0.4 },
   ],
 );
-assert.equal(hemingway[0]?.base_model, "Claude Fable 5");
-assert.equal(hemingway[1]?.reasoning_effort, "max");
+assert.equal(gdpXlsx[0]?.base_model, "Claude Fable 5");
+assert.equal(gdpXlsx[1]?.reasoning_effort, "max");
 const opusConfigurations = processSurgeBenchmarkPageHtml(
   `
-  <div role="listitem"><img alt="Anthropic Logo"><div class="head-rank-table-brand">Claude</div><div class="head-rank-table-name">Opus 4.8 (Adaptive/Default/High)</div><div data-score="">1044</div></div>
-  <div role="listitem"><img alt="Anthropic Logo"><div class="head-rank-table-brand">Claude</div><div class="head-rank-table-name">Opus 4.8 (High reasoning)</div><div data-score="">1038</div></div>
+  <div role="listitem"><img alt="Anthropic Logo"><div class="head-rank-table-brand">Claude</div><div class="head-rank-table-name">Opus 4.8 (Adaptive/Default/High)</div><div data-score="">34.4</div></div>
+  <div role="listitem"><img alt="Anthropic Logo"><div class="head-rank-table-brand">Claude</div><div class="head-rank-table-name">Opus 4.8 (High reasoning)</div><div data-score="">33.8</div></div>
   `,
-  "hemingway_bench",
-  "https://surgehq.ai/benchmarks/hemingway-bench",
-  "elo",
+  "gdp_xlsx",
+  "https://surgehq.ai/benchmarks/gdp-xlsx",
 );
 const excludedOpusConfigurations = excludeAmbiguousConfigurations(
   opusConfigurations,
@@ -1507,8 +1505,8 @@ const snapshots = {
   ebrBenchRows: ebr,
   epochCapabilitiesIndexRows: eci,
   frontierMathTier4Rows: frontierMath,
+  gdpXlsxRows: gdpXlsx,
   handbookMdRows: handbook,
-  hemingwayBenchRows: hemingway,
   mysteryMechanismRows: mystery,
   programBenchRows: program,
   rsiBenchmarkRows: rsi,
@@ -1525,8 +1523,8 @@ const snapshots = {
     ebrBench: 1_784_000_003,
     epochCapabilitiesIndex: 1_784_000_000,
     frontierMathTier4: 1_784_000_001,
+    gdpXlsx: 1_784_000_010,
     handbookMd: 1_784_000_005,
-    hemingwayBench: 1_784_000_010,
     mysteryMechanism: 1_784_000_013,
     programBench: 1_784_000_011,
     rsiBenchmark: 1_784_000_014,
@@ -1541,8 +1539,8 @@ const expectedBySourceDataKey = {
   ebrBench: { rows: ebr, fetchedAt: 1_784_000_003 },
   epochCapabilitiesIndex: { rows: eci, fetchedAt: 1_784_000_000 },
   frontierMathTier4: { rows: frontierMath, fetchedAt: 1_784_000_001 },
+  gdpXlsx: { rows: gdpXlsx, fetchedAt: 1_784_000_010 },
   handbookMd: { rows: handbook, fetchedAt: 1_784_000_005 },
-  hemingwayBench: { rows: hemingway, fetchedAt: 1_784_000_010 },
   mysteryMechanism: { rows: mystery, fetchedAt: 1_784_000_013 },
   programBench: { rows: program, fetchedAt: 1_784_000_011 },
   rsiBenchmark: { rows: rsi, fetchedAt: 1_784_000_014 },

@@ -62,7 +62,6 @@ export type BenchmarkObservationLoader =
   | {
       kind: "surge";
       sourceUrl: string;
-      scoreKind?: "elo";
       view?: "index";
     }
   | { kind: "terminal_bench_science"; sourceUrl: string }

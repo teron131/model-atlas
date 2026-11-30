@@ -2,6 +2,7 @@
 
 import {
   type BenchmarkObservationLookup,
+  candidateModelKeys,
   findBenchmarkObservation,
 } from "../../benchmarks/observation";
 import {
@@ -499,34 +500,69 @@ export function assignBenchmarksToVariants(
     }
   }
 
-  return rows.map((row) => {
-    if (defaultVariantByModel.get(canonicalModelKey(row)) !== row) {
-      return row;
-    }
-    const baseBenchmarks = row.benchmarks ?? {};
-    const defaultVariantBenchmarks = buildDefaultVariantBenchmarks(
-      rowNameCandidates(row),
-      lookups,
-      baseBenchmarks,
-      row.reasoning_effort,
-    );
-    const benchmarks = mergeVariantBenchmarkFields(
-      baseBenchmarks,
-      defaultVariantBenchmarks.benchmarks,
-      defaultVariantBenchmarks.scoringSources,
-    );
-    const scoringSources = mergeVariantBenchmarkFields(
-      row.scoring_sources ?? {},
-      defaultVariantBenchmarks.scoringSources,
-      defaultVariantBenchmarks.scoringSources,
-    );
-    return {
-      ...row,
-      source_default: true,
-      ...(Object.keys(benchmarks).length === 0 ? {} : { benchmarks }),
-      ...(Object.keys(scoringSources).length === 0 ? {} : { scoring_sources: scoringSources }),
-    };
-  });
+  return rows.map((row) =>
+    withoutOtherModelsResults(
+      defaultVariantByModel.get(canonicalModelKey(row)) === row
+        ? withDefaultVariantBenchmarks(row, lookups)
+        : row,
+      defaultVariantByModel,
+    ),
+  );
+}
+
+function withDefaultVariantBenchmarks(
+  row: ModelRow,
+  lookups: BenchmarkAssignmentLookups,
+): ModelRow {
+  const baseBenchmarks = row.benchmarks ?? {};
+  const defaultVariantBenchmarks = buildDefaultVariantBenchmarks(
+    rowNameCandidates(row),
+    lookups,
+    baseBenchmarks,
+    row.reasoning_effort,
+  );
+  const benchmarks = mergeVariantBenchmarkFields(
+    baseBenchmarks,
+    defaultVariantBenchmarks.benchmarks,
+    defaultVariantBenchmarks.scoringSources,
+  );
+  const scoringSources = mergeVariantBenchmarkFields(
+    row.scoring_sources ?? {},
+    defaultVariantBenchmarks.scoringSources,
+    defaultVariantBenchmarks.scoringSources,
+  );
+  return {
+    ...row,
+    source_default: true,
+    ...(Object.keys(benchmarks).length === 0 ? {} : { benchmarks }),
+    ...(Object.keys(scoringSources).length === 0 ? {} : { scoring_sources: scoringSources }),
+  };
+}
+
+/** The loose name match ignores labels such as "preview", so a release's result also reaches its preview; it stays with the model it names. */
+function withoutOtherModelsResults(
+  row: ModelRow,
+  variantsByModel: ReadonlyMap<string, ModelRow>,
+): ModelRow {
+  const ownNames = candidateModelKeys(rowNameCandidates(row));
+  const otherModelsKeys = new Set(
+    Object.entries(row.scoring_sources ?? {}).flatMap(([key, source]) => {
+      const name = asRecord(source).base_model;
+      return typeof name === "string" &&
+        variantsByModel.has(canonicalModelKey({ name })) &&
+        !ownNames.has(normalizeModelToken(name))
+        ? [key]
+        : [];
+    }),
+  );
+  if (otherModelsKeys.size === 0) return row;
+  const withoutThem = (fields: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(fields).filter(([key]) => !otherModelsKeys.has(key)));
+  return {
+    ...row,
+    benchmarks: withoutThem(row.benchmarks ?? {}),
+    scoring_sources: withoutThem(row.scoring_sources ?? {}),
+  };
 }
 
 /** Combining sources replaces the selected multi-source benchmark inputs; raw observations remain in their source stores. */

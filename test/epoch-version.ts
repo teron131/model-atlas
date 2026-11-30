@@ -7,15 +7,16 @@ import { BENCHMARK_OBSERVATION_BINDINGS } from "../src/model-atlas/benchmarks/re
 import { epochBenchmarkObservationRows } from "../src/model-atlas/sources/epoch/results";
 import { readBenchmarkObservationRawCache } from "../src/model-atlas/sources/observations/cache";
 
-const loader = BENCHMARK_STANDARD_SOURCES.frontiermath_tier_4.loader;
+const loader = BENCHMARK_STANDARD_SOURCES.simpleqa_verified.loader;
 const binding = BENCHMARK_OBSERVATION_BINDINGS.find(
-  (candidate) => candidate.benchmark === "frontiermath_tier_4",
+  (candidate) => candidate.benchmark === "simpleqa_verified",
 );
 assert.ok(binding);
 
 const rows = ["2.0.0", "2.1.0"].map((version) => ({
-  id_runs: `tier4-${version}`,
+  id_runs: `simpleqa-${version}`,
   task: loader.task,
+  original_task_name: loader.eligibility.originalTaskName,
   "task version": version,
   Status: "Success",
   id_model_version: "gpt-6-1-sol",
@@ -26,7 +27,7 @@ const rows = ["2.0.0", "2.1.0"].map((version) => ({
 
 const observations = epochBenchmarkObservationRows(
   rows,
-  "frontiermath_tier_4",
+  "simpleqa_verified",
   loader.task,
   loader.eligibility,
 );
@@ -39,7 +40,7 @@ assert.equal(observations[0]?.canonical_value, 1);
 const rawRows = rows.map((run, index) => {
   const row = epochBenchmarkObservationRows(
     [run],
-    "frontiermath_tier_4",
+    "simpleqa_verified",
     loader.task,
     loader.eligibility,
   )[0]!;

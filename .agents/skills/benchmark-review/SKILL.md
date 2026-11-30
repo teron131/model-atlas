@@ -16,7 +16,7 @@ Every review runs these stages in order; its scope decides how deep each one goe
 3. Gather evidence: stored health and local rows first, then the primary sources.
 4. Judge: the standard for every benchmark; leaders, separation, versions, and adverse signals for selected ones; then the health verdict and classification.
 5. Apply maintenance in the working tree and verify it.
-6. Report in the conversation, and put the decisions on a decision page.
+6. Report the key results in the conversation, and put the decisions on a decision page.
 7. Implement the decisions the user answers.
 
 The weekly review is this workflow run over the whole portfolio, with a screening pass that decides where stage 4 goes deep.
@@ -177,20 +177,20 @@ Delegate evidence gathering when independent source families can be inspected in
 
 ## Report
 
-Lead with the conclusion and its strongest evidence, and keep the report short enough to act on. Label evidence by kind: final public observations, raw source leaderboard rows, matched final-model evidence, inferred comparisons, or unavailable evidence. An individual review uses the smallest structure that makes its judgment auditable. A portfolio audit runs in this order:
+A review works like semi-automatic CI: it investigates, fixes, and verifies on its own, and the user hears only its key results and the decisions that are theirs. An individual review gives its classification and the evidence that decides it; a portfolio audit runs in this order and nothing else:
 
-1. keep/watch/review counts and the number of decisions
-2. the maintenance applied, each with how it was verified, and anything not yet applied
-3. each decision in one line with its recommendation, then the decision page's path
-4. a compact table with one row per benchmark: classification and allocation, version, source leader and whether it is current, matched-rank context, coverage, gap, top-five range, top standard error, last update, fetch state, verdict, and recommended classification
-5. attention notes for watch and review items and for benchmarks retained despite weak separation, holding the detailed calculations
-6. follow-ups the review couldn't settle, such as manually inspecting a source, checking excluded leaders, or persisting a missing raw source
+1. One line: how many benchmarks are healthy, how many are not, and how many decisions are open.
+2. Key results: what a dashboard reader would notice, such as a source fixed or broken, a version change, models entering or leaving, and the rank or score moves that matter, each with its cause. A check or fix that failed or was not done is a key result; passing checks take one clause.
+3. Each decision in one line with its recommendation, then the decision page's path as the report's last line, where the user finds it without scrolling up.
 
-For every watch or review item, give the observed symptom, the best-supported cause, whether that cause affects benchmark merit or only ingestion, identity, or observability, and why the effect is material enough for the verdict. The user should never have to infer significance from dates, counts, provenance labels, or health statuses.
+- A watch or review item appears only when it needs a decision or makes a score less trustworthy, in one sentence giving the symptom, its best-supported cause, whether that affects benchmark merit or only ingestion, and why it matters. The user should never have to infer significance from dates, counts, provenance labels, or health statuses.
+- Settle follow-ups before reporting. One that cannot be settled goes into the decision it affects, or into the key results when it makes a score less trustworthy, and is otherwise dropped.
+- Never list the portfolio in a table. Show it only as a chart, and only when it sets the abnormal benchmarks apart at a glance, with the normal ones a quiet unlabeled group and the abnormal ones labeled.
+- Keep calculations and evidence, labeled by kind (final public observations, raw source leaderboard rows, matched final-model evidence, inferred comparisons, or unavailable evidence), in `.cache/weekly-review/` for when the user asks.
 
 ## Ask For Decisions On A Decision Page
 
-The user answers decisions on a local HTML page with a click per decision, so the page carries only what they need to decide; background, calculations, and Atlas's own data stay in the conversation report.
+The user answers decisions on a local HTML page with a click per decision, so the page carries only what they need to decide; background, calculations, and Atlas's own data stay out of it.
 
 - Each decision shows its question, the recommended option with a one-line reason, at most two notes for facts the leaderboards don't show, the source leaderboards, and the options with their changes written `old → new`.
 - The question names the change, such as "Move EBR-Bench from frontier to baseline?"; the reason gives the one fact that decides it; a note is one sentence with its number; an option gets a description only when its change doesn't explain itself.
@@ -198,8 +198,8 @@ The user answers decisions on a local HTML page with a click per decision, so th
 - Leave out anything that doesn't change the answer, such as methodology background, Atlas data links, contents, and footers.
 
 1. In one headless `playwright-cli` session, open each source page, find the leaderboard's own element in a snapshot, and screenshot that element rather than the page: `playwright-cli screenshot <ref> --filename=.cache/decision-page/shots/<name>.png`. Epoch shows a board only after its "Leaderboard" tab is clicked. Look at every image, and redo any that shows prose or a page header instead of the ranking.
-2. Copy [decision-page.html](decision-page.html) to `.cache/decision-page/index.html` and fill only `REVIEW` and `DECISIONS`, one entry per open decision with a short slug `id`. Look at the rendered page once before handing it over, since a `recommended` id that names no option stops the page from building.
-3. Hand the user `.cache/decision-page/index.html` itself, beside the one-line decisions in the report; it loads its screenshots from `shots/` next to it. Don't publish it as an artifact.
+2. Copy [decision-page.html](decision-page.html) to `.cache/decision-page/index.html` and fill only `REVIEW` and `DECISIONS`, one entry per open decision with a short slug `id`. Replace each `shots/` path with that image's base64 data URI, as WebP about 1,000 px wide, since the app's preview pane loads no neighbouring file and refused an 860 KB page. Then look at the page once in that pane, where the user opens it, before handing it over, since a `recommended` id that names no option stops the page from building.
+3. Hand the user `.cache/decision-page/index.html` itself, after the one-line decisions that close the report. Don't publish it as an artifact.
 4. The user pastes the page's Copy answers text into the chat, one line per decision. A decision answered "either is fine" means following the recommendation, and a note in parentheses is a condition to act on.
 
 ## Implement The Answers

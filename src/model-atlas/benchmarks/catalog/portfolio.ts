@@ -167,10 +167,6 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     group: "frontier",
     dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
   },
-  hemingway_bench: {
-    group: "baseline",
-    dimensionLoadings: { intelligence: 0.75, agentic: 0.25 },
-  },
   hle: {
     group: "frontier",
     dimensionLoadings: { intelligence: 1, agentic: 0 },
@@ -224,7 +220,7 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     dimensionLoadings: { intelligence: 1, agentic: 0 },
   },
   spatialviz: {
-    group: "frontier",
+    group: "baseline",
     dimensionLoadings: { intelligence: 1, agentic: 0 },
   },
   sre_bench: {
@@ -236,7 +232,7 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     dimensionLoadings: { intelligence: 0, agentic: 1 },
   },
   superchem: {
-    group: "frontier",
+    group: "baseline",
     dimensionLoadings: { intelligence: 1, agentic: 0 },
   },
   surge_intelligence_index: INDEX_SCORING_WEIGHT,

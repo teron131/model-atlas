@@ -286,6 +286,7 @@ assert.deepEqual(
     },
     vibe_code: {
       group: "baseline",
+      version: "1.1.1",
       dimensionLoadings: { intelligence: 0, agentic: 1 },
       resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
     },

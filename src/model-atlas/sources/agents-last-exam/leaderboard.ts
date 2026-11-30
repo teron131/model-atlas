@@ -2,7 +2,7 @@
  * Agents' Last Exam leaderboard results from the official leaderboard and API.
  *
  * Page source: https://agents-last-exam.org/leaderboard
- * JSON source: https://agents-last-exam.org/api/demo/leaderboard
+ * JSON source: https://agents-last-exam.org/api/demo/leaderboard/v1.1
  */
 
 import { canonicalReasoningEffort, modelEffortLabel } from "../../identity/normalization";
@@ -16,11 +16,18 @@ import {
 
 export const AGENTS_LAST_EXAM_LEADERBOARD_URL = "https://agents-last-exam.org/leaderboard";
 
-const LEADERBOARD_API_URL = "https://agents-last-exam.org/api/demo/leaderboard";
+/** The board's only ranking, which it names by its version. */
+const SCORE_SPLIT = "v1.1";
+
+const LEADERBOARD_API_URL = `https://agents-last-exam.org/api/demo/leaderboard/${SCORE_SPLIT}`;
 
 const BROWSER_TIMEOUT_MS = 30_000;
 
-const SCORE_SPLIT = "full/overall";
+/** The board's page shows `qwen-4` as Qwen4-Max, and it writes Kimi K3.1 Pro without the K. */
+const MODEL_NAMES: Readonly<Record<string, string>> = {
+  "kimi-3.1-pro": "kimi-k3.1-pro",
+  "qwen-4": "qwen4-max",
+};
 
 export type AgentsLastExamHarnessRow = {
   split: string;
@@ -34,7 +41,8 @@ export type AgentsLastExamHarnessRow = {
   accuracy: number;
   score: number;
   total_duration_seconds: number;
-  total_input_tokens: number;
+  /** Null where the board publishes output tokens only. */
+  total_input_tokens: number | null;
   total_output_tokens: number;
   total_cost_usd: number | null;
   cost_source: string | null;
@@ -51,14 +59,14 @@ export type AgentsLastExamModelScoreRow = {
   mean_accuracy: number;
   median_total_duration_seconds: number;
   mean_total_duration_seconds: number;
-  median_total_input_tokens: number;
-  mean_total_input_tokens: number;
+  median_total_input_tokens: number | null;
+  mean_total_input_tokens: number | null;
   median_total_output_tokens: number;
   mean_total_output_tokens: number;
   median_duration_seconds_per_task: number;
   mean_duration_seconds_per_task: number;
-  median_input_tokens_per_task: number;
-  mean_input_tokens_per_task: number;
+  median_input_tokens_per_task: number | null;
+  mean_input_tokens_per_task: number | null;
   median_output_tokens_per_task: number;
   mean_output_tokens_per_task: number;
   median_cost_usd_per_task: number | null;
@@ -184,14 +192,10 @@ export function summarizeAgentsLastExamModelScores(
         row.mean_accuracy != null &&
         row.median_total_duration_seconds != null &&
         row.mean_total_duration_seconds != null &&
-        row.median_total_input_tokens != null &&
-        row.mean_total_input_tokens != null &&
         row.median_total_output_tokens != null &&
         row.mean_total_output_tokens != null &&
         row.median_duration_seconds_per_task != null &&
         row.mean_duration_seconds_per_task != null &&
-        row.median_input_tokens_per_task != null &&
-        row.mean_input_tokens_per_task != null &&
         row.median_output_tokens_per_task != null &&
         row.mean_output_tokens_per_task != null,
     )
@@ -255,7 +259,6 @@ function asHarnessRow(value: unknown): AgentsLastExamHarnessRow | null {
     accuracy == null ||
     score == null ||
     totalDurationSeconds == null ||
-    totalInputTokens == null ||
     totalOutputTokens == null
   ) {
     return null;
@@ -263,7 +266,7 @@ function asHarnessRow(value: unknown): AgentsLastExamHarnessRow | null {
   return {
     split,
     harness,
-    model,
+    model: MODEL_NAMES[model] ?? model,
     harness_variant:
       typeof row.harnessVariant === "string" && row.harnessVariant.length > 0
         ? row.harnessVariant

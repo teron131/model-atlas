@@ -250,7 +250,7 @@ export const BENCHMARK_STANDARD_SOURCES = {
     loader: {
       kind: "epoch_runs",
       task: "FrontierMath-Tier-4-v2-Private",
-      eligibility: { latestTaskVersion: "minor" },
+      eligibility: { latestTaskVersion: "major" },
     },
     sourceDataKey: "frontierMathTier4",
     sourceRowsKey: "frontierMathTier4Rows",
@@ -295,17 +295,6 @@ export const BENCHMARK_STANDARD_SOURCES = {
     },
     sourceDataKey: "handbookMd",
     sourceRowsKey: "handbookMdRows",
-  },
-  hemingway_bench: {
-    group: "surge",
-    id: "surge",
-    loader: {
-      kind: "surge",
-      scoreKind: "elo",
-      sourceUrl: "https://surgehq.ai/benchmarks/hemingway-bench",
-    },
-    sourceDataKey: "hemingwayBench",
-    sourceRowsKey: "hemingwayBenchRows",
   },
   intphys2: {
     group: "standalone",
@@ -485,7 +474,7 @@ export const BENCHMARK_STANDARD_SOURCES = {
     loader: {
       kind: "vals",
       canonicalTask: "overall",
-      sourceUrl: "https://www.vals.ai/benchmarks/vibe-code",
+      sourceUrl: "https://www.vals.ai/benchmarks/vibe-code-v1-1-1",
     },
     sourceDataKey: "vibeCode",
     sourceRowsKey: "vibeCodeRows",

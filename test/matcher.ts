@@ -60,6 +60,10 @@ assert.notEqual(
 );
 assert.equal(modelNameIdentityKey("Muse Wonder 1.0"), modelNameIdentityKey("Muse Wonder"));
 assert.equal(modelNameIdentityKey("meta/muse-wonder-1.0"), modelNameIdentityKey("Muse Wonder"));
+assert.equal(
+  modelNameIdentityKey("Muse Wonder 1.0 (high)"),
+  modelNameIdentityKey("Muse Wonder (high)"),
+);
 assert.notEqual(modelNameIdentityKey("Muse Wonder 1.0"), modelNameIdentityKey("Muse Wonder Full"));
 assert.notEqual(modelNameIdentityKey("Muse Wonder 1.1"), modelNameIdentityKey("Muse Wonder"));
 
@@ -1322,7 +1326,6 @@ function modelStatsSourceData(
     gdpXlsx: { rows: [], rowsByModelName: new Map() },
     gdpx: { rows: [], rowsByModelName: new Map() },
     handbookMd: { rows: [], rowsByModelName: new Map() },
-    hemingwayBench: { rows: [], rowsByModelName: new Map() },
     intphys2: { rows: [], rowsByModelName: new Map() },
     mazeBench: { rows: [], rowsByModelName: new Map() },
     mindcube: { rows: [], rowsByModelName: new Map() },

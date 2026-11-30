@@ -18,6 +18,7 @@ import type { ModelAtlasCandidate, ModelAtlasModel } from "../src/model-atlas/pi
 import { buildTaskMetrics } from "../src/model-atlas/pipeline/selection/candidate";
 import { stampObservationUpdates } from "../src/model-atlas/pipeline/selection/observation-updates";
 import { dropStaleReplacementBenchmarks } from "../src/model-atlas/pipeline/selection/version-replacement";
+import { asRecord } from "../src/model-atlas/runtime";
 import {
   type AgentsLastExamHarnessRow,
   summarizeAgentsLastExamModelScores,
@@ -275,7 +276,6 @@ const lookups = {
   gdpXlsx: { rowsByModelName: emptyLookup() },
   gdpx: { rowsByModelName: emptyLookup() },
   handbookMd: { rowsByModelName: new Map() },
-  hemingwayBench: { rowsByModelName: emptyLookup() },
   intphys2: { rowsByModelName: emptyLookup() },
   mazeBench: { rowsByModelName: emptyLookup() },
   mindcube: { rowsByModelName: emptyLookup() },
@@ -417,7 +417,7 @@ const lastExamHarnessRow = (
   harnessVariant: string | null,
   score: number,
 ): AgentsLastExamHarnessRow => ({
-  split: "full/overall",
+  split: "v1.1",
   harness,
   model: "example-org-example-model",
   harness_variant: harnessVariant,
@@ -428,7 +428,7 @@ const lastExamHarnessRow = (
   accuracy: score,
   score,
   total_duration_seconds: 100,
-  total_input_tokens: 1_000,
+  total_input_tokens: null,
   total_output_tokens: 100,
   total_cost_usd: 1,
   cost_source: null,
@@ -924,6 +924,21 @@ assert.equal(
   (singleVariant.benchmarks as Record<string, unknown>).chartography,
   0.295,
   "an effort-unspecified benchmark row should remain the source's highest-effort default",
+);
+const releaseRow = { id: "test/example-model", name: "Example Model", reasoning_effort: null };
+const previewRow = {
+  id: "test/example-model-preview",
+  name: "Example Model Preview",
+  reasoning_effort: null,
+};
+const aleBenchValues = (rows: Parameters<typeof assignBenchmarksToVariants>[0]) =>
+  assignBenchmarksToVariants(rows, lookups).map((row) => asRecord(row.benchmarks).ale_bench);
+const [previewOnlyValue] = aleBenchValues([previewRow]);
+assert.ok(previewOnlyValue != null, "a preview alone keeps the result its release's name reaches");
+assert.deepEqual(
+  aleBenchValues([releaseRow, previewRow]),
+  [previewOnlyValue, undefined],
+  "a result named for a listed release does not also go to its preview",
 );
 function emptyLookup(): Map<string, never> {
   return new Map<string, never>();
