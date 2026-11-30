@@ -1,9 +1,10 @@
 /** Material change derivation owns each update's score moves, the model inputs behind them, the per-score cause and benchmark-alignment trail, and the change history assembled from the stored log. */
 
 import { BENCHMARK_LABELS } from "../../benchmarks/catalog";
-import { benchmarkValue } from "../../benchmarks/registry";
+import type { BenchmarkCapability } from "../../benchmarks/factory";
+import { benchmarkAllocation, benchmarkValue } from "../../benchmarks/registry";
 import { competitionRank, pearsonCorrelation } from "../../math-utils";
-import { stableJson } from "../../runtime";
+import { asRecord, stableJson } from "../../runtime";
 import type {
   ModelAtlasBenchmarkRankDriver,
   ModelAtlasChangeMark,
@@ -15,6 +16,7 @@ import type {
   ModelAtlasScoreChangeCause,
   ModelAtlasScoreKey,
   ModelAtlasScoreMove,
+  ModelAtlasScoringChange,
   ModelAtlasTaskMetricValues,
   ModelAtlasVariantChanges,
 } from "../types";
@@ -24,6 +26,8 @@ export type RefreshRunRow = {
   refresh_id: number;
   previous_refresh_id: number | null;
   methodology_changed: boolean;
+  /** Null when the earlier run's weights can't be read. */
+  scoring_changes: ModelAtlasScoringChange[] | null;
   model_change_count: number;
   score_change_count: number;
 };
@@ -58,7 +62,7 @@ type RefreshChanges = {
 
 type LoggedRefresh = Pick<
   RefreshRunRow,
-  "refresh_id" | "previous_refresh_id" | "methodology_changed"
+  "refresh_id" | "previous_refresh_id" | "methodology_changed" | "scoring_changes"
 >;
 
 export type ChangeLog = {
@@ -71,6 +75,14 @@ type ScorePolicy = {
   scoreKey: ModelAtlasScoreKey;
   scoreField: keyof ModelAtlasModel["scores"];
 };
+
+type BenchmarkScoring = Pick<
+  ModelAtlasMetadata["scoring"],
+  "intelligence_benchmark_keys" | "agentic_benchmark_keys" | "benchmark_portfolio"
+>;
+
+/** The benchmarks each score counts, with each one's weight in it. */
+type BenchmarkAllocations = Readonly<Record<ModelAtlasScoreKey, ReadonlyMap<string, number>>>;
 
 export const SCORE_POLICIES: readonly ScorePolicy[] = [
   { scoreKey: "intelligence", scoreField: "intelligence_score" },
@@ -109,13 +121,28 @@ export function buildRefreshChanges(
   previousPayload: ModelAtlasPayload | null | undefined,
   previousMethodology: string | null,
   currentModels: readonly ModelAtlasModel[],
-  currentScoring: ModelAtlasMetadata["scoring"],
+  currentMetadata: Pick<ModelAtlasMetadata, "scoring" | "benchmark_versions">,
 ): RefreshChanges {
+  const currentScoring = currentMetadata.scoring;
   const previousModels = previousPayload?.models ?? [];
   const methodologyChanged =
     previousPayload != null &&
     (previousMethodology ?? scoringMethodologyJson(previousPayload.metadata.scoring)) !==
       scoringMethodologyJson(currentScoring);
+  const currentAllocations = benchmarkAllocations(currentScoring);
+  const scoringChanges =
+    previousPayload == null || !methodologyChanged
+      ? []
+      : allocationChanges(
+          previousMethodology == null
+            ? benchmarkAllocations(previousPayload.metadata.scoring)
+            : storedAllocations(previousMethodology),
+          currentAllocations,
+        );
+  const versionChanges = changedVersions(
+    previousPayload?.metadata.benchmark_versions ?? {},
+    currentMetadata.benchmark_versions ?? {},
+  );
   const previousByIdentity = new Map(
     previousModels.flatMap((model) => {
       const identity = modelIdentity(model);
@@ -185,7 +212,9 @@ export function buildRefreshChanges(
         const entry =
           previousModel != null ? null : previousModelIds.has(model.id) ? "variant" : "model";
         const inputs =
-          previousModel == null ? [] : inputChanges(model, previousModel, currentScoring);
+          previousModel == null
+            ? []
+            : inputChanges(model, previousModel, currentAllocations, versionChanges);
         modelChangeDetailRows.push({
           refresh_id: refreshId,
           model_id: model.id,
@@ -198,6 +227,7 @@ export function buildRefreshChanges(
           scoreUpdate([primaryChange, ...otherChanges], {
             entry,
             methodology_changed: methodologyChanged,
+            scoring_changes: scoringChanges,
             inputs,
           }),
         );
@@ -227,6 +257,7 @@ export function buildRefreshChanges(
         refresh_id: refreshId,
         previous_refresh_id: previousRefreshId,
         methodology_changed: methodologyChanged,
+        scoring_changes: scoringChanges,
         model_change_count: changedModelCount,
         score_change_count: modelScoreChangeRows.length,
       },
@@ -282,6 +313,7 @@ export function buildChangeHistory({
       scoreUpdate(moves.sort(compareChangeImpact), {
         entry: detail?.entry ?? null,
         methodology_changed: run.methodology_changed,
+        scoring_changes: run.scoring_changes,
         inputs: detail?.inputs ?? null,
       }),
     );
@@ -312,6 +344,69 @@ export function scoringMethodologyJson(scoring: ModelAtlasMetadata["scoring"]): 
     agentic_token_modifier_cap: scoring.agentic_token_modifier_cap,
     snapshot_preservation_version: scoring.snapshot_preservation_version,
   });
+}
+
+function benchmarkAllocations(scoring: BenchmarkScoring): BenchmarkAllocations {
+  const capability = (keys: readonly string[], name: BenchmarkCapability) =>
+    new Map(keys.map((key) => [key, benchmarkAllocation(key, name, scoring.benchmark_portfolio)]));
+  const resources = new Map(resourceBenchmarkKeys(scoring).map((key) => [key, 1]));
+  return {
+    intelligence: capability(scoring.intelligence_benchmark_keys, "intelligence"),
+    agentic: capability(scoring.agentic_benchmark_keys, "agentic"),
+    speed: resources,
+    value: resources,
+  };
+}
+
+/** Null when the fingerprint was stored in another shape, so a change to the fingerprint itself never reads as every benchmark's weight changing. */
+function storedAllocations(methodology: string): BenchmarkAllocations | null {
+  const scoring: unknown = JSON.parse(methodology);
+  return isBenchmarkScoring(scoring) ? benchmarkAllocations(scoring) : null;
+}
+
+function isBenchmarkScoring(value: unknown): value is BenchmarkScoring {
+  const { intelligence_benchmark_keys, agentic_benchmark_keys, benchmark_portfolio } =
+    asRecord(value);
+  return (
+    [intelligence_benchmark_keys, agentic_benchmark_keys].every(
+      (keys) => Array.isArray(keys) && keys.every((key) => typeof key === "string"),
+    ) &&
+    Object.values(asRecord(benchmark_portfolio)).every((entry) => {
+      const { intelligence, agentic } = asRecord(asRecord(entry).dimensionLoadings);
+      return typeof intelligence === "number" && typeof agentic === "number";
+    })
+  );
+}
+
+function allocationChanges(
+  previous: BenchmarkAllocations | null,
+  current: BenchmarkAllocations,
+): ModelAtlasScoringChange[] | null {
+  if (previous == null) {
+    return null;
+  }
+  return SCORE_POLICIES.flatMap(({ scoreKey }) =>
+    [...new Set([...previous[scoreKey].keys(), ...current[scoreKey].keys()])].flatMap((key) => {
+      const before = previous[scoreKey].get(key) ?? null;
+      const after = current[scoreKey].get(key) ?? null;
+      return before === after
+        ? []
+        : [{ dimension: scoreKey, key, label: benchmarkLabel(key), before, after }];
+    }),
+  );
+}
+
+/** Benchmarks whose published version differs between two refreshes; one missing its version on either side takes no part. */
+function changedVersions(
+  previous: Readonly<Record<string, string>>,
+  current: Readonly<Record<string, string>>,
+): ReadonlyMap<string, { before: string; after: string }> {
+  return new Map(
+    Object.entries(current).flatMap(([key, after]) => {
+      const before = previous[key];
+      return before == null || before === after ? [] : [[key, { before, after }] as const];
+    }),
+  );
 }
 
 export function recentChangeMarks(
@@ -639,7 +734,7 @@ function changedEvidenceLabels(
   return [...new Set(labels)];
 }
 
-function resourceBenchmarkKeys(scoring: ModelAtlasMetadata["scoring"]): string[] {
+function resourceBenchmarkKeys(scoring: BenchmarkScoring): string[] {
   return Object.entries(scoring.benchmark_portfolio).flatMap(([key, entry]) =>
     entry.resourcePolicy == null ? [] : [key],
   );
@@ -648,7 +743,10 @@ function resourceBenchmarkKeys(scoring: ModelAtlasMetadata["scoring"]): string[]
 /** An update as published, built one way for the latest change and the history: the headline move with its causes and rank drivers, then every move in impact order. */
 function scoreUpdate(
   [headline, ...others]: readonly [ScoreChange, ...ScoreChange[]],
-  facts: Pick<ModelAtlasScoreChange, "entry" | "methodology_changed" | "inputs">,
+  facts: Pick<
+    ModelAtlasScoreChange,
+    "entry" | "methodology_changed" | "scoring_changes" | "inputs"
+  >,
 ): ModelAtlasScoreChange {
   return {
     refresh_id: headline.refresh_id,
@@ -657,6 +755,7 @@ function scoreUpdate(
     rank_drivers: headline.rank_drivers,
     entry: facts.entry,
     methodology_changed: facts.methodology_changed,
+    scoring_changes: facts.scoring_changes,
     scores: [headline, ...others].map(scoreMove),
     inputs: facts.inputs,
   };
@@ -679,14 +778,12 @@ function scoreMove(change: ScoreChange): ModelAtlasScoreMove {
 function inputChanges(
   current: ModelAtlasModel,
   previous: ModelAtlasModel,
-  scoring: ModelAtlasMetadata["scoring"],
+  allocations: BenchmarkAllocations,
+  versionChanges: ReadonlyMap<string, { before: string; after: string }>,
 ): ModelAtlasInputChange[] {
-  const resourceKeys = resourceBenchmarkKeys(scoring);
-  const benchmarkKeys = new Set([
-    ...scoring.intelligence_benchmark_keys,
-    ...scoring.agentic_benchmark_keys,
-    ...resourceKeys,
-  ]);
+  const benchmarkKeys = new Set(
+    Object.values(allocations).flatMap((benchmarks) => [...benchmarks.keys()]),
+  );
   const results = [...benchmarkKeys]
     .flatMap((key) =>
       changedInput(
@@ -703,7 +800,7 @@ function inputChanges(
           RESULT_CHANGE_ORDER.indexOf(resultChange(right)) || left.label.localeCompare(right.label),
     );
   const changedResultKeys = new Set(results.map(({ key }) => key));
-  const resources = resourceKeys
+  const resources = [...allocations.value.keys()]
     .filter((key) => !changedResultKeys.has(key))
     .flatMap((key) =>
       TASK_INPUTS.flatMap(({ kind, field }) =>
@@ -746,7 +843,30 @@ function inputChanges(
       finiteNumber(current.speed.e2e_latency_seconds_median),
     ),
   ].flat();
-  return [...results, ...resources, ...provider];
+  return [...results, ...resources, ...provider].map(({ before, after, ...input }) => ({
+    ...input,
+    scores: benchmarkScores(input.kind, input.key, allocations),
+    versions: input.kind === "result" ? (versionChanges.get(input.key) ?? null) : null,
+    before,
+    after,
+  }));
+}
+
+function benchmarkScores(
+  kind: ModelAtlasInputChange["kind"],
+  key: string,
+  allocations: BenchmarkAllocations,
+): ModelAtlasScoreKey[] | null {
+  if (kind === "result") {
+    return SCORE_POLICIES.flatMap(({ scoreKey }) =>
+      allocations[scoreKey].has(key) ? [scoreKey] : [],
+    );
+  }
+  // Tokens stand in for an unreported time, and adjust the Agentic benchmarks that report them.
+  if (kind === "task_tokens") {
+    return allocations.agentic.has(key) ? ["agentic", "speed"] : ["speed"];
+  }
+  return null;
 }
 
 function changedInput(
@@ -755,7 +875,7 @@ function changedInput(
   label: string,
   before: number | null,
   after: number | null,
-): ModelAtlasInputChange[] {
+): Omit<ModelAtlasInputChange, "scores" | "versions">[] {
   const same =
     before == null || after == null
       ? before === after
@@ -764,7 +884,9 @@ function changedInput(
   return same ? [] : [{ kind, key, label, before, after }];
 }
 
-function resultChange(input: ModelAtlasInputChange): (typeof RESULT_CHANGE_ORDER)[number] {
+function resultChange(
+  input: Pick<ModelAtlasInputChange, "before" | "after">,
+): (typeof RESULT_CHANGE_ORDER)[number] {
   return input.before == null ? "added" : input.after == null ? "removed" : "revised";
 }
 

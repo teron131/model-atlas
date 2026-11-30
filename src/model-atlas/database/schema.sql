@@ -458,6 +458,7 @@ CREATE TABLE IF NOT EXISTS refresh_runs (
 	refresh_id INTEGER NOT NULL,
 	previous_refresh_id INTEGER,
 	methodology_changed INTEGER NOT NULL CHECK (methodology_changed IN (0, 1)),
+	scoring_changes_json TEXT,
 	model_change_count INTEGER NOT NULL CHECK (model_change_count >= 0),
 	score_change_count INTEGER NOT NULL CHECK (score_change_count >= 0),
 	PRIMARY KEY (refresh_id)

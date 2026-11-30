@@ -230,7 +230,7 @@ export async function deriveDatabaseSnapshot(
     versioning.previousPayload,
     versioning.previousScoringMethodology,
     preservedModels,
-    metadata.scoring,
+    metadata,
   );
   const rows: DatabaseSnapshotRows = {
     capabilityState,

@@ -19,6 +19,7 @@ import {
   type AgentsLastExamModelScoreRow,
   getAgentsLastExamHarnessStats,
   getAgentsLastExamStats,
+  SCORE_SPLIT,
   summarizeAgentsLastExamModelScores,
 } from "./leaderboard";
 
@@ -45,7 +46,8 @@ function readAgentsLastExamRawCache(
     cache,
     "SELECT * FROM agents_last_exam_raw_rows WHERE row_kind = 'harness_score' ORDER BY row_index",
   );
-  if (cacheRows.length === 0) {
+  // Rows of a version the reader no longer scores are no cache, so a refresh right after a version switch fetches the new board instead of scoring nothing.
+  if (!cacheRows.some((row) => row.split === SCORE_SPLIT)) {
     return null;
   }
   return {

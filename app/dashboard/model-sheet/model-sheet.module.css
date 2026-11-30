@@ -1049,6 +1049,23 @@
   stroke: rgb(var(--ink-rgb) / 0.45);
 }
 
+/* The step from the score updates record to the one shown, dashed because no update made it. */
+.trailCommunity {
+  stroke: rgb(var(--ink-rgb) / 0.45);
+  stroke-dasharray: 2 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.trailLabel small,
+.trailValue small {
+  display: block;
+  color: var(--faint);
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .trailCursor {
   position: absolute;
   top: -3px;
@@ -1195,11 +1212,6 @@
 .stepLabel {
   color: var(--ink);
   font-weight: 600;
-}
-
-.stepCount {
-  margin-left: auto;
-  color: var(--faint);
 }
 
 /* Two columns too narrow for the full cells keep each value, its margin, and its rank; support and every meter or bar (each cell's third slot) stay on the single sheet. */

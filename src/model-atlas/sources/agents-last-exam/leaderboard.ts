@@ -17,7 +17,7 @@ import {
 export const AGENTS_LAST_EXAM_LEADERBOARD_URL = "https://agents-last-exam.org/leaderboard";
 
 /** The board's only ranking, which it names by its version. */
-const SCORE_SPLIT = "v1.1";
+export const SCORE_SPLIT = "v1.1";
 
 const LEADERBOARD_API_URL = `https://agents-last-exam.org/api/demo/leaderboard/${SCORE_SPLIT}`;
 

@@ -779,6 +779,7 @@ try {
           rank_drivers: [],
           entry: null,
           methodology_changed: false,
+          scoring_changes: [],
           scores: [],
           inputs: [],
         },

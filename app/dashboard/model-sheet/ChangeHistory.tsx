@@ -18,6 +18,7 @@ import {
   moveDirection,
   ScoreChangeDetails,
   scoreChangeSummary,
+  signedDelta,
 } from "../table/ScoreChange";
 
 import styles from "./model-sheet.module.css";
@@ -31,7 +32,10 @@ type Updates = readonly [ModelAtlasScoreChange, ...ModelAtlasScoreChange[]];
 type Point = { x: number; value: number };
 type Trail = {
   scoreKey: ModelAtlasScoreKey;
+  recorded: number | null;
   current: number | null;
+  /** Points between the score updates record and `current`, as both are shown: the community indexes move Intelligence when the snapshot is read, after updates are recorded. */
+  community: number;
   drift: Point[][];
   moves: { x: number; before: number | null; after: number; direction: MoveDirection }[];
   values: number[];
@@ -125,9 +129,6 @@ export function ChangeHistory({
             >
               ›
             </button>
-            <span className={styles.stepCount}>
-              {selectedIndex + 1} of {updates.length}
-            </span>
           </div>
         </>
       )}
@@ -136,7 +137,7 @@ export function ChangeHistory({
       ) : entry == null ? null : (
         <p className={styles.note}>{entry}.</p>
       )}
-      <ScoreChangeDetails model={model} change={update} tracks={updates == null} />
+      <ScoreChangeDetails change={update} />
       {history.status === "failed" ? (
         <p className={styles.note}>Earlier updates couldn&apos;t load, so only the latest shows.</p>
       ) : null}
@@ -190,7 +191,15 @@ function Trails({
   const last = later.at(-1) ?? first;
   const x = (index: number) => ((index + 0.5) / updates.length) * 100;
   const trails = SCORE_FIELDS.map(([scoreKey, scoreField]) =>
-    trailOf(scoreKey, model.scores[scoreField], updates, x),
+    trailOf(
+      scoreKey,
+      scoreKey === "intelligence"
+        ? model.component_scores.intelligence_score
+        : model.scores[scoreField],
+      model.scores[scoreField],
+      updates,
+      x,
+    ),
   );
   const span =
     Math.max(
@@ -220,7 +229,10 @@ function Trails({
         const y = (value: number) => 50 - ((value - center) / span) * 100;
         return (
           <div className={styles.trailRow} key={trail.scoreKey}>
-            <span className={styles.trailLabel}>{scoreColumnsByKey[trail.scoreKey].name}</span>
+            <span className={styles.trailLabel}>
+              {scoreColumnsByKey[trail.scoreKey].name}
+              {trail.community === 0 ? null : <small>Community</small>}
+            </span>
             <span className={styles.trail} aria-hidden="true">
               <svg viewBox="0 0 100 100" preserveAspectRatio="none">
                 {trail.drift.map((points, index) => (
@@ -245,6 +257,15 @@ function Trails({
                         />,
                       ],
                 )}
+                {trail.recorded == null || trail.current == null ? null : (
+                  <line
+                    className={styles.trailCommunity}
+                    x1={100}
+                    x2={100}
+                    y1={y(trail.recorded)}
+                    y2={y(trail.current)}
+                  />
+                )}
               </svg>
               <span className={styles.trailCursor} style={{ left: `${x(selected)}%` }} />
               {trail.moves.map((move) => (
@@ -259,7 +280,10 @@ function Trails({
                 <span className={styles.trailNow} style={{ top: `${y(trail.current)}%` }} />
               )}
             </span>
-            <span className={styles.trailValue}>{formatScore(trail.current)}</span>
+            <span className={styles.trailValue}>
+              {formatScore(trail.current)}
+              {trail.community === 0 ? null : <small>{signedDelta(trail.community)}</small>}
+            </span>
           </div>
         );
       })}
@@ -296,11 +320,12 @@ function Trails({
 }
 
 /**
- * One score's path across the updates: drift segments join an update's score after to the next update's score before, since smaller changes between updates aren't recorded, and the last reaches the current score at the right edge.
- * A score no update moved is a flat line at its current value.
+ * One score's path across the updates: drift segments join an update's score after to the next update's score before, since smaller changes between updates aren't recorded, and the last reaches the recorded score at the right edge.
+ * A score no update moved is a flat line at its recorded value.
  */
 function trailOf(
   scoreKey: ModelAtlasScoreKey,
+  recorded: number | null,
   current: number | null,
   updates: Updates,
   x: (index: number) => number,
@@ -325,15 +350,23 @@ function trailOf(
       drift.push([from ?? { x: 0, value: move.before }, { x: move.x, value: move.before }]);
     from = { x: move.x, value: move.after };
   }
-  if (current != null) drift.push([from ?? { x: 0, value: current }, { x: 100, value: current }]);
+  if (recorded != null)
+    drift.push([from ?? { x: 0, value: recorded }, { x: 100, value: recorded }]);
   return {
     scoreKey,
+    recorded,
     current,
+    community: recorded == null || current == null ? 0 : shownShift(recorded, current),
     drift,
     moves,
     values: [
       ...moves.flatMap(({ before, after }) => (before == null ? [after] : [before, after])),
-      ...(current == null ? [] : [current]),
+      ...[recorded, current].filter((value) => value != null),
     ],
   };
+}
+
+// Each side rounds first, as a score's delta does, so the shift adds up with the scores beside it: 87.365 → 86.624 shows 87.4, 86.6, and −0.8.
+function shownShift(recorded: number, current: number): number {
+  return Number((Number(current.toFixed(1)) - Number(recorded.toFixed(1))).toFixed(1));
 }

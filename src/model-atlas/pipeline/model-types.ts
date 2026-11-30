@@ -235,6 +235,19 @@ export type ModelAtlasInputChange = {
     | "provider_latency";
   key: string;
   label: string;
+  /** The scores that counted a result's or token amount's benchmark; null for the other kinds, whose kind alone names their score. */
+  scores: ModelAtlasScoreKey[] | null;
+  /** The benchmark's published versions on each side of a result, null unless they differ. */
+  versions: { before: string; after: string } | null;
+  before: number | null;
+  after: number | null;
+};
+
+/** A benchmark whose weight in one score changed with the scoring method: its allocation for Intelligence and Agentic, 1 for the Speed and Value it supplies resources to, and null where it doesn't count. */
+export type ModelAtlasScoringChange = {
+  dimension: ModelAtlasScoreKey;
+  key: string;
+  label: string;
   before: number | null;
   after: number | null;
 };
@@ -247,6 +260,8 @@ export type ModelAtlasScoreChange = ModelAtlasScoreMove & {
   /** "model" for a model new to Atlas, "variant" for a new effort of a known model, null for a continuing variant or an update recorded before entries were tracked. */
   entry: "model" | "variant" | null;
   methodology_changed: boolean;
+  /** Every benchmark whose weight changed, empty when the method changed only in other settings; null when the earlier refresh's weights can't be read. */
+  scoring_changes: ModelAtlasScoringChange[] | null;
   /** Every material score move of the update, headline first. */
   scores: ModelAtlasScoreMove[];
   /** Empty when none of the variant's own inputs changed, so other models' results moved its relative scores; null for updates recorded before inputs were tracked. */

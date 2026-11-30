@@ -233,7 +233,7 @@ try {
   };
   const previousChangePayload = {
     ...payload,
-    metadata: { ...payload.metadata, scoring: changeScoring },
+    metadata: { ...payload.metadata, scoring: changeScoring, benchmark_versions: { hle: "1" } },
   };
   const currentChangeModels = [
     {
@@ -255,7 +255,7 @@ try {
     previousChangePayload,
     scoringMethodologyJson(changeScoring),
     currentChangeModels,
-    changeScoring,
+    { scoring: changeScoring, benchmark_versions: { hle: "2" } },
   );
   // A payload read back from a checkpoint carries the current scoring, so only the stored fingerprint shows a methodology change; a checkpoint without one falls back to the payload.
   for (const [storedMethodology, changed] of [
@@ -269,9 +269,43 @@ try {
         previousChangePayload,
         storedMethodology,
         currentChangeModels,
-        changeScoring,
+        { scoring: changeScoring },
       ).refreshRunRows[0]?.methodology_changed,
       changed,
+    );
+  }
+  // A benchmark that starts or stops counting is named with its allocation on each side; a fingerprint stored in another shape names none.
+  const { agents_last_exam, critpt } = changeScoring.benchmark_portfolio;
+  for (const [storedMethodology, scoringChanges] of [
+    [
+      scoringMethodologyJson({ ...changeScoring, intelligence_benchmark_keys: ["hle", "critpt"] }),
+      [
+        ["intelligence", "critpt", critpt?.dimensionLoadings.intelligence, null],
+        [
+          "intelligence",
+          "agents_last_exam",
+          null,
+          agents_last_exam?.dimensionLoadings.intelligence,
+        ],
+      ],
+    ],
+    ["{}", undefined],
+  ] as const) {
+    assert.deepEqual(
+      buildRefreshChanges(
+        1_800_000_100,
+        1_800_000_001,
+        previousChangePayload,
+        storedMethodology,
+        currentChangeModels,
+        { scoring: changeScoring },
+      ).refreshRunRows[0]?.scoring_changes?.map(({ dimension, key, before, after }) => [
+        dimension,
+        key,
+        before,
+        after,
+      ]),
+      scoringChanges,
     );
   }
   const [updatedChange, entrantChange] = changedModels.map(({ latest_change }) => latest_change);
@@ -284,13 +318,20 @@ try {
     "An update records every score it materially moved, largest first",
   );
   assert.deepEqual(
-    updatedChange?.inputs?.map(({ kind, key, before, after }) => [kind, key, before, after]),
+    updatedChange?.inputs?.map(({ kind, key, scores, versions, before, after }) => [
+      kind,
+      key,
+      scores,
+      versions,
+      before,
+      after,
+    ]),
     [
-      ["result", "agents_last_exam", null, 0.4],
-      ["result", "hle", 0.9, 0.95],
-      ["result", "gdpval_normalized", 0.8, null],
+      ["result", "agents_last_exam", ["intelligence", "speed", "value"], null, null, 0.4],
+      ["result", "hle", ["intelligence", "speed", "value"], { before: "1", after: "2" }, 0.9, 0.95],
+      ["result", "gdpval_normalized", ["agentic", "speed", "value"], null, 0.8, null],
     ],
-    "Changed results list added, revised, then removed, and unchanged task resources stay out",
+    "Changed results list added, revised, then removed, each with the scores that count it and a benchmark's new version, and unchanged task resources stay out",
   );
   assert.equal(updatedChange?.entry, null);
   assert.equal(
@@ -337,7 +378,12 @@ try {
       causes: [],
       rank_drivers: [],
     };
-    const loggedRun = { methodology_changed: false, model_change_count: 1, score_change_count: 1 };
+    const loggedRun = {
+      methodology_changed: false,
+      scoring_changes: null,
+      model_change_count: 1,
+      score_change_count: 1,
+    };
     insertRefreshRuns(changeTable, [
       { ...loggedRun, refresh_id: 1_797_000_000, previous_refresh_id: null },
       { ...loggedRun, refresh_id: 1_800_000_001, previous_refresh_id: 1_797_000_000 },

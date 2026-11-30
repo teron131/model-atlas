@@ -42,6 +42,7 @@ export type {
   ModelAtlasScoreChangeCause,
   ModelAtlasScoreKey,
   ModelAtlasScoreMove,
+  ModelAtlasScoringChange,
   ModelAtlasScoringSources,
   ModelAtlasSpeed,
   ModelAtlasTaskEstimate,

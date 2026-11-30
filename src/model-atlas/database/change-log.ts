@@ -19,6 +19,7 @@ import type {
   ModelAtlasScoreChangeCause,
   ModelAtlasScoreKey,
   ModelAtlasScoreMove,
+  ModelAtlasScoringChange,
   ModelAtlasVariantChanges,
 } from "../stats/types";
 import { SNAPSHOT_TABLES, type SnapshotTableName } from "./tables";
@@ -44,7 +45,6 @@ export const CHANGE_LOG_ROW_GROUPS = [
 
 type ChangeLogRows = Record<(typeof CHANGE_LOG_ROW_GROUPS)[number]["key"], DbRow[]>;
 
-const SCORE_CHANGE_KEYS = new Set(SCORE_POLICIES.map(({ scoreKey }) => scoreKey));
 const SCORE_CHANGE_CAUSE_KINDS = new Set<ModelAtlasScoreChangeCause["kind"]>([
   "model",
   "evidence",
@@ -72,15 +72,16 @@ export function pruneChangeLog(db: DatabaseWriter): void {
 export function insertRefreshRuns(db: DatabaseWriter, rows: readonly RefreshRunRow[]): void {
   const statement = db.prepare(`
 		INSERT OR IGNORE INTO refresh_runs (
-			refresh_id, previous_refresh_id, methodology_changed,
+			refresh_id, previous_refresh_id, methodology_changed, scoring_changes_json,
 			model_change_count, score_change_count
-		) VALUES (?, ?, ?, ?, ?)
+		) VALUES (?, ?, ?, ?, ?, ?)
 	`);
   for (const refresh of rows) {
     statement.run(
       refresh.refresh_id,
       refresh.previous_refresh_id,
       sqliteBooleanValue(refresh.methodology_changed),
+      refresh.scoring_changes == null ? null : JSON.stringify(refresh.scoring_changes),
       refresh.model_change_count,
       refresh.score_change_count,
     );
@@ -148,6 +149,7 @@ export function changeHistoryFromRows(rows: ChangeLogRows): ModelAtlasVariantCha
               refresh_id: refreshId,
               previous_refresh_id: asFiniteNumber(row.previous_refresh_id),
               methodology_changed: row.methodology_changed === 1,
+              scoring_changes: scoringChangesFromJson(jsonValue(row.scoring_changes_json)),
             },
           ];
     }),
@@ -199,6 +201,7 @@ export function scoreChangeFromJson(value: unknown): ModelAtlasScoreChange | nul
     entry: entryFromJson(change.entry),
     methodology_changed:
       change.methodology_changed === true || causes.some(({ kind }) => kind === "methodology"),
+    scoring_changes: scoringChangesFromJson(change.scoring_changes),
     scores: Array.isArray(change.scores)
       ? change.scores.flatMap((value) => scoreMoveFromJson(asRecord(value)) ?? [])
       : [headline],
@@ -303,9 +306,9 @@ function entryFromJson(value: unknown): ModelAtlasScoreChange["entry"] {
 }
 
 function scoreMoveFromJson(move: DbRow): ModelAtlasScoreMove | null {
-  const scoreKey = asNonEmptyString(move.dimension) as ModelAtlasScoreKey | null;
+  const scoreKey = scoreKeyFromJson(move.dimension);
   const scoreAfter = asFiniteNumber(move.score_after);
-  if (scoreKey == null || !SCORE_CHANGE_KEYS.has(scoreKey) || scoreAfter == null) {
+  if (scoreKey == null || scoreAfter == null) {
     return null;
   }
   return {
@@ -332,8 +335,45 @@ function inputChangeFromJson(value: unknown): ModelAtlasInputChange[] {
           kind,
           key,
           label,
+          scores: Array.isArray(input.scores)
+            ? input.scores.flatMap((value) => scoreKeyFromJson(value) ?? [])
+            : null,
+          versions: versionsFromJson(input.versions),
           before: asFiniteNumber(input.before),
           after: asFiniteNumber(input.after),
         },
       ];
+}
+
+function versionsFromJson(value: unknown): ModelAtlasInputChange["versions"] {
+  const versions = asRecord(value);
+  const before = asNonEmptyString(versions.before);
+  const after = asNonEmptyString(versions.after);
+  return before == null || after == null ? null : { before, after };
+}
+
+function scoringChangesFromJson(value: unknown): ModelAtlasScoringChange[] | null {
+  return Array.isArray(value) ? value.flatMap(scoringChangeFromJson) : null;
+}
+
+function scoringChangeFromJson(value: unknown): ModelAtlasScoringChange[] {
+  const change = asRecord(value);
+  const dimension = scoreKeyFromJson(change.dimension);
+  const key = asNonEmptyString(change.key);
+  const label = asNonEmptyString(change.label);
+  return dimension == null || key == null || label == null
+    ? []
+    : [
+        {
+          dimension,
+          key,
+          label,
+          before: asFiniteNumber(change.before),
+          after: asFiniteNumber(change.after),
+        },
+      ];
+}
+
+function scoreKeyFromJson(value: unknown): ModelAtlasScoreKey | null {
+  return SCORE_POLICIES.find(({ scoreKey }) => scoreKey === value)?.scoreKey ?? null;
 }
