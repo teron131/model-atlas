@@ -21,11 +21,15 @@ The [methodology](https://llmstats.vercel.app/methodology) explains how the scor
 
 [![The Model Atlas dashboard's first screen](.github/assets/hero.jpg)](https://llmstats.vercel.app)
 
-![The leaderboard's Scores view with the four scores, aggregate indexes, and community index places](.github/assets/leaderboard.jpg)
+![The leaderboard's Scores view with the four scores, aggregate indexes, community index places, and benchmark results](.github/assets/leaderboard.jpg)
+
+![The Spectra chart of every model's standing in each benchmark domain, with the three strongest models named above each domain](.github/assets/spectra.jpg)
 
 ![The Pareto chart of Intelligence against relative task cost, plotting every reasoning-effort variant under the frontier no other model beats on both](.github/assets/pareto.jpg)
 
-![The Timeline chart of the Intelligence Index by release date, with the frontier across model generations](.github/assets/timeline.jpg)
+![The Timeline chart of the Intelligence Index by release date under the frontier across model generations, with each leading lab's strongest models and how long after each record the top models passed it](.github/assets/timeline.jpg)
+
+![A comparison card of two models: their scores, resources, places on the cost frontier, reasoning efforts, and every benchmark as two star tracks facing each other](.github/assets/comparison.jpg)
 
 ## Public API
 

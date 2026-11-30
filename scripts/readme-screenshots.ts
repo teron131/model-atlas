@@ -1,7 +1,8 @@
-/** Capture the dashboard's first screen and each research section's screen for the README from the live data under placeholders, so the images show the interface without dating: scores drift by fixed pseudo-random amounts, models are lettered by the drifted rank, the top rows take a fixed mix of labs, labs keep their real colours under lettered marks, and every data value is blurred; the capture fails rather than saving the CSS fallback when headless Chromium cannot draw the WebGL sky. */
+/** Capture the dashboard's first screen, each research section's screen, the Spectra chart, and a two-model comparison card for the README from the live data under placeholders, so the images show the interface without dating: scores drift by fixed pseudo-random amounts, models are lettered by the drifted rank, the top rows take a fixed mix of labs, labs keep their real colours under lettered marks, and every data value is blurred; the capture fails rather than saving the CSS fallback when headless Chromium cannot draw the WebGL sky. */
 
 import { chromium } from "playwright";
 
+import { WIDE_ARTIFACT_WIDTH } from "../app/dashboard/capture/png";
 import type { TimelinePoint } from "../app/dashboard/graphs/timeline/chart-data";
 import { providerDisplayName, providerLogo } from "../app/dashboard/shared/provider-theme";
 import { providerIdentityKey } from "../src/model-atlas/identity/provider";
@@ -105,9 +106,10 @@ try {
     await page.waitForFunction(
       () => getComputedStyle(document.querySelector(".dashboard-main")!).opacity === "1",
     );
-    // Masked values blur past reading while keeping their shape; a number input's value is not text the highlight can reach.
+    // Masked values blur past reading while keeping their shape; a number input's value is not text the highlight can reach, and a plot would cut off the blur of a value flush with its edge.
+    // Headless Chromium's software renderer drops the sky above a panel where a plot's opaque pinned strip lies, and a plot this wide never scrolls beneath its strip, so the strip goes without its background.
     await page.addStyleTag({
-      content: `::highlight(readme-mask), .dashboard-main input[type="number"] { color: transparent; text-shadow: 0 0 0.75em rgb(231 233 241 / 0.95); }`,
+      content: `::highlight(readme-mask), .dashboard-main input[type="number"] { color: transparent; text-shadow: 0 0 0.75em rgb(231 233 241 / 0.95); } [class*="__chartWrap"] { overflow: visible !important; } [class*="__pinned"] { background: none !important; }`,
     });
   };
   const align = (id: string) =>
@@ -125,18 +127,7 @@ try {
     await page.screenshot({ path, ...JPEG });
   };
 
-  await open(SITE);
-  await capture(`${ASSETS}/hero.jpg`);
-
-  // The leaderboard is shown in its Scores view, and the graphs plot every reasoning-effort variant.
-  await open(`${SITE}/?view=scores&graph-variants=1`);
-  // The hero's star labels fade out as a normal visit scrolls on, but reduced motion keeps them over every section.
-  await page.addStyleTag({ content: "[data-sky] > span { visibility: hidden !important; }" });
-  for (const [id, file] of [
-    ["leaderboard", "leaderboard"],
-    ["pareto-analysis", "pareto"],
-    ["timeline", "timeline"],
-  ] as const) {
+  const captureSection = async (id: string) => {
     await page.setViewportSize(SCREEN);
     await page.waitForFunction(
       (id) => !document.querySelector(`#${id} [role="status"]:not([data-capture-exclude] *)`),
@@ -150,10 +141,40 @@ try {
     });
     await align(id);
     await page
-      .locator(`[aria-label="Dashboard sections"] a[href="#${id}"][aria-current="location"]`)
+      .locator(`[aria-label="Dashboard sections"] a[href="/${id}"][aria-current="location"]`)
       .waitFor();
-    await capture(`${ASSETS}/${file}.jpg`);
-  }
+    await capture(`${ASSETS}/${id}.jpg`);
+  };
+  // The hero's star labels fade out as a normal visit scrolls on, but reduced motion keeps them over every section.
+  const openSections = async (url: string) => {
+    await open(url);
+    await page.addStyleTag({ content: "[data-sky] > span { visibility: hidden !important; }" });
+  };
+
+  await open(SITE);
+  await capture(`${ASSETS}/hero.jpg`);
+
+  // The leaderboard is shown in its Scores view, and the graphs plot every reasoning-effort variant.
+  await openSections(`${SITE}/leaderboard?view=scores&graph-variants=1`);
+  for (const id of ["leaderboard", "pareto", "timeline"]) await captureSection(id);
+
+  // The table holds Spectra's place until the chart's data arrives.
+  await openSections(`${SITE}/spectra`);
+  await page.waitForSelector("#spectra svg text");
+  await captureSection("spectra");
+
+  // The comparison of the top two models is shown in the layout its saved image takes, set over the whole window, since the dashboard's own export would drop the masks.
+  await page.setViewportSize(SCREEN);
+  await open(`${SITE}/?model=model-b&compare=model-a`);
+  const sheet = page.locator('[role="dialog"][data-compare]');
+  const height = await sheet.evaluate((card: HTMLElement, width) => {
+    card.dataset.captureLayout = "artifact";
+    card.style.cssText += `position: fixed; inset: 0 auto auto 0; width: ${width}px; max-width: none;`;
+    card.querySelectorAll("[data-capture-exclude]").forEach((control) => control.remove());
+    return Math.ceil(card.getBoundingClientRect().height);
+  }, WIDE_ARTIFACT_WIDTH);
+  await page.setViewportSize({ width: WIDE_ARTIFACT_WIDTH, height });
+  await capture(`${ASSETS}/comparison.jpg`);
 } finally {
   await browser.close();
 }
@@ -237,29 +258,64 @@ function labIcon(mark: string) {
 
 /**
  * Runs in the page: blur every data value and rename lab labels.
- * Section ordinals, table ranks, and thresholds after ≥ or ≤ are layout or policy rather than data, and chart text in SVG keeps its axes readable.
+ * Table ranks, the notes in a sheet section's heading, and thresholds after ≥, ≤, or "more than" are layout or policy rather than data, and a chart's axes stay readable, so in SVG only the values and notes beside marks are blurred.
  */
 function mask(labLabels: Record<string, string>) {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const values: Range[] = [];
+  const values: StaticRange[] = [];
   for (let node = walker.nextNode(); node != null; node = walker.nextNode()) {
-    if (
-      node.parentElement?.closest(
-        'svg, td.rank, .dashboard-section-title b, [aria-label="Dashboard sections"] b',
-      ) != null ||
-      /[≥≤]\s*$/.test(node.previousSibling?.textContent ?? "")
-    ) {
-      continue;
-    }
-    const text = node.textContent?.trim() ?? "";
-    const label = labLabels[text];
+    const content = node.textContent ?? "";
+    const label = labLabels[content.trim()];
+    const parent = node.parentElement!;
+    const before = document.createRange();
+    before.setStart(parent, 0);
+    before.setEnd(node, 0);
     if (label != null) {
       node.textContent = label;
-    } else if (/\d/.test(text) && !/\p{L}{2}/u.test(text)) {
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      values.push(range);
+    } else if (
+      parent.closest("svg, td.rank, h3 small") == null &&
+      !/(?:[≥≤]|more than)\s*$/i.test(before.toString())
+    ) {
+      // A readout sets its values among words: a date, "Nov 9, 2026", or a number with its sign and unit, "+2.1" or "1.6×". Elsewhere a value is a whole text that has a digit, opens with no letter, and holds no word: "$0.5–$1", but not "E2E" or "sudo L7".
+      const value =
+        parent.closest('[class*="__readout"]') == null
+          ? /^(?!\s*\p{L})(?!.*\p{L}{2}).*\d.*$/gsu
+          : /\p{L}{3} \d{1,2}, \d{4}|[+−-]?\d[\d.,]*[×%]?/gu;
+      for (const match of content.matchAll(value)) {
+        values.push(
+          new StaticRange({
+            startContainer: node,
+            startOffset: match.index,
+            endContainer: node,
+            endOffset: match.index + match[0].length,
+          }),
+        );
+      }
     }
   }
   CSS.highlights.set("readme-mask", new Highlight(...values));
+
+  // The highlight's blur is a text shadow, which SVG text does not paint, and a filter takes a whole text element, so a note's number moves to its own: "Model F 195.3" → "Model F " and "195.3".
+  const notes = document.querySelectorAll<SVGTextElement>(
+    'svg text:is([class*="__plotNote"], [class*="__plotValue"])',
+  );
+  for (const note of Array.from(notes)) {
+    const text = note.textContent ?? "";
+    const number = /\d.*$/.exec(text);
+    // A row labelled by its place, "1st", is layout.
+    if (number == null || /^\d(?:st|nd|rd)$/.test(text)) continue;
+    let value = note;
+    if (number.index > 0) {
+      value = note.cloneNode() as SVGTextElement;
+      value.textContent = number[0];
+      value.setAttribute("x", String(note.getStartPositionOfChar(number.index).x));
+      value.setAttribute("text-anchor", "start");
+      const left = note.getStartPositionOfChar(0).x;
+      note.after(value);
+      note.textContent = text.slice(0, number.index);
+      note.setAttribute("x", String(left));
+      note.setAttribute("text-anchor", "start");
+    }
+    value.style.filter = "blur(0.3em)";
+  }
 }
