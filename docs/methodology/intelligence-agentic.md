@@ -248,11 +248,13 @@ Represented breadth is the number of benchmarks an index stands for, and it sets
 - A component that removes no unit this way, but which several of the variant's indexes contain, counts as one unit in total, divided equally among those indexes.
 - Components that cannot be mapped to a benchmark keep their breadth, because their overlap cannot be established.
 
+One unit is one component's share of an index whose breadth counts its components. An index whose components differ by model has a fixed breadth instead, so each component listed for a model stands for an equal share of that breadth, and an overlapping one removes its share in place of one unit. How many components a model has therefore does not change the index's weight by itself.
+
 Remaining breadth cannot fall below zero. The deductions change the index's weight only; its published result is used as it is, not reconstructed from the remaining components.
 
 ![An observed component removes one unit from each index that contains it. A shared, unobserved component splits one unit across its indexes.](../assets/methodology/index-overlap.svg)
 
-The [benchmark portfolio](../benchmarks.md#aggregate-indexes) records each index's breadth and components. An index whose benchmark basket is not published takes the median breadth of the indexes whose baskets are.
+The [benchmark portfolio](../benchmarks.md#aggregate-indexes) records each index's breadth and components. An index without a fixed basket takes the median breadth of the indexes that have one.
 
 ## Evidence Support and Score Retention
 
@@ -358,7 +360,7 @@ These values are scoring-policy choices, not fitted claims about model behavior.
 | Shared-benchmark blend | 20% fitted order, 80% benchmark mean | Gives comparisons on shared benchmarks explicit influence on the same scale, while sparsely shared benchmarks still count through the mean. |
 | Benchmark multiplier | 1.5 | Gives a specific benchmark result modestly more influence than one unit of an index's represented breadth. |
 | Aggregate-index breadth | Represented benchmark count after known overlap deductions | Gives broad indexes influence in proportion to their published evidence while counting known overlap once. |
-| Epoch Capabilities Index breadth | 8, the median breadth of the indexes with published baskets | It publishes no fixed benchmark basket, so it takes a typical breadth instead of a count that varies by model. |
+| Epoch Capabilities Index breadth | 8.5, the median breadth of the indexes with fixed baskets, before overlap deductions | Its benchmarks vary by model, so it takes a typical breadth instead of a count that varies by model. |
 | Score retention | 85% through 1.2 units of supported weight; smooth rise to 100% at 12 | Discounts thin evidence while letting eight benchmarks' worth of observed weight earn full retention. |
 | Community index candidates | Top 15 by :score[Intelligence], released within 90 days, latest version per series and tier | Focuses both judgments on recent leading models. Filtering does not refill the pool, and the separate 60-day source window keeps the evidence current. |
 | Community index blend | 50% TMB, 50% Slop | Gives the two judgments equal influence. Because TMB also weighs design, visual quality carries more than half of the combined correction. |

@@ -1015,6 +1015,19 @@ assert.ok(
   overlapEstimate.paths.every((path) => path[0] !== "shared-index"),
   "A fully represented CAIS basket cannot vote again as an independent index",
 );
+const overlappingEci = structuredClone(proxyData);
+for (const b of overlappingEci.benchmarks) {
+  if (b.id === "shared-index") b.key = "epoch_capabilities_index";
+  if (b.id === "direct-b") b.key = "atlas_benchmark_simpleqa_verified";
+}
+for (const o of overlappingEci.observations)
+  if (o.benchmarkId === "shared-index") o.benchmarkNames = ["SimpleQA Verified", "GPQA diamond"];
+close(
+  calibrateTimeline(overlappingEci, "intelligence").estimates.find(
+    (e) => e.modelId === firstBridge[0]!.id,
+  )!.value!,
+  (1.5 * 3 * 80 + 4.25 * 25) / 8.75,
+);
 const variantIndexes = structuredClone(countedIndexes);
 variantIndexes.models.find((m) => m.id === firstBridge[0]!.id)!.effort = "high";
 variantIndexes.benchmarks.find((b) => b.id === "shared-index")!.key = "epoch_capabilities_index";

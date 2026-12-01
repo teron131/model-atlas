@@ -5,8 +5,9 @@ import {
   isAggregateIndex,
   qualityIndexBreadths,
   reportedIndexBenchmarkCount,
+  reportedIndexBenchmarkNames,
 } from "../../benchmarks/index-policy";
-import { benchmarkAllocation, benchmarkValue } from "../../benchmarks/registry";
+import { benchmarkAllocation, benchmarkKeyNamed, benchmarkValue } from "../../benchmarks/registry";
 import { countsTowardIntelligence, type ScoringConfig } from "../../config/stage";
 import { clamp01, weightedMeanOfFinite } from "../../math-utils";
 import { asRecord, type JsonObject } from "../../runtime";
@@ -24,7 +25,7 @@ type BenchmarkScoreInput = {
   evidenceFactor: number;
   observed: boolean;
   weight: number;
-  representedBenchmarks: number | null;
+  index: { reportedCount: number | null; namedComponents: (string | null)[] } | null;
 };
 
 /** Keep task-group and index contributions separate until the population can fit pairwise comparisons and place index results on the frontier scale. */
@@ -112,7 +113,12 @@ function benchmarkScoreInputs(
       evidenceFactor: observed != null ? 1 : (imputedFactors.get(key) ?? 0),
       observed: observed != null,
       weight,
-      representedBenchmarks: isAggregateIndex(key) ? reportedIndexBenchmarkCount(model, key) : null,
+      index: isAggregateIndex(key)
+        ? {
+            reportedCount: reportedIndexBenchmarkCount(model, key),
+            namedComponents: reportedIndexBenchmarkNames(model, key).map(benchmarkKeyNamed),
+          }
+        : null,
     });
   }
   return inputs;
@@ -125,11 +131,8 @@ function qualityScore(
 ) {
   const tasks = inputs.filter(({ key }) => !isAggregateIndex(key));
   const scoredTasks = tasks.filter(({ value }) => value != null);
-  const observedIndexes = inputs.flatMap(
-    ({ key, value, observed, weight, representedBenchmarks }) =>
-      isAggregateIndex(key) && observed && value != null
-        ? [{ key, value, weight, reportedCount: representedBenchmarks }]
-        : [],
+  const observedIndexes = inputs.flatMap(({ key, value, observed, weight, index }) =>
+    index != null && observed && value != null ? [{ key, value, weight, ...index }] : [],
   );
   const breadths = qualityIndexBreadths(
     observedIndexes,

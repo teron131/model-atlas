@@ -331,6 +331,25 @@ export function benchmarkValue(model: BenchmarkMetricModel, key: string): number
   return asFiniteNumber(asRecord(model.benchmarks)[key]) ?? null;
 }
 
+/** A benchmark's name without case, separators, and the endings that mark a version, a date, a private set, or Artificial Analysis's run: "FrontierMath-Tier-4-v2-Private" → "frontiermathtier4", "GDPval-AA" → "gdpval". A plain final number stays part of the name: "ARC-AGI-2" → "arcagi2". */
+export function benchmarkNameKey(name: string): string {
+  return name
+    .replace(/(?:[\s_-]+(?:v\d+(?:\.\d+)*|\d+\.\d+|\d{4}-\d{2}-\d{2}|private|aa))+$/i, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+const BENCHMARK_KEYS_BY_NAME = new Map(
+  Object.entries(BENCHMARK_CATALOG).flatMap(([key, { presentation }]) =>
+    [key, presentation.label].map((name) => [benchmarkNameKey(name), key] as const),
+  ),
+);
+
+/** The benchmark another source's name refers to, whichever version that source runs. */
+export function benchmarkKeyNamed(name: string): string | null {
+  return BENCHMARK_KEYS_BY_NAME.get(benchmarkNameKey(name)) ?? null;
+}
+
 export function transformBenchmarkSourceValue(key: BenchmarkKey, value: number): number {
   return applyBenchmarkTransform(value, BENCHMARK_CATALOG[key].processing.transform);
 }

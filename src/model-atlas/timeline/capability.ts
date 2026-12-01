@@ -6,6 +6,7 @@ import {
   INDEX_BENCHMARK_KEYS,
   indexPolicy,
   reportedIndexBenchmarkCount,
+  reportedIndexBenchmarkNames,
 } from "../benchmarks/index-policy";
 import { BENCHMARK_CATALOG, benchmarkValue } from "../benchmarks/registry";
 import { canonicalReasoningEffort } from "../identity/normalization";
@@ -352,6 +353,7 @@ function currentEvidence(
       const value = benchmarkValue(model, key);
       if (value == null || !Number.isFinite(value)) continue;
       definitions.set(benchmark.id, benchmark);
+      const benchmarkNames = reportedIndexBenchmarkNames(model, key);
       observations.push({
         modelId: identity.id,
         benchmarkId: benchmark.id,
@@ -359,6 +361,7 @@ function currentEvidence(
         observedAt,
         source: "Model Atlas observed portfolio",
         benchmarkCount: reportedIndexBenchmarkCount(model, key) ?? undefined,
+        benchmarkNames: benchmarkNames.length > 0 ? benchmarkNames : undefined,
       });
     }
   }

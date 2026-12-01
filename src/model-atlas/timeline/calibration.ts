@@ -6,6 +6,7 @@ import {
   qualityIndexBreadths,
   residualIndexBreadth,
 } from "../benchmarks/index-policy";
+import { benchmarkKeyNamed } from "../benchmarks/registry";
 import { MAX_NORMALIZED_IMPUTATION_ERROR, STAGE_CONFIG } from "../config/stage";
 import { effectiveCount, weightedMeanOfFinite, weightedMedianOfFinite } from "../math-utils";
 import { isInformativeValue } from "./benchmark-evidence";
@@ -120,6 +121,7 @@ export function calibrateTimeline(
                     definition.representedBenchmarks ??
                     (indexPolicy(indexKey) ? null : definition.componentIds?.length),
                 ),
+                namedComponents: o.benchmarkNames?.map(benchmarkKeyNamed),
               },
             ]
           : [];
@@ -142,6 +144,7 @@ export function calibrateTimeline(
       indexCandidates.map(([key, part]) => ({
         key,
         reportedCount: part.breadth,
+        namedComponents: part.namedComponents,
       })),
       taskKeys,
     );

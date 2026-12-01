@@ -7,6 +7,11 @@ import {
   qualityIndexBreadths,
   residualIndexBreadth,
 } from "../src/model-atlas/benchmarks/index-policy";
+import {
+  BENCHMARK_CATALOG,
+  benchmarkKeyNamed,
+  benchmarkNameKey,
+} from "../src/model-atlas/benchmarks/registry";
 import { type ScoringConfig, STAGE_CONFIG } from "../src/model-atlas/config/stage";
 import { buildQualityScoringContext } from "../src/model-atlas/pipeline/scores/quality-context";
 import { buildComponentScoreResult } from "../src/model-atlas/pipeline/scores/score-builders";
@@ -191,6 +196,99 @@ const directlyObservedSharedIndexBreadths = qualityIndexBreadths(
 );
 assert.equal(directlyObservedSharedIndexBreadths.get("aa_intelligence_index"), aaBreadth - 1);
 assert.equal(directlyObservedSharedIndexBreadths.get("cais_capabilities_index"), 6);
+
+const keysByName = new Map<string, string>();
+for (const [key, { presentation }] of Object.entries(BENCHMARK_CATALOG)) {
+  for (const name of [key, presentation.label]) {
+    assert.equal(
+      keysByName.get(benchmarkNameKey(name)) ?? key,
+      key,
+      `${name} names two benchmarks`,
+    );
+    keysByName.set(benchmarkNameKey(name), key);
+  }
+}
+for (const [name, key] of [
+  ["EBR-bench", "ebr_bench"],
+  ["Terminal Bench", "terminal_bench"],
+  ["WeirdML v3", "weirdml"],
+  ["GDPval", "gdpval_normalized"],
+  ["FrontierMath-Tier-4-v2-Private", "frontiermath_tier_4"],
+  ["FrontierMath-Tier-4-2025-07-01-Private", "frontiermath_tier_4"],
+  ["FrontierMath-Tiers-1-3-v2-Private", null],
+  ["ARC-AGI-2", "arc_agi_2"],
+  ["ARC-AGI", null],
+  ["GPQA diamond", null],
+] as const) {
+  assert.equal(benchmarkKeyNamed(name), key, name);
+}
+const eciBreadth = (benchmarkNames: string[], observed: string[]) =>
+  qualityIndexBreadths(
+    [
+      {
+        key: "epoch_capabilities_index",
+        namedComponents: benchmarkNames.map(benchmarkKeyNamed),
+      },
+    ],
+    observed,
+  ).get("epoch_capabilities_index")!;
+const otherBenchmarks = (count: number) =>
+  Array.from({ length: count }, (_, index) => `Other benchmark ${index}`);
+for (const count of [4, 40]) {
+  assert.equal(eciBreadth(otherBenchmarks(count), ["mirrorcode"]), 8.5);
+  assert.equal(
+    eciBreadth(["MirrorCode", ...otherBenchmarks(count - 1)], ["mirrorcode"]),
+    8.5 * (1 - 1 / count),
+    "A counted component removes its share of ECI's own benchmarks",
+  );
+}
+assert.equal(eciBreadth(["MirrorCode", "EBR-bench"], []), 8.5);
+assert.equal(
+  eciBreadth(["WeirdML", "WeirdML v3", ...otherBenchmarks(2)], ["weirdml"]),
+  8.5 / 2,
+  "Every version of a counted benchmark overlaps",
+);
+assert.equal(eciBreadth([], ["mirrorcode"]), 8.5);
+const eciSharedWithAa = qualityIndexBreadths([
+  { key: "aa_intelligence_index" },
+  { key: "epoch_capabilities_index", namedComponents: ["frontier_code", null] },
+]);
+assert.equal(eciSharedWithAa.get("aa_intelligence_index"), aaBreadth - 0.5);
+assert.equal(eciSharedWithAa.get("epoch_capabilities_index"), 8.5 * (1 - 0.5 / 2));
+
+const eciKeys = ["mirrorcode", "epoch_capabilities_index"];
+const eciConfig: ScoringConfig = {
+  ...multiplierFixture.config,
+  intelligenceBenchmarkKeys: eciKeys,
+  agenticBenchmarkKeys: eciKeys,
+  benchmarkPortfolio: {
+    mirrorcode: { group: "frontier", dimensionLoadings: { intelligence: 0.5, agentic: 0.5 } },
+    epoch_capabilities_index: {
+      group: "baseline",
+      dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
+    },
+  },
+};
+const eciResult = buildComponentScoreResult(
+  {
+    benchmarks: { mirrorcode: 60, epoch_capabilities_index: 100 },
+    scoring_sources: {
+      epoch_capabilities_index: { metadata: { benchmarks: ["MirrorCode", "GPQA diamond"] } },
+    },
+  },
+  eciConfig,
+  buildQualityScoringContext(
+    [0, 100].map((value) => ({
+      benchmarks: Object.fromEntries(eciKeys.map((key) => [key, value])),
+    })),
+    eciConfig,
+  ),
+);
+assert.ok(
+  Math.abs(eciResult.componentScores!.agentic_score! - (0.75 * 60 + 2.125 * 100) / (0.75 + 2.125)) <
+    1e-10,
+  "The assigned ECI result's own benchmarks set its weight",
+);
 
 const indexOnly = fixture(0, 4);
 assert.equal(indexOnly.score(indexOnly.model()).componentScores!.agentic_score, 100);

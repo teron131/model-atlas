@@ -194,7 +194,7 @@ const qualityBenchmarkRows = (
     ["Coverage regularization", QUALITY_REGULARIZATION_SCALE],
     [
       "Aggregate-index proxy",
-      `known direct and cross-index component overlap counts once; ECI uses fixed breadth ${INDEX_REPRESENTED_BENCHMARK_MEDIAN}; model-level indexes count as evidence only on the assigned source-default variant`,
+      `known direct and cross-index component overlap counts once; ECI uses fixed breadth ${INDEX_REPRESENTED_BENCHMARK_MEDIAN}, less the share of its benchmarks already counted; model-level indexes count as evidence only on the assigned source-default variant`,
     ],
     {
       title: "Frontier benchmarks",

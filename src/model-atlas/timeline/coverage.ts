@@ -1,6 +1,7 @@
 /** Measure historical support against actual observed index versions, independently of model age, score, and display filters. */
 
 import { residualIndexBreadth } from "../benchmarks/index-policy";
+import { benchmarkNameKey } from "../benchmarks/registry";
 import { STAGE_CONFIG } from "../config/stage";
 import { effectiveCount } from "../math-utils";
 import { evidenceRetentionFactor } from "../pipeline/scores/normalization";
@@ -22,12 +23,11 @@ export function timelineCoverage(
   estimates: readonly Pick<HistoricalEstimate, "modelId" | "value" | "paths">[],
 ) {
   const definitions = new Map(data.benchmarks.map((b) => [b.id, b]));
-  const nameKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
   const taskNames = new Map<string, HistoricalDataset["benchmarks"][number]>();
   for (const benchmark of data.benchmarks) {
     if (benchmark.kind !== "task") continue;
-    taskNames.set(nameKey(benchmark.label), benchmark);
-    taskNames.set(nameKey(catalogBenchmarkKey(benchmark.key)), benchmark);
+    taskNames.set(benchmarkNameKey(benchmark.label), benchmark);
+    taskNames.set(benchmarkNameKey(catalogBenchmarkKey(benchmark.key)), benchmark);
   }
   const portfolios = data.benchmarks.flatMap((index) => {
     if (index.kind !== "index" || isReferenceBenchmark(index) || !index.componentIds) return [];
@@ -115,7 +115,7 @@ export function timelineCoverage(
         const members = [
           ...(definition.componentIds ?? []).flatMap((id) => definitions.get(id) ?? []),
           ...(observation.benchmarkNames ?? definition.benchmarkNames ?? []).flatMap(
-            (name) => taskNames.get(nameKey(name)) ?? [],
+            (name) => taskNames.get(benchmarkNameKey(name)) ?? [],
           ),
         ];
         const relevant = new Set(

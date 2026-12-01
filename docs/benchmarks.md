@@ -27,7 +27,7 @@ An aggregate index summarizes several evaluations. It is broad, but its componen
 | --- | ---: | ---: | --- |
 | Artificial Analysis Intelligence Index | 50% | 50% | Broad aggregate computed by its source. Represented breadth is reduced for exact known overlap with individually scored benchmarks. |
 | CAIS Capabilities Index | 75% | 25% | Atlas derives this index as a weighted proxy for coverage across two Text and five Vision components. Exact component keys stop a frontier component that is also observed as a benchmark from counting twice. |
-| Epoch Capabilities Index | 50% | 50% | Broad fallback evidence whose components are not fully published, assigned the fixed median index breadth of 8.5. |
+| Epoch Capabilities Index | 50% | 50% | Broad fallback evidence from benchmarks that vary by model. Represented breadth is the median index breadth of 8.5, reduced by the share of a model's benchmarks that Atlas also scores individually. |
 | Surge Intelligence Index | 50% | 50% | Professional-reasoning, writing, and agent evidence from the 14 Surge boards its page lists. Represented breadth is reduced for the boards Atlas also scores individually. |
 | Vals Index | 50% | 50% | GDP-weighted finance, coding, legal, and tax evidence from eight component benchmarks. |
 
@@ -35,7 +35,7 @@ An aggregate index summarizes several evaluations. It is broad, but its componen
 
 **CAIS Capabilities Index** is derived from HLE, TextQuests, EnigmaEval, ERQA, IntPhys 2, MindCube Tiny, and SpatialViz-Bench with equal weight per component, expressed as `(2 × Text + 5 × Vision) / 7`. ERQA, IntPhys 2, MindCube Tiny, and SpatialViz-Bench are baseline benchmarks, carry no capability weight, and deduct nothing from the index's weight. Its HLE component is the original exam, which HLE-Diamond still overlaps because Diamond refines the same question pool. CAIS supplies no per-task resource measurements.
 
-**Epoch Capabilities Index** uses the published ECI value with fixed represented breadth 8.5, the [median](methodology/operations.md#weighted-median-and-quantiles) of the fixed index baskets. Atlas stores Epoch's count of benchmarks fitted for each model, but it does not change scoring weight. Not all components can be identified for overlap accounting, and the assigned breadth creates no missing benchmark measurements.
+**Epoch Capabilities Index** uses the published ECI value. Epoch fits it from the benchmarks each model has results for, and lists them. Represented breadth is fixed at 8.5, the [median](methodology/operations.md#weighted-median-and-quantiles) of the fixed index baskets, so a model tested on more benchmarks gets no extra weight. A listed benchmark that Atlas also has, matched by name whichever version Epoch runs, can count as [overlap](methodology/intelligence-agentic.md#represented-breadth-and-overlap). The fixed breadth creates no missing benchmark measurements.
 
 **Surge Intelligence Index** uses the published aggregate directly, with represented breadth 14, the number of boards its page lists. Surge publishes no component weights, and its published values cannot be reproduced from the board scores, so Atlas treats every listed board as a component. Eleven of them are also Atlas benchmarks and count as known overlap; Antidote, CoreCraft, and Hemingway-bench are not. It is fallback evidence with no reproducible index-level resource contract, so it stays out of :score[Speed] and :score[Value].
 

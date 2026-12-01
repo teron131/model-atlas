@@ -4,6 +4,13 @@ import { medianOfFinite } from "../math-utils";
 import { asFiniteNumber, asRecord } from "../runtime";
 import type { BenchmarkPortfolioEntry, BenchmarkResourcePolicy } from "./factory";
 
+type ObservedIndex = {
+  key: string;
+  reportedCount?: number | null;
+  /** One entry per benchmark the source names behind the result, null where Atlas has no such benchmark. */
+  namedComponents?: readonly (string | null)[];
+};
+
 type IndexPolicy = {
   representedBenchmarks: number;
   version?: string;
@@ -132,9 +139,14 @@ export function indexPolicy(key: string): IndexPolicy | null {
 
 /** Read support from the assigned observation, preserving unknown counts instead of borrowing another model's breadth. */
 export function reportedIndexBenchmarkCount(model: unknown, key: string): number | null {
-  const sources = asRecord(asRecord(model).scoring_sources);
-  const count = asFiniteNumber(asRecord(asRecord(sources[key]).metadata).benchmark_count);
+  const count = asFiniteNumber(assignedIndexMetadata(model, key).benchmark_count);
   return count != null && Number.isInteger(count) && count > 0 ? count : null;
+}
+
+/** The benchmarks the source names behind the assigned result, empty when it names none. */
+export function reportedIndexBenchmarkNames(model: unknown, key: string): string[] {
+  const names = assignedIndexMetadata(model, key).benchmarks;
+  return Array.isArray(names) ? names.filter((name) => typeof name === "string") : [];
 }
 
 /** Count each included component once, without reconstructing index values or inferring missing observations. */
@@ -154,13 +166,14 @@ export function residualIndexBreadth(
 
 /** Allocate one evidence credit across duplicate known constituents while preserving each index's opaque remainder. */
 export function qualityIndexBreadths(
-  indexes: readonly { key: string; reportedCount?: number | null }[],
+  indexes: readonly ObservedIndex[],
   observedBenchmarkKeys: readonly string[] = [],
 ): Map<string, number> {
   const directlyObserved = new Set(observedBenchmarkKeys);
+  const baskets = indexes.map(indexBasket);
   const componentOwners = new Map<string, number>();
-  for (const { key } of indexes) {
-    for (const component of indexPolicy(key)?.componentBenchmarkKeys ?? []) {
+  for (const { components } of baskets) {
+    for (const component of new Set(components)) {
       if (!directlyObserved.has(component)) {
         componentOwners.set(component, (componentOwners.get(component) ?? 0) + 1);
       }
@@ -168,17 +181,43 @@ export function qualityIndexBreadths(
   }
 
   return new Map(
-    indexes.map(({ key, reportedCount }) => {
-      const breadth = representedIndexBreadth(key, reportedCount);
-      const components = indexPolicy(key)?.componentBenchmarkKeys ?? [];
+    baskets.map(({ key, breadth, components, componentBreadth }) => {
       const overlap = components.reduce((sum, component) => {
         if (directlyObserved.has(component)) return sum + 1;
         const owners = componentOwners.get(component) ?? 1;
         return sum + (1 - 1 / owners);
       }, 0);
-      return [key, Math.max(0, breadth - overlap)];
+      return [key, Math.max(0, breadth - overlap * componentBreadth)];
     }),
   );
+}
+
+/** A component removes one unit of an index whose breadth counts its components. An index whose source names the benchmarks behind each result has a basket that varies by model and a breadth that stands in for it, so each named benchmark removes an equal share and the number named never changes the weight. */
+function indexBasket({ key, reportedCount, namedComponents = [] }: ObservedIndex): {
+  key: string;
+  breadth: number;
+  components: readonly string[];
+  componentBreadth: number;
+} {
+  const breadth = representedIndexBreadth(key, reportedCount);
+  return namedComponents.length > 0
+    ? {
+        key,
+        breadth,
+        components: namedComponents.filter((component) => component != null),
+        componentBreadth: breadth / namedComponents.length,
+      }
+    : {
+        key,
+        breadth,
+        components: indexPolicy(key)?.componentBenchmarkKeys ?? [],
+        componentBreadth: 1,
+      };
+}
+
+function assignedIndexMetadata(model: unknown, key: string) {
+  const sources = asRecord(asRecord(model).scoring_sources);
+  return asRecord(asRecord(sources[key]).metadata);
 }
 
 /** ECI deliberately uses the fixed cross-index median; other indexes may retain version-specific reported breadth. */
