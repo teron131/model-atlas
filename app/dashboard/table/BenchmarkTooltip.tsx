@@ -185,7 +185,7 @@ function LeadersInset({ leaders }: { leaders: BenchmarkTooltipLeaders }) {
                   d={`M${x(star.value - standardError)},${y - 3}v6m0,-3H${x(star.value + standardError)}m0,-3v6`}
                 />
               )}
-              <circle className="leaders-star" cx={starX} cy={y} r={3} />
+              <circle className="leaders-star" cx={starX} cy={y} r={2} />
               <text className="leaders-value" x={insetWidth} y={y + 4} textAnchor="end">
                 {star.valueLabel}
               </text>
@@ -210,7 +210,7 @@ function LeadersInset({ leaders }: { leaders: BenchmarkTooltipLeaders }) {
             cx={x(star.value)}
             cy={fieldY}
             key={star.name}
-            r={2.25}
+            r={1.5}
             style={{ "--star": star.color } as CSSProperties}
           />
         ))}
