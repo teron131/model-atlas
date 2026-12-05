@@ -193,6 +193,14 @@ export const BENCHMARK_TOOLTIPS = {
       ["Role", "physics reasoning"],
     ],
   },
+  cursorbench: {
+    version: "4.1",
+    body: "Complete short, ambiguous, multi-file requests from Cursor's own engineers' sessions, judged by agent graders with the code they shipped as a reference.",
+    rows: [
+      ["Source", "Cursor (owned by xAI)"],
+      ["Role", "repository problem solving"],
+    ],
+  },
   dayjob_finance: {
     body: "Complete complex finance assignments from documents, calculations, and business context.",
     rows: [
@@ -595,6 +603,7 @@ export const BENCHMARK_LABELS = {
   code_migration: "Code Migration",
   complex_constraints: "ComplexConstraints",
   critpt: "CritPt",
+  cursorbench: "CursorBench",
   dayjob_finance: "DAYJOB: Finance",
   dayjob_healthcare: "DAYJOB: Healthcare",
   dayjob_law: "DAYJOB: Law",
@@ -878,6 +887,20 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       metric: "tokens",
       direction: "ascending",
       label: "Crit Tok",
+    },
+  ],
+  cursorbench: [
+    {
+      key: "cursorBenchCost",
+      metric: "cost",
+      direction: "ascending",
+      label: "Cursor$",
+    },
+    {
+      key: "cursorBenchTokens",
+      metric: "tokens",
+      direction: "ascending",
+      label: "Cursor Tok",
     },
   ],
   emb: [
@@ -1433,6 +1456,11 @@ export const BENCHMARK_COLUMNS = {
   critpt: {
     key: "critpt",
     label: "CritPt",
+    format: "percent",
+  },
+  cursorbench: {
+    key: "cursorBench",
+    label: "Cursor",
     format: "percent",
   },
   dayjob_finance: {

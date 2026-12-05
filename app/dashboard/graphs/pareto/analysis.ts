@@ -65,6 +65,7 @@ const EFFORT_BENCHMARK_KEYS = new Set([
   "arc_agi_2",
   "frontier_code",
   "automation_bench",
+  "cursorbench",
   "arc_agi_3",
   "terminal_bench",
   "terminal_bench_science",

@@ -46,7 +46,6 @@ for (const keys of [
   MODEL_ATLAS_BENCHMARK_KEYS,
 ]) {
   for (const retiredKey of [
-    "cursorbench",
     "deep_swe",
     "itbench_sre",
     "scicode",

@@ -45,6 +45,7 @@ export type BenchmarkObservationLoader =
   | { kind: "artificial_analysis_3d"; sourceUrl: string }
   | { kind: "automation_bench"; sourceUrl: string }
   | { kind: "cais_dashboard"; sourceUrl: string }
+  | { kind: "cursorbench"; sourceUrl: string }
   | { kind: "epoch_capabilities_index"; sourceUrl: string }
   | { kind: "epoch_external"; sourceUrl: string }
   | {

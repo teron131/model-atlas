@@ -207,6 +207,7 @@ assert.deepEqual(
     "code2video_aa",
     "code_migration",
     "critpt",
+    "cursorbench",
     "emb",
     "finance_agent",
     "frontier_code",

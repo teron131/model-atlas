@@ -163,6 +163,17 @@ export const BENCHMARK_STANDARD_SOURCES = {
     sourceDataKey: "complexConstraints",
     sourceRowsKey: "complexConstraintsRows",
   },
+  cursorbench: {
+    group: "standalone",
+    id: "cursor",
+    roles: ["observation", "resource"],
+    loader: {
+      kind: "cursorbench",
+      sourceUrl: "https://cursor.com/cursorbench",
+    },
+    sourceDataKey: "cursorBench",
+    sourceRowsKey: "cursorBenchRows",
+  },
   dayjob_finance: {
     group: "surge",
     id: "surge",

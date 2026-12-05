@@ -110,6 +110,10 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     group: "frontier",
     dimensionLoadings: { intelligence: 1, agentic: 0 },
   },
+  cursorbench: {
+    group: "frontier",
+    dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
+  },
   dayjob_finance: {
     group: "frontier",
     dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
@@ -306,6 +310,7 @@ export const BENCHMARK_RESOURCE_POLICIES = {
   code2video_aa: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,
   code_migration: BENCHMARK_PER_TASK_RESOURCE,
   critpt: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,
+  cursorbench: BENCHMARK_OUTPUT_PER_TASK_RESOURCE,
   emb: BENCHMARK_PER_TASK_RESOURCE,
   finance_agent: BENCHMARK_PER_TASK_RESOURCE,
   frontier_code: BENCHMARK_PER_TASK_RESOURCE,

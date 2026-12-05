@@ -290,6 +290,19 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
       "https://huggingface.co/datasets/CritPt-Benchmark/CritPt/blob/main/README.md",
     ],
   },
+  cursorbench: {
+    given:
+      "a short, deliberately underspecified request a Cursor engineer once gave the agent in one of Cursor's own repositories, traced from committed code back to that request, so each request has the code the engineer shipped as its reference.",
+    produces:
+      "changes to the repository, or an answer about it for investigation, review, and planning tasks.",
+    taskMix:
+      "unpublished, private tasks, mostly from Cursor's internal codebases, with more lines and files per task than SWE-bench Verified or Pro: edits, refactors, bug fixes, bug finding, codebase understanding, code review, planning, instruction following, advanced tool use, and long-horizon work such as monorepo workspaces, reading production logs, managing jobs, and following a design; task count and languages not published.",
+    environment:
+      "Cursor's agent environment inside the repository, one session per task, under a time limit raised in version 4.1; tools, limits, and attempts not published.",
+    gradedBy:
+      "agent graders judge correctness with the shipped solution as a reference, accepting other valid approaches; the score is reported as a percentage, and per-task cost applies each model's published input, cache, and output token prices to the tokens it used, while the published tokens per task count output only.",
+    sources: ["https://cursor.com/cursorbench", "https://cursor.com/blog/cursorbench"],
+  },
   dayjob_finance: {
     given:
       "a finance assignment inside a containerized environment with documents and business context; file types not published.",

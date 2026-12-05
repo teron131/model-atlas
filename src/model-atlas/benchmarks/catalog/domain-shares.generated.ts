@@ -24,6 +24,7 @@ export const BENCHMARK_DOMAIN_SHARES = {
   code_migration: { coding: 80, tool_use: 20 },
   complex_constraints: { writing: 100 },
   critpt: { science: 59, math: 31, tool_use: 10 },
+  cursorbench: { coding: 68, tool_use: 32 },
   dayjob_finance: { finance: 55, documents: 26, tool_use: 19 },
   dayjob_healthcare: { healthcare: 43, tool_use: 32, documents: 25 },
   dayjob_law: { legal: 53, documents: 22, tool_use: 16, writing: 9 },

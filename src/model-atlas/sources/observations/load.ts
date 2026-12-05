@@ -17,6 +17,7 @@ import { getArenaWebDevStats } from "../arena/webdev";
 import { getAa3dStats } from "../artificial-analysis/aa-3d";
 import { automationBenchCacheMatches, getAutomationBenchStats } from "../automation-bench";
 import { caisCacheMatches, getCaisDashboardStats } from "../cais/results";
+import { getCursorBenchStats } from "../cursorbench";
 import { getEpochCapabilitiesIndexStats } from "../epoch/capabilities-index";
 import {
   epochBenchmarkCacheMatches,
@@ -122,6 +123,8 @@ function loaderSource(binding: BenchmarkObservationBinding): ObservationSource {
         fetchRows: () => getCaisDashboardStats(binding.benchmark, loader),
         acceptsCache: (rows) => caisCacheMatches(rows, loader),
       };
+    case "cursorbench":
+      return { fetchRows: () => getCursorBenchStats(loader.sourceUrl) };
     case "epoch_capabilities_index":
       return {
         fetchRows: () => getEpochCapabilitiesIndexStats(loader.sourceUrl),

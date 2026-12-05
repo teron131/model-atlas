@@ -258,6 +258,7 @@ const lookups = {
   chessPuzzles: { rowsByModelName: new Map() },
   codeMigration: { rowsByModelName: emptyLookup() },
   complexConstraints: { rowsByModelName: emptyLookup() },
+  cursorBench: { rowsByModelName: emptyLookup() },
   dayjobFinance: { rowsByModelName: emptyLookup() },
   dayjobHealthcare: { rowsByModelName: emptyLookup() },
   dayjobLaw: { rowsByModelName: emptyLookup() },

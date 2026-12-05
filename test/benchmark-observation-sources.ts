@@ -17,6 +17,7 @@ import {
 import { parseModelEffort, parseSlugEffort } from "../src/model-atlas/identity/normalization";
 import { buildTaskMetrics } from "../src/model-atlas/pipeline/selection/candidate";
 import { processAutomationBenchModule } from "../src/model-atlas/sources/automation-bench";
+import { processCursorBenchPage } from "../src/model-atlas/sources/cursorbench";
 import { processEpochCapabilitiesIndexCsv } from "../src/model-atlas/sources/epoch/capabilities-index";
 import {
   epochBenchmarkCacheMatches,
@@ -358,6 +359,86 @@ assert.equal(
   )?.canonical_value,
   0.07,
   "A DeepSeek version without its V names the same release, and a Highest row stands for the model's top effort",
+);
+
+const cursorBenchHeader = (cost: string) =>
+  `<thead><tr><th aria-label="Rank"></th><th><span>Model</span></th><th><button>Score</button></th><th><button><span class="md:hidden">${cost}</span><span class="hidden md:inline">${cost} / task</span></button></th><th><button><span class="md:hidden">Tokens</span><span class="hidden md:inline">Tokens / task</span></button></th><th><button><span class="md:hidden">Steps</span><span class="hidden md:inline">Steps / task</span></button></th></tr></thead>`;
+const cursorBenchRow = (cells: string[]) =>
+  `<tr role="button">${cells.map((cell) => `<td>${cell}</td>`).join("")}</tr>`;
+const cursorBenchPage = (cost: string) =>
+  [
+    "<h1>CursorBench 4.1</h1><table><tbody><tr><td>chart legend</td></tr></tbody></table><table>",
+    cursorBenchHeader(cost),
+    "<tbody>",
+    cursorBenchRow([
+      "1",
+      '<span class="truncate">Gemini 4 Neon Extra High</span>',
+      "65.4<!-- -->%",
+      "$<!-- -->10.67",
+      "136,273",
+      "73",
+    ]),
+    cursorBenchRow([
+      "8",
+      '<span class="truncate">Fable 5.2 Max</span>',
+      "61.3<!-- -->%",
+      "$<!-- -->48.11",
+      "541,003",
+      "295",
+    ]),
+    "</tbody></table>",
+  ].join("");
+const cursorBenchRows = processCursorBenchPage(
+  cursorBenchPage("Cost"),
+  "https://cursor.com/cursorbench",
+);
+assert.deepEqual(
+  cursorBenchRows.map(
+    ({ model, base_model, reasoning_effort, rank, canonical_value, cost, metadata }) => ({
+      model,
+      base_model,
+      reasoning_effort,
+      rank,
+      canonical_value,
+      cost,
+      metadata,
+    }),
+  ),
+  [
+    {
+      model: "Gemini 4 Neon (xhigh)",
+      base_model: "Gemini 4 Neon",
+      reasoning_effort: "xhigh",
+      rank: 1,
+      canonical_value: 0.654,
+      cost: 10.67,
+      metadata: { benchmark_version: "4.1", output_tokens_per_task: 136273 },
+    },
+    {
+      model: "Claude Fable 5.2 (max)",
+      base_model: "Claude Fable 5.2",
+      reasoning_effort: "max",
+      rank: 8,
+      canonical_value: 0.613,
+      cost: 48.11,
+      metadata: { benchmark_version: "4.1", output_tokens_per_task: 541003 },
+    },
+  ],
+  "The effort leaves the model's name, and the table is found by its columns rather than its position",
+);
+assert.equal(
+  findBenchmarkObservation(
+    ["Claude Fable 5.2"],
+    "max",
+    buildBenchmarkObservationLookup(cursorBenchRows),
+  )?.canonical_value,
+  0.613,
+  "A Claude model named by its tier alone gets its family name",
+);
+assert.deepEqual(
+  processCursorBenchPage(cursorBenchPage("Price"), "https://cursor.com/cursorbench"),
+  [],
+  "A changed column layout yields no rows, so the cached rows stay",
 );
 assert.deepEqual(
   processGdpxBundle(

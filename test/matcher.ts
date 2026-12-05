@@ -1309,6 +1309,7 @@ function modelStatsSourceData(
     chessPuzzles: { rows: [], rowsByModelName: new Map() },
     codeMigration: { rows: [], rowsByModelName: new Map() },
     complexConstraints: { rows: [], rowsByModelName: new Map() },
+    cursorBench: { rows: [], rowsByModelName: new Map() },
     dayjobFinance: { rows: [], rowsByModelName: new Map() },
     dayjobHealthcare: { rows: [], rowsByModelName: new Map() },
     dayjobLaw: { rows: [], rowsByModelName: new Map() },
