@@ -11,6 +11,7 @@ import type {
   ModelAtlasScoreMove,
   ModelAtlasScoringChange,
 } from "../../../src/model-atlas/stats/types";
+import { DEFAULT_EFFORT } from "../shared/model-filters";
 import { benchmarkMetricColumns } from "./column-registry";
 import { scoreColumnsByKey } from "./Columns";
 import {
@@ -81,7 +82,7 @@ export function changeEntry(model: ModelAtlasModel, change: ModelAtlasScoreChang
     return "Added to Atlas";
   }
   if (change.entry === "variant") {
-    return `Added as a new ${model.reasoning_effort ?? "default"} effort`;
+    return `Added as a new ${model.reasoning_effort ?? DEFAULT_EFFORT} effort`;
   }
   // Entries logged before entry kinds were stored show only as scores with no earlier value.
   return changeScores(change).every(({ score_before }) => score_before == null) ? "Added" : null;

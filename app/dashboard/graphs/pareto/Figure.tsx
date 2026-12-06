@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 
+import { VariantsSwitch } from "../GraphToggle";
+
 import styles from "../graphs.module.css";
 
 export function ParetoFigureTop({
@@ -34,19 +36,12 @@ export function ParetoFigureFoot({
     <div className={styles.figureFoot}>
       <div className={`${styles.axisControl} ${styles.axisControlX}`}>
         {xAxisControl}
-        <button
-          type="button"
-          role="switch"
-          className={styles.plotVariants}
-          aria-checked={showVariants}
-          aria-label="Show graph reasoning variants"
+        <VariantsSwitch
+          checked={showVariants}
+          label="Show graph reasoning variants"
           title="Connect each model's reasoning efforts on the chart"
-          data-capture-exclude
-          onClick={() => onShowVariantsChange(!showVariants)}
-        >
-          Variants
-          <span className={styles.variantsSwitch} aria-hidden="true" />
-        </button>
+          onChange={onShowVariantsChange}
+        />
       </div>
     </div>
   );

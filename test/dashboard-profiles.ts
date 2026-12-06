@@ -168,4 +168,18 @@ values.set(
   JSON.stringify([{ ...profile, filters: { ...filters, "max-cost": 1 } }]),
 );
 assert.equal(readModelProfiles(storage)[0]!.filters["max-cost"], 1);
+const { efforts: _, ...withoutEfforts } = filters;
+values.set(MODEL_PROFILES_STORAGE_KEY, JSON.stringify([{ ...profile, filters: withoutEfforts }]));
+assert.equal(
+  readModelProfiles(storage)[0]!.filters.efforts,
+  null,
+  "A profile without an effort choice draws on every effort",
+);
+for (const efforts of [["high", "default"], []]) {
+  values.set(
+    MODEL_PROFILES_STORAGE_KEY,
+    JSON.stringify([{ ...profile, filters: { ...filters, efforts } }]),
+  );
+  assert.deepEqual(readModelProfiles(storage)[0]!.filters.efforts, efforts);
+}
 console.log("Dashboard profile checks passed.");

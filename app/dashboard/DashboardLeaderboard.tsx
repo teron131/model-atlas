@@ -5,10 +5,12 @@
 import { useCallback, useDeferredValue, useEffect, useMemo } from "react";
 
 import type { ModelAtlasColumnTooltips } from "../../src/model-atlas/config/tooltips";
+import { canonicalModelKey } from "../../src/model-atlas/identity/normalization";
 import type { ModelAtlasPayload } from "../../src/model-atlas/stats/types";
 import { LeaderboardCapture } from "./capture/LeaderboardCapture";
 import { ResearchRegion } from "./ResearchRegions";
 import {
+  filterByEfforts,
   filterByGlobalModelFilters,
   type GlobalModelFilters,
   modelSearchDocument,
@@ -23,8 +25,8 @@ import {
   visibleSort,
 } from "./table/column-views";
 import { ColumnTooltip, useColumnTooltip } from "./table/ColumnTooltip";
-import { type EffortSelection, useDisplayLimit } from "./table/DisplayControls";
-import { effortChoices, leaderboardRows } from "./table/leaderboard-rows";
+import { useDisplayLimit } from "./table/DisplayControls";
+import { leaderboardRows } from "./table/leaderboard-rows";
 import { LeaderboardControls } from "./table/LeaderboardControls";
 import { ModelTable } from "./table/ModelTable";
 import { sortedRows, toggledSort } from "./table/sort";
@@ -48,8 +50,7 @@ export function DashboardLeaderboard({
   const [requestedSort, setSortState] = useUrlState("sort");
   const [tableQuery] = useUrlState("table-q");
   const [columnPreset] = useUrlState("view");
-  const [showVariants] = useUrlState("table-variants");
-  const [requestedEfforts] = useUrlState("table-effort");
+  const [showVariants, setShowVariants] = useUrlState("table-variants");
   const deferredTableQuery = useDeferredValue(tableQuery);
   const columnTooltips = payload?.metadata.scoring.column_tooltips ?? emptyColumnTooltips;
   const hasTooltip = useCallback(
@@ -64,7 +65,6 @@ export function DashboardLeaderboard({
     closeOnSort,
   } = useColumnTooltip(hasTooltip);
   const deferredShowVariants = useDeferredValue(showVariants);
-  const deferredEfforts = useDeferredValue(requestedEfforts);
   const deferredFilters = useDeferredValue(filters);
   const tableRows = useMemo(
     () => leaderboardRows(payload, deferredShowVariants),
@@ -105,38 +105,18 @@ export function DashboardLeaderboard({
   );
   // URL subscriptions update synchronously; defer the row reorder so the chosen header can paint first.
   const deferredSortState = useDeferredValue(sortState);
-  // Variant rows keep the chosen efforts, every effort when `null`; a model without an effort label shows only in the default view.
+  // Variant rows keep the chosen efforts, while a collapsed row stands for every effort of its model.
   const scopedRows = useMemo(
     () =>
       deferredShowVariants
-        ? filteredRows.filter(
-            ({ model }) =>
-              model.reasoning_effort != null &&
-              (deferredEfforts?.includes(model.reasoning_effort) ?? true),
-          )
+        ? filterByEfforts(filteredRows, (row) => row.model, deferredFilters.efforts)
         : filteredRows,
-    [filteredRows, deferredShowVariants, deferredEfforts],
+    [filteredRows, deferredShowVariants, deferredFilters.efforts],
   );
-  // The effort menu counts both views the global filters and the table search admit, whichever one the table shows.
-  const otherViewRows = useMemo(() => {
-    const rows = filterByGlobalModelFilters(
-      leaderboardRows(payload, !deferredShowVariants),
-      (row) => row.model,
-      deferredFilters,
-      observedAt,
-    );
-    return hasSearchQuery(modelQuery)
-      ? filterSearchDocuments(
-          modelQuery,
-          rows.map((row) => modelSearchDocument(row, row.model)),
-        )
-      : rows;
-  }, [payload, deferredShowVariants, deferredFilters, observedAt, modelQuery]);
-  const effortOptions = useMemo(
-    () => effortChoices(deferredShowVariants ? filteredRows : otherViewRows),
-    [deferredShowVariants, filteredRows, otherViewRows],
+  const modelCount = useMemo(
+    () => new Set(scopedRows.map((row) => canonicalModelKey(row.model))).size,
+    [scopedRows],
   );
-  const modelCount = deferredShowVariants ? otherViewRows.length : filteredRows.length;
   const matchingRows = useMemo(
     () =>
       sortedRows(scopedRows, {
@@ -253,12 +233,8 @@ export function DashboardLeaderboard({
             maximum: maximumLimit,
             value: effectiveLimit,
             onValueChange: setLimit,
-            efforts: {
-              options: effortOptions,
-              modelCount,
-              selected: showVariants ? requestedEfforts : "collapsed",
-              onChange: chooseEfforts,
-            },
+            showVariants,
+            onShowVariantsChange: setShowVariants,
           }}
           onPresetChange={handleColumnPresetChange}
           onQueryChange={handleTableQueryChange}
@@ -293,14 +269,5 @@ export function DashboardLeaderboard({
         />
       )}
     </>
-  );
-}
-
-// Choosing efforts asks for reasoning-variant rows, so a collapsed table expands to show them.
-function chooseEfforts(selection: EffortSelection) {
-  updateDashboardUrl(
-    selection === "collapsed"
-      ? { "table-variants": false }
-      : { "table-variants": true, "table-effort": selection },
   );
 }

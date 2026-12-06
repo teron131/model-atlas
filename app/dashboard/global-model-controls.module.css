@@ -363,6 +363,36 @@
   color: var(--ink);
 }
 
+/* The effort checklist keeps the dashboard checklist's ticks and counts in two columns, filled down then across in effort order, so every effort shows at half the height; each row's top rule doubles as the header's, and the block's own rule closes both columns. */
+.menu .efforts {
+  border-bottom: 1px solid var(--line);
+}
+.menu .efforts + .filterOptions {
+  padding-top: 12px;
+}
+.efforts .effortHeader {
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  column-gap: 9px;
+  border-bottom: 0;
+}
+.effortGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), auto);
+  grid-auto-flow: column;
+}
+.menu .effortGrid > label {
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  min-height: 34px;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+@media (max-width: 520px) {
+  .menu .effortGrid > label {
+    min-height: 44px;
+  }
+}
+
 /* A threshold filter is a thin track with a stop per option, lit from the start up to the chosen stop like the horizon's rim, under a native range input whose thumb is the 4px selection star every chosen option carries; the whole track takes the pointer, so the thumb's size sets no hit area. Stops and labels follow the thumb's travel, `--inset` in from each side. */
 .track {
   --inset: 20px;

@@ -5,7 +5,6 @@ import {
   indexPolicy,
 } from "../../../src/model-atlas/benchmarks/index-policy";
 import { benchmarkValue } from "../../../src/model-atlas/benchmarks/registry";
-import { reasoningEffortRank } from "../../../src/model-atlas/identity/normalization";
 import {
   linearScore,
   medianOfFinite,
@@ -212,20 +211,6 @@ export function benchmarkCellResult(
   const meter = row.benchmarkEstimateScores[column.key] ?? null;
   const value = column.format === "score" ? meter : estimate;
   return value == null ? null : { value, meter, estimated: true };
-}
-
-export type EffortChoice = { key: string; count: number };
-
-/** The efforts among reasoning-variant rows and how many rows each holds, in effort order. */
-export function effortChoices(rows: readonly TableRow[]): EffortChoice[] {
-  const counts = new Map<string, number>();
-  for (const { model } of rows) {
-    if (model.reasoning_effort == null) continue;
-    counts.set(model.reasoning_effort, (counts.get(model.reasoning_effort) ?? 0) + 1);
-  }
-  return [...counts]
-    .map(([key, count]) => ({ key, count }))
-    .sort((left, right) => reasoningEffortRank(left.key) - reasoningEffortRank(right.key));
 }
 
 export function contextWindowValue(model: ModelAtlasModel) {

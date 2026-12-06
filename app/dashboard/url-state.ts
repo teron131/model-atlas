@@ -49,10 +49,9 @@ export type DashboardUrlState = {
   "max-cost": CostFilter;
   rank: ModelRankFilter;
   days: RecencyFilter;
+  efforts: string[] | null;
   "table-q": string;
   "table-variants": boolean;
-  /** The reasoning efforts the leaderboard's variant rows keep; `null` keeps every effort. */
-  "table-effort": string[] | null;
   "graph-variants": boolean;
   "timeline-period": "all" | "year";
   "timeline-provider": string[] | null;
@@ -100,7 +99,6 @@ const SECTION_KEYS: Record<DashboardSection, Readonly<Record<string, DashboardUr
     sort: "sort",
     search: "table-q",
     variants: "table-variants",
-    efforts: "table-effort",
   },
   spectra: {},
   duels: {},
@@ -115,6 +113,7 @@ const PAGE_KEYS = [
   "max-cost",
   "rank",
   "days",
+  "efforts",
   "graph-variants",
   "model",
   "effort",
@@ -126,7 +125,7 @@ const PAGE_KEYS = [
 const LIST_KEYS = new Set<DashboardUrlKey>([
   "provider",
   "timeline-provider",
-  "table-effort",
+  "efforts",
   "benchmark",
   ...FIND_SECTIONS.map((section) => `${section}-find` as const),
 ]);
@@ -158,7 +157,7 @@ const EFFORT_PATTERN = /^[a-z]+$/;
 type UrlCodec<T> = { read(values: string[]): T; write?(value: T): string[] };
 
 const textCodec: UrlCodec<string> = { read: ([value]) => value ?? "" };
-const flagCodec: UrlCodec<boolean> = { read: ([value]) => value === "1" };
+const flagCodec: UrlCodec<boolean> = { read: ([value]) => value === "true" };
 const modelCodec: UrlCodec<string | null> = { read: ([value]) => value?.trim() || null };
 const effortCodec: UrlCodec<string | null> = {
   read: ([value]) => (value != null && EFFORT_PATTERN.test(value) ? value : null),
@@ -190,12 +189,12 @@ const CODECS: { [K in DashboardUrlKey]: UrlCodec<DashboardUrlState[K]> } = {
     read: ([value]) => numericChoice(value, modelRankFilterOptions, DEFAULT_MODEL_RANK_FILTER),
   },
   days: { read: ([value]) => numericChoice(value, recencyFilterOptions, DEFAULT_RECENCY_FILTER) },
-  "table-q": textCodec,
-  "table-variants": flagCodec,
-  "table-effort": {
+  efforts: {
     read: (values) =>
       values.length > 0 ? [...new Set(values.filter((item) => EFFORT_PATTERN.test(item)))] : null,
   },
+  "table-q": textCodec,
+  "table-variants": flagCodec,
   "graph-variants": flagCodec,
   "timeline-period": { read: ([value]) => choice(value, ["all", "year"], "all") },
   "timeline-provider": {
@@ -245,7 +244,20 @@ export function readGlobalModelFilters(params: URLSearchParams): GlobalModelFilt
     "max-cost": readUrlValue(params, "max-cost"),
     rank: readUrlValue(params, "rank"),
     days: readUrlValue(params, "days"),
+    efforts: readUrlValue(params, "efforts"),
   };
+}
+
+/** The URL fields that select `filters`, as an address holds them, which `readGlobalModelFilters` reads back; a saved profile is checked by that round trip. */
+export function globalModelFilterParams(filters: GlobalModelFilters): URLSearchParams {
+  const params = new URLSearchParams();
+  writeUrlValue(params, "q", filters.q);
+  writeUrlValue(params, "provider", filters.provider);
+  writeUrlValue(params, "max-cost", filters["max-cost"]);
+  writeUrlValue(params, "rank", filters.rank);
+  writeUrlValue(params, "days", filters.days);
+  writeUrlValue(params, "efforts", filters.efforts);
+  return params;
 }
 
 /** The global model filters of a URL that selects none: every model released in the default recency window. */
@@ -259,8 +271,6 @@ export function patchDashboardState(
   const params = new URLSearchParams(state.params);
   const keys = Object.keys(patch) as DashboardUrlKey[];
   for (const key of keys) writeUrlValue(params, key, patch[key]);
-  // An effort choice filters reasoning-variant rows, so it leaves with them.
-  if (params.get("table-variants") !== "1") params.delete("table-effort");
   const defaults = new URLSearchParams();
   for (const key of dashboardKeys) {
     // An explicit graph-variant value can override the saved cookie preference.
@@ -375,10 +385,10 @@ function writeUrlValue<K extends DashboardUrlKey>(
   for (const item of values) params.append(key, item);
 }
 
-// A list one value per item, an empty list as one empty value so it stays apart from an absent one; a flag as "1" or "0"; `null` as no value.
+// A list one value per item, an empty list as one empty value so it stays apart from an absent one; a flag as "true" or "false"; `null` as no value.
 function defaultWrite(value: DashboardUrlState[DashboardUrlKey]): string[] {
   if (Array.isArray(value)) return value.length === 0 ? [""] : value;
-  if (typeof value === "boolean") return [value ? "1" : "0"];
+  if (typeof value === "boolean") return [String(value)];
   return value == null ? [] : [String(value)];
 }
 

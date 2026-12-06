@@ -1,13 +1,11 @@
 "use client";
 
-/** The leaderboard's display controls: a typed row limit that accepts any count within the row total rather than presets, and the effort picker that switches between one row per model and the chosen efforts' reasoning variants. */
+/** The leaderboard's display controls: a typed row limit that accepts any count within the row total rather than presets, and the Variants switch between one row per model and one per reasoning effort at the efforts the global filters choose. */
 
-import { type CSSProperties, type SyntheticEvent, useEffect, useRef, useState } from "react";
+import { type SyntheticEvent, useEffect, useState } from "react";
 
-import { useDismissibleDetails } from "../shared/use-dismissible-details";
-import type { EffortChoice } from "./leaderboard-rows";
+import { VariantsSwitch } from "../graphs/GraphToggle";
 
-import checklist from "../shared/checklist.module.css";
 import styles from "./display-controls.module.css";
 
 const MINIMUM_DISPLAY_ITEMS = 3;
@@ -29,21 +27,9 @@ export type DisplayControlsProps = {
   maximum: number;
   value: number;
   onValueChange: (value: number) => void;
-  efforts: EffortSelectProps;
+  showVariants: boolean;
+  onShowVariantsChange: (show: boolean) => void;
 };
-
-/** `collapsed` shows one row per model; otherwise the rows are the chosen efforts' reasoning variants, `null` choosing every effort. */
-export type EffortSelection = "collapsed" | string[] | null;
-
-type EffortSelectProps = {
-  options: readonly EffortChoice[];
-  modelCount: number;
-  selected: EffortSelection;
-  onChange: (selection: EffortSelection) => void;
-};
-
-const COLLAPSED_TITLE =
-  "One row per model: its strongest effort, with other efforts' direct results filling its gaps";
 
 /** Commit a typed count on Enter or blur so editing a multi-digit value does not prematurely clamp its first digit; committing a cleared field restores the default count. */
 export function DisplayControls({
@@ -51,7 +37,8 @@ export function DisplayControls({
   maximum,
   value,
   onValueChange,
-  efforts,
+  showVariants,
+  onShowVariantsChange,
 }: DisplayControlsProps) {
   const [draft, setDraft] = useState(String(value));
   const minimum = Math.min(MINIMUM_DISPLAY_ITEMS, maximum);
@@ -90,95 +77,13 @@ export function DisplayControls({
           }}
         />
       </label>
-      <EffortSelect {...efforts} />
+      <VariantsSwitch
+        checked={showVariants}
+        label="Show table reasoning variants"
+        title="One row per reasoning effort instead of one per model"
+        className={styles.variants}
+        onChange={onShowVariantsChange}
+      />
     </fieldset>
-  );
-}
-
-/**
- * `Collapsed` above the expanded efforts' checklist, the two exclusive: ticking an effort expands the rows, and unticking the last collapses them again.
- * Choosing every effort reports `null`, so efforts that later enter the options stay chosen.
- */
-function EffortSelect({ options, modelCount, selected, onChange }: EffortSelectProps) {
-  const rootRef = useRef<HTMLDetailsElement>(null);
-  const bulkRef = useRef<HTMLInputElement>(null);
-  useDismissibleDetails(rootRef);
-  const keys = options.map((option) => option.key);
-  const active = new Set(selected === "collapsed" ? [] : (selected ?? keys));
-  const all = keys.length > 0 && keys.every((key) => active.has(key));
-  const some = keys.some((key) => active.has(key));
-  useEffect(() => {
-    if (bulkRef.current) bulkRef.current.indeterminate = !all && some;
-  }, [all, some]);
-  const choose = (chosen: string[]) =>
-    onChange(chosen.length === 0 ? "collapsed" : chosen.length === keys.length ? null : chosen);
-  const summary =
-    selected === "collapsed"
-      ? "Collapsed"
-      : selected == null
-        ? "All"
-        : selected.length === 1
-          ? selected[0]
-          : String(selected.length);
-  return (
-    <details ref={rootRef} className={`${checklist.picker} ${styles.effort}`}>
-      <summary
-        aria-label={`Reasoning efforts: ${selected === "collapsed" ? "collapsed, one row per model" : selected == null ? "all" : selected.join(", ") || "none"}`}
-      >
-        Effort · {summary}
-      </summary>
-      <div className={`${checklist.menu} ${styles.effortMenu}`}>
-        <label
-          className={`${checklist.row} ${checklist.all} ${styles.effortRow} ${styles.collapsedRow}`}
-          title={COLLAPSED_TITLE}
-        >
-          <input
-            type="radio"
-            aria-label="Collapsed: one row per model"
-            checked={selected === "collapsed"}
-            onChange={() => onChange("collapsed")}
-          />
-          <span className={checklist.mark} aria-hidden="true" />
-          <span className={checklist.label}>Collapsed</span>
-          <span className={checklist.figure}>{modelCount} models</span>
-        </label>
-        {/* One figure column, each effort's variant count. */}
-        <div className={checklist.options} style={{ "--figures": 1 } as CSSProperties}>
-          <div className={`${checklist.header} ${styles.effortRow}`}>
-            <label className={checklist.bulk}>
-              <input
-                ref={bulkRef}
-                type="checkbox"
-                aria-label="All efforts"
-                checked={all}
-                onChange={() => choose(all ? [] : keys)}
-              />
-              <span className={checklist.mark} aria-hidden="true" />
-            </label>
-            <span className={`${checklist.label} ${styles.expandedLabel}`}>Expanded</span>
-            <span className={checklist.figure}>#Variants</span>
-          </div>
-          {options.map((option) => (
-            <label key={option.key} className={`${checklist.row} ${styles.effortRow}`}>
-              <input
-                type="checkbox"
-                aria-label={option.key}
-                checked={active.has(option.key)}
-                onChange={(event) =>
-                  choose(
-                    keys.filter((key) =>
-                      key === option.key ? event.target.checked : active.has(key),
-                    ),
-                  )
-                }
-              />
-              <span className={checklist.mark} aria-hidden="true" />
-              <span className={checklist.label}>{option.key}</span>
-              <span className={checklist.figure}>{option.count}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-    </details>
   );
 }

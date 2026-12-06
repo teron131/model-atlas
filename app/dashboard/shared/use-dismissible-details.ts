@@ -1,4 +1,4 @@
-/** Checklist dropdowns built on `<details>` (benchmarks, organizations, efforts) close the same way: a press outside closes one, and Escape closes it and returns focus to its summary. */
+/** Checklist dropdowns built on `<details>` (benchmarks, organizations) close the same way: a press outside closes one, and Escape closes it and returns focus to its summary. */
 
 import { type RefObject, useEffect } from "react";
 

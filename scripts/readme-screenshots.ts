@@ -155,7 +155,7 @@ try {
   await capture(`${ASSETS}/hero.jpg`);
 
   // The leaderboard is shown in its Scores view, and the graphs plot every reasoning-effort variant.
-  await openSections(`${SITE}/leaderboard?view=scores&graph-variants=1`);
+  await openSections(`${SITE}/leaderboard?view=scores&graph-variants=true`);
   for (const id of ["leaderboard", "pareto", "timeline"]) await captureSection(id);
 
   // The table holds Spectra's place until the chart's data arrives.

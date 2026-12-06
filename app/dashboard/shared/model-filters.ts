@@ -1,6 +1,10 @@
-/** Dashboard-wide model filters (search, provider, cost, release recency, and a limit to the strongest by Intelligence), their option lists and defaults, and the provider choices the filter offers with the models each would admit. */
+/** Dashboard-wide model filters (search, provider, cost, release recency, a limit to the strongest by Intelligence, and the reasoning efforts expanded views list), their option lists and defaults, and the provider and effort choices the filter offers with the models each would admit. */
 
-import { canonicalModelKey } from "../../../src/model-atlas/identity/normalization";
+import {
+  canonicalModelKey,
+  canonicalReasoningEffort,
+  reasoningEffortRank,
+} from "../../../src/model-atlas/identity/normalization";
 import { providerIdentityKey } from "../../../src/model-atlas/identity/provider";
 import { modelsForVariantDisplay } from "../../../src/model-atlas/stats/model-variants";
 import { modelDisplayExclusion } from "../../../src/model-atlas/stats/model-visibility";
@@ -33,7 +37,12 @@ export type GlobalModelFilters = {
   "max-cost": CostFilter;
   rank: ModelRankFilter;
   days: RecencyFilter;
+  /** The efforts, as `variantEffort` names them, whose variants the expanded table and the charts' variant lists keep; `null` keeps every effort and `[]` none. Collapsed rows, one per model, ignore it, so `filterByEfforts` applies it to variant lists alone. */
+  efforts: string[] | null;
 };
+
+/** What the effort filter calls a variant without an effort label: the model's only, default configuration. */
+export const DEFAULT_EFFORT = "default";
 
 export const DEFAULT_MODEL_RANK_FILTER: ModelRankFilter = "all";
 // Older models are mostly superseded and crowd the sky and charts, while a 90-day window would also drop models still among the leaders.
@@ -161,6 +170,60 @@ export function providerModelCounts(
     families.set(slug, keys);
   }
   return new Map([...families].map(([slug, keys]) => [slug, keys.size]));
+}
+
+/** A variant's effort as the effort filter names it: its canonical effort, or `DEFAULT_EFFORT` where it has none. */
+export function variantEffort(effort: string | null): string {
+  return canonicalReasoningEffort(effort) ?? DEFAULT_EFFORT;
+}
+
+/** Every effort among the snapshot's shown variants, `DEFAULT_EFFORT` first and then the strongest first, which the effort filter offers. */
+export function effortOptions(models: readonly ModelAtlasModel[]): string[] {
+  const efforts = new Set(
+    models
+      .filter((model) => modelDisplayExclusion(model) == null)
+      .map((model) => variantEffort(model.reasoning_effort)),
+  );
+  return [...efforts].sort(
+    (left, right) =>
+      Number(right === DEFAULT_EFFORT) - Number(left === DEFAULT_EFFORT) ||
+      reasoningEffortRank(right) - reasoningEffortRank(left) ||
+      left.localeCompare(right),
+  );
+}
+
+/**
+ * How many variants at each effort, keyed as `variantEffort` names it, the search, provider, cost, and release recency filters admit.
+ * The effort choice and the rank limit are left out, as `providerModelCounts` leaves out the provider choice.
+ */
+export function effortVariantCounts(
+  models: readonly ModelAtlasModel[],
+  filters: GlobalModelFilters,
+  observedAtEpochSeconds: number | null,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  const admitted = filterByGlobalModelFilters(
+    modelsForVariantDisplay(models, true),
+    (model) => model,
+    { ...filters, rank: "all" },
+    observedAtEpochSeconds,
+  );
+  for (const model of admitted) {
+    const effort = variantEffort(model.reasoning_effort);
+    counts.set(effort, (counts.get(effort) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/** The reasoning variants among `items` at a chosen effort, every one when `efforts` is null; only for variant lists, since a collapsed row carries no effort of its own. */
+export function filterByEfforts<T>(
+  items: readonly T[],
+  getModel: (item: T) => ModelAtlasModel,
+  efforts: readonly string[] | null,
+): T[] {
+  if (efforts == null) return [...items];
+  const chosen = new Set(efforts);
+  return items.filter((item) => chosen.has(variantEffort(getModel(item).reasoning_effort)));
 }
 
 /** Retain canonical model families released within the selected UTC-day window. */

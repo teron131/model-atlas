@@ -48,7 +48,7 @@ export function CompareSearch({
     if (!hasSearchQuery(query)) return nearestModels(models.filter(offered), keptModel);
     return modelSuggestions(
       models,
-      { q: query, provider: [], "max-cost": "all", rank: "all", days: "all" },
+      { q: query, provider: [], "max-cost": "all", rank: "all", days: "all", efforts: null },
       null,
     ).filter(offered);
   }, [models, query, keptModel, partnerModel]);

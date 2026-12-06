@@ -937,8 +937,8 @@ svg:has(.cursorProjection) .axisLabel {
   }
 }
 
-/* The local variant toggle ends the resource row in the choices' type, the global filter still controlling both views; its switch is the filter menu's track with two stops, the selection star lit at the far stop when on. */
-.plotVariants {
+/* A view's own variant toggle, ending the Pareto chart's resource row and the leaderboard's toolbar in the choices' type, the global filter still controlling both views; its switch is the filter menu's track with two stops, the selection star lit at the far stop when on. */
+.variantsToggle {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -954,11 +954,11 @@ svg:has(.cursorProjection) .axisLabel {
   cursor: pointer;
   transition: color 0.16s ease;
 }
-.plotVariants:hover,
-.plotVariants[aria-checked="true"] {
+.variantsToggle:hover,
+.variantsToggle[aria-checked="true"] {
   color: var(--ink);
 }
-.plotVariants:focus-visible {
+.variantsToggle:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -989,10 +989,10 @@ svg:has(.cursorProjection) .axisLabel {
   background: var(--muted);
   transform: translate(-50%, -50%);
 }
-.plotVariants[aria-checked="true"] .variantsSwitch::before {
+.variantsToggle[aria-checked="true"] .variantsSwitch::before {
   width: 100%;
 }
-.plotVariants[aria-checked="true"] .variantsSwitch::after {
+.variantsToggle[aria-checked="true"] .variantsSwitch::after {
   left: 100%;
   background: var(--selection-star);
   box-shadow: var(--selection-glow), var(--selection-bloom);
@@ -1529,7 +1529,7 @@ svg:has(.cursorProjection) .axisLabel {
     letter-spacing: 0;
   }
 
-  .plotVariants {
+  .variantsToggle {
     font-size: var(--type-caption-size);
     letter-spacing: 0;
   }
@@ -1547,7 +1547,7 @@ svg:has(.cursorProjection) .axisLabel {
 @media (prefers-reduced-motion: reduce) {
   .metricToggle > button,
   .pointButton,
-  .plotVariants,
+  .variantsToggle,
   .variantsSwitch::before,
   .variantsSwitch::after {
     transition: none;

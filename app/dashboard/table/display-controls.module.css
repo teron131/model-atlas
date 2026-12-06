@@ -1,4 +1,4 @@
-/* Styles for the table's row-limit and reasoning-effort display controls. */
+/* Styles for the table's row-limit control and Variants switch. */
 
 /* Table display choices stay on one compact line; the model search remains the primary control. */
 .controls {
@@ -38,42 +38,6 @@
   -webkit-appearance: none;
   margin: 0;
 }
-/* The effort checklist borrows the dashboard checklist's menu but reads in this toolbar's case and size, opens leftward from the toolbar's end, and is only as wide and tall as its one-word rows need. */
-.controls .effort {
-  position: relative;
-  margin-left: 6px;
-  font: inherit;
-  letter-spacing: normal;
-  text-transform: none;
-}
-.controls .effort summary {
-  min-height: 36px;
-}
-/* The menu hangs over the table, so it sits above the table's right-edge fade (z-index 8 on narrow screens), which would otherwise wash out its counts. */
-.controls .effortMenu {
-  right: 0;
-  left: auto;
-  z-index: 9;
-  width: max-content;
-}
-/* Every effort fits without the checklist's scroll, so max is never below the fold. */
-.controls .effortMenu > * {
-  max-height: none;
-}
-.controls .effortRow {
-  min-height: 34px;
-}
-/* Collapsed sits above the efforts' list rather than in it, so it sets the list's three columns itself. */
-.controls .collapsedRow {
-  grid-template-columns: 14px minmax(0, 1fr) auto;
-}
-.controls .effortRow > :last-child {
-  padding-left: 16px;
-}
-/* Expanded is the second choice beside Collapsed, so it reads at the options' size rather than as the column heading whose row it shares. */
-.controls .expandedLabel {
-  font-size: var(--type-label-size);
-}
 .limit input:focus-visible {
   outline: none;
   box-shadow: none;
@@ -82,10 +46,14 @@
 .controls :disabled {
   opacity: 0.45;
 }
+/* The switch keeps the chart toggle's look at the limit's height, a little apart from it. */
+.controls .variants {
+  min-height: 36px;
+  margin-left: 6px;
+}
 @media (max-width: 760px) {
   .limit,
-  .controls .effort summary,
-  .controls .effortRow {
+  .controls .variants {
     min-height: 44px;
   }
 }
@@ -94,8 +62,5 @@
   .controls,
   .limit {
     gap: 4px;
-  }
-  .controls .effort {
-    margin-left: 0;
   }
 }

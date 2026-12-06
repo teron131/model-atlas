@@ -7,6 +7,7 @@ import { scaleLinear, scaleSqrt } from "d3-scale";
 import { type CSSProperties, memo, useMemo, useState } from "react";
 
 import { formatRatioTick, formatResourceRatio } from "../../../shared/resource-ratio-display";
+import { DEFAULT_EFFORT } from "../../shared/model-filters";
 import { providerChartColor, providerLogo } from "../../shared/provider-theme";
 import type { DashboardUrlState } from "../../url-state";
 import { useUrlState } from "../../use-url-state";
@@ -541,5 +542,5 @@ function splitName(name: string): [string, string | null] {
 
 /** An effort as the leaderboard names it; an unlabelled variant is the model's only, default effort. */
 function effortName(effort: string | null): string {
-  return effort ?? "default";
+  return effort ?? DEFAULT_EFFORT;
 }

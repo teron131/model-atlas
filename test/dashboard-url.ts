@@ -31,7 +31,7 @@ function InitialSelections() {
 assert.equal(
   renderToStaticMarkup(
     createElement(DashboardUrlProvider, {
-      url: "/leaderboard?search=Grok&provider=openai,xai&graph-variants=1&rank=30",
+      url: "/leaderboard?search=Grok&provider=openai,xai&graph-variants=true&rank=30",
       children: createElement(InitialSelections),
     }),
   ),
@@ -247,19 +247,24 @@ assert.equal(saved?.params.toString(), spectra.params.toString());
 assert.equal(savedDashboardState(null), null);
 assert.equal(savedDashboardState({ dashboard: { search: "", section: "nowhere" } }), null);
 
-const effortLink = patched({ "table-variants": true, "table-effort": ["max"] });
-assert.equal(address(effortLink), "/leaderboard?variants=1&efforts=max");
-assert.deepEqual(readUrlValue(effortLink.params, "table-effort"), ["max"]);
-assert.equal(readUrlValue(empty.params, "table-effort"), null);
-assert.deepEqual(
-  readUrlValue(patched({ "table-effort": [] }, effortLink).params, "table-effort"),
-  [],
-  "An emptied effort basket keeps no variant rows rather than every one",
-);
+const effortLink = patched({ "table-variants": true, efforts: ["max"] });
+assert.equal(address(effortLink), "/leaderboard?variants=true&efforts=max");
+assert.deepEqual(readUrlValue(effortLink.params, "efforts"), ["max"]);
+assert.equal(readUrlValue(empty.params, "efforts"), null);
 assert.equal(
-  patched({ "table-variants": false }, effortLink).params.has("table-effort"),
-  false,
-  "An effort choice leaves with the variant rows it filters",
+  address(patched({ efforts: ["high", "xhigh"] }, duels)),
+  "/duels?find=gemini-3.7-flash&efforts=high,xhigh",
+  "The effort choice is page-wide, so every section's link carries it",
+);
+assert.deepEqual(
+  readUrlValue(patched({ efforts: [] }, effortLink).params, "efforts"),
+  [],
+  "An emptied effort basket keeps no variants rather than every one",
+);
+assert.deepEqual(
+  readUrlValue(patched({ "table-variants": false }, effortLink).params, "efforts"),
+  ["max"],
+  "The effort choice is page-wide, so collapsing the table keeps it for the charts and the next expansion",
 );
 
 const withDefaults = new URL(
@@ -274,7 +279,7 @@ assert.equal(
   address(patched({ performance: "intelligence" }, readDashboardUrl(withDefaults)), withDefaults),
   "/pareto?campaign=test",
 );
-assert.equal(address(patched({ "graph-variants": false })), "/?graph-variants=0");
+assert.equal(address(patched({ "graph-variants": false })), "/?graph-variants=false");
 assert.equal(address(patched({ "table-q": "cost", q: "GPT*" })), "/leaderboard?search=cost&q=GPT*");
 
 console.log("Dashboard URL contract checks passed.");

@@ -10,7 +10,7 @@ import {
   filterByGlobalModelFilters,
   type GlobalModelFilters,
 } from "./shared/model-filters";
-import { readGlobalModelFilters } from "./url-state";
+import { globalModelFilterParams, readGlobalModelFilters } from "./url-state";
 
 export type ModelProfile = { id: string; name: string; filters: GlobalModelFilters };
 export const MODEL_PROFILES_STORAGE_KEY = "model-atlas:model-profiles";
@@ -158,19 +158,21 @@ export function readModelProfiles(storage: Pick<Storage, "getItem">): ModelProfi
       throw new Error("Saved profiles could not be read.");
     const values = { ...(filters as Record<string, unknown>) };
     values["max-cost"] = LEGACY_COST_FILTERS.get(values["max-cost"]) ?? values["max-cost"];
+    // A profile saved without an effort choice draws on every effort.
+    values.efforts ??= null;
     if (
       typeof values.q !== "string" ||
       !Array.isArray(values.provider) ||
-      !values.provider.every((p) => typeof p === "string")
+      !values.provider.every((p) => typeof p === "string") ||
+      !(
+        values.efforts === null ||
+        (Array.isArray(values.efforts) && values.efforts.every((e) => typeof e === "string"))
+      )
     )
       throw new Error("Saved profiles could not be read.");
-    const params = new URLSearchParams();
-    params.set("q", values.q);
-    for (const provider of values.provider) params.append("provider", provider);
-    for (const key of ["max-cost", "rank", "days"] as const) params.set(key, String(values[key]));
-    const parsed = readGlobalModelFilters(params);
-    if (!sameProfileFilters(parsed, values as GlobalModelFilters))
-      throw new Error("Saved profiles could not be read.");
+    const stored = values as GlobalModelFilters;
+    const parsed = readGlobalModelFilters(globalModelFilterParams(stored));
+    if (!sameProfileFilters(parsed, stored)) throw new Error("Saved profiles could not be read.");
     ids.add(id);
     return { id, name: name.trim(), filters: parsed };
   });
@@ -212,14 +214,20 @@ export function removeModelProfile(
   return next;
 }
 
-/** Provider order carries no selection meaning, so equivalent filters remain unmodified after URL normalization. */
+/** Provider and effort order carry no selection meaning, so equivalent filters remain unmodified after URL normalization. */
 export function sameProfileFilters(left: GlobalModelFilters, right: GlobalModelFilters): boolean {
   return (
     left.q === right.q &&
-    left.provider.length === right.provider.length &&
-    left.provider.every((p) => right.provider.includes(p)) &&
+    sameChoices(left.provider, right.provider) &&
     left["max-cost"] === right["max-cost"] &&
     left.rank === right.rank &&
-    left.days === right.days
+    left.days === right.days &&
+    (left.efforts == null || right.efforts == null
+      ? left.efforts === right.efforts
+      : sameChoices(left.efforts, right.efforts))
   );
+}
+
+function sameChoices(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((choice) => right.includes(choice));
 }

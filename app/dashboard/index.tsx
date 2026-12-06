@@ -27,6 +27,7 @@ import { useLivePayload } from "./live-payload";
 import { ModelSheet } from "./model-sheet/ModelSheet";
 import { ResearchRail, useRegionChart } from "./ResearchRegions";
 import {
+  filterByEfforts,
   filterByGlobalModelFilters,
   type GlobalModelFilters,
   providerOptions,
@@ -53,26 +54,29 @@ export function Dashboard({
   const [maxCost] = useUrlState("max-cost");
   const [rank] = useUrlState("rank");
   const [days] = useUrlState("days");
+  const [efforts] = useUrlState("efforts");
   const filters = useMemo<GlobalModelFilters>(
-    () => ({ q, provider, "max-cost": maxCost, rank, days }),
-    [q, provider, maxCost, rank, days],
+    () => ({ q, provider, "max-cost": maxCost, rank, days, efforts }),
+    [q, provider, maxCost, rank, days, efforts],
   );
   const { payload, errorMessage } = useLivePayload();
 
   const referenceModels = useMemo(() => payload?.models ?? [], [payload]);
+  // Expanded stars keep the chosen efforts' variants, while collapsed ones stand for every effort.
   const displayPayload = useMemo(() => {
     if (payload == null) {
       return null;
     }
+    const models = modelsForVariantDisplay(
+      payload.models,
+      showReasoningVariants,
+      payload.benchmark_observations,
+    );
     return {
       ...payload,
-      models: modelsForVariantDisplay(
-        payload.models,
-        showReasoningVariants,
-        payload.benchmark_observations,
-      ),
+      models: showReasoningVariants ? filterByEfforts(models, (model) => model, efforts) : models,
     };
-  }, [payload, showReasoningVariants]);
+  }, [payload, showReasoningVariants, efforts]);
   const providerChoices = useMemo(() => providerOptions(referenceModels), [referenceModels]);
   const isInitialLoading = payload == null && errorMessage == null;
   const regions = useRegionPopulations(
@@ -201,13 +205,17 @@ function useRegionPopulations(
       ),
     [payload, deferredFilters, observedAt],
   );
-  // Pareto's evidence and Effort list every reasoning variant whatever the display shows, through the same filters.
+  // Pareto's evidence and Effort list every chosen effort's variant whatever the display shows, through the same filters.
   const variantModels = useMemo(
     () =>
       showVariants
         ? models
         : filterByGlobalModelFilters(
-            modelsForVariantDisplay(reference, true),
+            filterByEfforts(
+              modelsForVariantDisplay(reference, true),
+              (model) => model,
+              deferredFilters.efforts,
+            ),
             (model) => model,
             deferredFilters,
             observedAt,
