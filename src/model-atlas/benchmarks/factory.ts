@@ -56,11 +56,6 @@ export type BenchmarkObservationLoader =
   | { kind: "gdpx"; sourceUrl: string }
   | { kind: "mazebench"; sourceUrl: string }
   | {
-      kind: "mercor";
-      sourceUrl: string;
-      harness: "terminus-2" | "loop_truncated_tools_agent" | null;
-    }
-  | {
       kind: "surge";
       sourceUrl: string;
       view?: "index";

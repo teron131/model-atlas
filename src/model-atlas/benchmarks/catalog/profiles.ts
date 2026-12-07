@@ -68,30 +68,6 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
       "comparison with privately held reference answers; each question run five times, headline metric pass^5 (correct on all five runs).",
     sources: ["https://artificialanalysis.ai/evaluations/aa-analyst-agent"],
   },
-  apex_agents: {
-    given:
-      "a task set inside a simulated project world containing files, as for a corporate lawyer, management consultant, or investment banking analyst; file types not published.",
-    produces: "completed work product for the task; output formats not published.",
-    taskMix:
-      "240 tasks in 31 worlds spanning three jobs: corporate law, management consulting, and investment banking; per-job counts not published.",
-    environment:
-      "access to the workplace software a human in the role would use, across multiple applications, run on Mercor's Archipelago infrastructure; many steps; specific tools not published.",
-    gradedBy:
-      "expert-written rubric per task applied by a language-model judge; mean share of rubric criteria passed, and Pass@1 for tasks scoring 100%.",
-    sources: ["https://www.mercor.com/apex/apex-agents-leaderboard/"],
-  },
-  apex_swe: {
-    given:
-      "a software task written by professional engineers; input format not published beyond service setups and production-style telemetry (logs, metrics) for debugging tasks.",
-    produces: "completed work: built and deployed systems or fixes to failing software.",
-    taskMix:
-      "200 tasks of two types: integration (building and deploying end-to-end systems across multiple services) and observability (debugging with production-style telemetry); per-type counts not published; 50 tasks public.",
-    environment:
-      "terminal-based harnesses (Terminus-2 and Inspect); many steps; full tool list not published.",
-    gradedBy:
-      "unit tests plus a human-authored rubric covering functional requirements, robustness, and code style, applied by a language-model judge; Pass@1 counts tasks scoring 100%.",
-    sources: ["https://www.mercor.com/apex/apex-swe-leaderboard/"],
-  },
   arc_agi_2: {
     given:
       "a few demonstration pairs of input and output colored grids, plus one or more test input grids.",
@@ -257,22 +233,6 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
     gradedBy:
       "building the Docker image and running hidden behavioral tests through the command line; pass rate is the score, with an anti-cheat check zeroing submissions that wrap the original executable, copy reference artifacts, hardcode outputs, or use the wrong language. CLI is weighted 3:1 over COBOL.",
     sources: ["https://www.vals.ai/benchmarks/code-migration-v1-1"],
-  },
-  complex_constraints: {
-    given:
-      "a single-turn text instruction set in a professional scenario containing many layered requirements, some interdependent, conditional, implicit, or multistep.",
-    produces:
-      "one text response (e.g. a piece of writing, a schedule, or a plan); format not published.",
-    taskMix:
-      "75 public prompts with 1,559 rubric criteria (10-40 per prompt), covering professional writing, scheduling, and planning; per-category counts for the benchmark not published (the separate training set is 39% business writing, 22% scheduling).",
-    environment: "no tools; one response.",
-    gradedBy:
-      "expert-written atomic rubric criteria, each labeled explicit or implicit and objective or subjective, checked by a model verifier; a prompt passes only if every criterion is satisfied.",
-    sources: [
-      "https://surgehq.ai/benchmarks/complex-constraints",
-      "https://arxiv.org/html/2606.09118",
-      "https://www.surgehq.ai/blog/complexconstraints-a-benchmark-for-entangled-instruction-following",
-    ],
   },
   critpt: {
     given:
@@ -456,22 +416,6 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
       "https://epoch.ai/benchmarks/frontiermath-tier-4-v2",
     ],
   },
-  gdp_pdf: {
-    given:
-      "a task instruction plus a long real-world professional PDF containing diagrams, tables, forms, and technical content.",
-    produces: "a written response answering the task's instructions.",
-    taskMix:
-      "100 tasks across ten professional domains (named examples: business, finance, legal, medical, science, healthcare), drawing on 4,592 source pages; per-domain counts not published here.",
-    environment:
-      "since v1.1, an agent run in Surge's Harbor-format container harness; Surge has not published the harness's tools or time limits.",
-    gradedBy:
-      "1,275 atomic expert-written criteria, with ambiguous ones revised in v1.1, each scored independently by an LLM judge; the headline score is the share of runs passing every criterion.",
-    sources: [
-      "https://surgehq.ai/leaderboards/gdp-pdf",
-      "https://surgehq.ai/blog/gdp-pdf-can-100b-ai-models-master-the-documents-that-run-the-world",
-      "https://github.com/surge-ai/gdp-pdf",
-    ],
-  },
   gdp_xlsx: {
     given:
       "a realistic workplace request written by a professional plus the full Excel workbook or CSV it refers to (2.18 million populated cells across the set), involving data, formulas, formatting, and business rules across sheets.",
@@ -651,18 +595,6 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
       "submission compiled once and run against hidden behavioral tests in fresh containers; headline is fully resolved (all hidden tests pass), also almost resolved (at least 95%) and raw pass rate.",
     sources: ["https://www.vals.ai/benchmarks/programbench"],
   },
-  public_benefits_bench: {
-    given:
-      "a question about the US SNAP food-assistance program phrased as a chatbot user would type it (e.g. whether a one-time work bonus affects eligibility in Indiana); in some conditions, follow-up details from a simulated client.",
-    produces: "a written answer or full conversation addressing the user's situation.",
-    taskMix:
-      "230-question test subset (of 459 covering all 50 states, Guam, and the Virgin Islands): 70 change reporting, 42 use of benefits, 39 recertification, 34 pre-application, 25 application/interview, 14 denial/termination, 6 overpayments/fraud.",
-    environment:
-      "four conditions: single turn without tools, with live web search, multi-turn with a model playing the client, and both; tools include web search and HTML page parsing.",
-    gradedBy:
-      "a model judge marks each of about seven expert-written rubric criteria per question pass or fail (2,931 in all); accuracy is criteria passed over total.",
-    sources: ["https://www.vals.ai/benchmarks/public-benefits-bench"],
-  },
   riemann_bench: {
     given:
       "a text statement of a research-level mathematics problem collected from mathematicians' research.",
@@ -755,20 +687,6 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
     gradedBy:
       "expert-written task-specific rubrics over eight dimensions (including functional correctness, verification, truthful reporting, communication), scored by grader models using unit tests and static analysis as evidence.",
     sources: ["https://surgehq.ai/benchmarks/sudo-l7", "https://surgehq.ai/blog/sudo-l7"],
-  },
-  superchem: {
-    given:
-      'a chemistry problem written by experts, in a multimodal version with images (e.g. structures, diagrams) or a text-only version, with answer options and plausible distractors; entities masked (e.g. "compound A").',
-    produces: "a final multiple-choice answer, with its written solution.",
-    taskMix:
-      "500 problems across four domains: structure and properties, reaction and synthesis, principles and calculations, experimental design and analysis; per-domain counts not published here.",
-    environment: "no tools; one response per problem.",
-    gradedBy:
-      "final-answer accuracy against the key; a secondary Reasoning Path Fidelity score compares the solution with an expert-authored solution path.",
-    sources: [
-      "https://arxiv.org/abs/2512.01274",
-      "https://huggingface.co/datasets/ZehuaZhao/SUPERChem",
-    ],
   },
   terminal_bench: {
     given:

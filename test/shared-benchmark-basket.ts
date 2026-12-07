@@ -211,7 +211,6 @@ const graphKeys = [
   "vals_index",
   "briefcase",
   "hle",
-  "gdp_pdf",
   "critpt",
 ];
 const allEvidenceKeys = [...graphKeys, "arena_agent", "gdpval_normalized", "vending_bench_2"];

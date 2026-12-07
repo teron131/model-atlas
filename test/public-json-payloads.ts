@@ -421,13 +421,13 @@ const valsBenchmarkPayload = benchmarkJsonPayload(
             id: "provider/vals-model",
             name: "Vals Model",
           }),
-          benchmarks: { public_benefits_bench: 0.62 },
+          benchmarks: { code_migration: 0.62 },
         },
       ],
     }),
-    ["public_benefits_bench"],
+    ["code_migration"],
   ),
-  "public_benefits_bench",
+  "code_migration",
 );
 assert.equal(
   valsBenchmarkPayload?.results[0]?.value,

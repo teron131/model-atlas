@@ -21,28 +21,6 @@ export const BENCHMARK_STANDARD_SOURCES = {
     sourceDataKey: "aa3d",
     sourceRowsKey: "aa3dRows",
   },
-  apex_agents: {
-    group: "standalone",
-    id: "mercor",
-    loader: {
-      kind: "mercor",
-      sourceUrl: "https://www.mercor.com/apex/apex-agents-leaderboard/",
-      harness: "loop_truncated_tools_agent",
-    },
-    sourceDataKey: "apexAgents",
-    sourceRowsKey: "apexAgentsRows",
-  },
-  apex_swe: {
-    group: "standalone",
-    id: "mercor",
-    loader: {
-      kind: "mercor",
-      sourceUrl: "https://www.mercor.com/apex/apex-swe-leaderboard/",
-      harness: "terminus-2",
-    },
-    sourceDataKey: "apexSwe",
-    sourceRowsKey: "apexSweRows",
-  },
   arc_agi_2: {
     group: "standalone",
     id: "arc_prize",
@@ -152,16 +130,6 @@ export const BENCHMARK_STANDARD_SOURCES = {
     },
     sourceDataKey: "codeMigration",
     sourceRowsKey: "codeMigrationRows",
-  },
-  complex_constraints: {
-    group: "surge",
-    id: "surge",
-    loader: {
-      kind: "surge",
-      sourceUrl: "https://surgehq.ai/benchmarks/complex-constraints",
-    },
-    sourceDataKey: "complexConstraints",
-    sourceRowsKey: "complexConstraintsRows",
   },
   cursorbench: {
     group: "standalone",
@@ -286,16 +254,6 @@ export const BENCHMARK_STANDARD_SOURCES = {
     sourceDataKey: "frontierMathTier4",
     sourceRowsKey: "frontierMathTier4Rows",
   },
-  gdp_pdf: {
-    group: "surge",
-    id: "surge",
-    loader: {
-      kind: "surge",
-      sourceUrl: "https://surgehq.ai/leaderboards/gdp-pdf",
-    },
-    sourceDataKey: "gdpPdf",
-    sourceRowsKey: "gdpPdfRows",
-  },
   gdp_xlsx: {
     group: "surge",
     id: "surge",
@@ -388,18 +346,6 @@ export const BENCHMARK_STANDARD_SOURCES = {
     sourceDataKey: "programBench",
     sourceRowsKey: "programBenchRows",
   },
-  public_benefits_bench: {
-    group: "vals",
-    id: "vals",
-    roles: ["observation", "resource"],
-    loader: {
-      kind: "vals",
-      canonicalTask: "overall",
-      sourceUrl: "https://www.vals.ai/benchmarks/public-benefits-bench",
-    },
-    sourceDataKey: "publicBenefitsBench",
-    sourceRowsKey: "publicBenefitsBenchRows",
-  },
   robo_bench: {
     group: "vals",
     id: "vals",
@@ -465,17 +411,6 @@ export const BENCHMARK_STANDARD_SOURCES = {
     },
     sourceDataKey: "sudoL7",
     sourceRowsKey: "sudoL7Rows",
-  },
-  superchem: {
-    group: "standalone",
-    id: "mercor",
-    loader: {
-      kind: "mercor",
-      sourceUrl: "https://www.mercor.com/apex/oss-benchmarks/oss-super-chem-leaderboard/",
-      harness: null,
-    },
-    sourceDataKey: "superchem",
-    sourceRowsKey: "superchemRows",
   },
   surge_intelligence_index: {
     group: "surge",

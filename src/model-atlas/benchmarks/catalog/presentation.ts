@@ -52,21 +52,6 @@ export const BENCHMARK_TOOLTIPS = {
       ["Role", "quantitative analysis workflow"],
     ],
   },
-  apex_agents: {
-    body: "Complete long consulting, investment-banking, and legal tasks across files and workplace tools.",
-    rows: [
-      ["Source", "Mercor"],
-      ["Role", "long-horizon professional execution"],
-    ],
-  },
-  apex_swe: {
-    body: "Complete service integrations and diagnose software failures using production-style telemetry.",
-    rows: [
-      ["Source", "Mercor"],
-      ["Metric", "Pass@1, Terminus-2"],
-      ["Role", "software integration and debugging"],
-    ],
-  },
   arc_agi_2: {
     body: "Infer abstract visual transformations from a few examples.",
     rows: [
@@ -174,14 +159,6 @@ export const BENCHMARK_TOOLTIPS = {
       ["Source", "Vals AI"],
       ["Metric", "hidden-test pass rate"],
       ["Role", "repository migration workflow"],
-    ],
-  },
-  complex_constraints: {
-    body: "Complete professional writing, scheduling, and planning tasks with interdependent, conditional, implicit, and multistep requirements.",
-    rows: [
-      ["Source", "Surge AI"],
-      ["Metric", "all-criteria task pass rate"],
-      ["Role", "complex instruction following"],
     ],
   },
   critpt: {
@@ -301,13 +278,6 @@ export const BENCHMARK_TOOLTIPS = {
       ["Role", "research-level mathematics"],
     ],
   },
-  gdp_pdf: {
-    body: "Answer professional questions from PDFs containing diagrams, tables, forms, and technical content.",
-    rows: [
-      ["Source", "Surge AI"],
-      ["Role", "document reasoning"],
-    ],
-  },
   gdp_xlsx: {
     body: "Answer professional questions by reconciling workbook data, formulas, formatting, and business rules across sheets.",
     rows: [
@@ -416,14 +386,6 @@ export const BENCHMARK_TOOLTIPS = {
       ["Role", "program construction"],
     ],
   },
-  public_benefits_bench: {
-    body: "Answer SNAP eligibility and policy questions through web research and follow-ups, graded by expert-validated rubrics.",
-    rows: [
-      ["Source", "Vals AI"],
-      ["Metric", "overall accuracy"],
-      ["Role", "public-benefits case analysis"],
-    ],
-  },
   riemann_bench: {
     body: "Solve private research-level mathematics problems.",
     rows: [
@@ -484,14 +446,6 @@ export const BENCHMARK_TOOLTIPS = {
       ["Metric", "published leaderboard percentage"],
       ["Scope", "60 tasks; model-plus-agent results"],
       ["Role", "reliable software engineering"],
-    ],
-  },
-  superchem: {
-    body: "Solve 500 expert-curated multimodal chemistry problems.",
-    rows: [
-      ["Source", "Mercor; Peking University benchmark"],
-      ["Metric", "reported Pass@1"],
-      ["Role", "advanced chemical reasoning"],
     ],
   },
   surge_intelligence_index: {
@@ -586,8 +540,6 @@ export const BENCHMARK_LABELS = {
   agents_last_exam: "Agents' Last Exam",
   ale_bench: "ALE-Bench",
   analyst_agent: "AnalystAgent",
-  apex_agents: "APEX Agents",
-  apex_swe: "APEX-SWE",
   arc_agi_2: "ARC-AGI-2",
   arc_agi_3: "ARC-AGI-3",
   arena_agent: "Arena Agent",
@@ -601,7 +553,6 @@ export const BENCHMARK_LABELS = {
   chess_puzzles: "Chess Puzzles",
   code2video_aa: "Code2Video-AA",
   code_migration: "Code Migration",
-  complex_constraints: "ComplexConstraints",
   critpt: "CritPt",
   cursorbench: "CursorBench",
   dayjob_finance: "DAYJOB: Finance",
@@ -616,7 +567,6 @@ export const BENCHMARK_LABELS = {
   finance_agent: "Finance Agent",
   frontier_code: "FrontierCode",
   frontiermath_tier_4: "FrontierMath Tier 4",
-  gdp_pdf: "GDP.pdf",
   gdp_xlsx: "GDP.xlsx",
   gdpval_normalized: "GDPval-AA",
   gdpx: "GDPx",
@@ -630,7 +580,6 @@ export const BENCHMARK_LABELS = {
   mysterymechanism: "MysteryMechanism",
   omniscience_accuracy: "Omniscience",
   programbench: "ProgramBench",
-  public_benefits_bench: "Public Benefits Bench",
   riemann_bench: "Riemann-bench",
   robo_bench: "Robo-bench",
   rsi_benchmark: "RSI",
@@ -638,7 +587,6 @@ export const BENCHMARK_LABELS = {
   spatialviz: "SpatialViz-Bench",
   sre_bench: "SRE Bench",
   sudo_l7: "sudo L7",
-  superchem: "SUPERChem",
   surge_intelligence_index: "Surge Intelligence Index",
   terminal_bench: "Terminal-Bench",
   terminal_bench_science: "Terminal-Bench-Science",
@@ -1081,27 +1029,6 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       label: "Program Tok",
     },
   ],
-  public_benefits_bench: [
-    {
-      key: "publicBenefitsBenchCost",
-      metric: "cost",
-      direction: "ascending",
-      label: "Benefits$",
-    },
-    {
-      key: "publicBenefitsBenchSeconds",
-      metric: "seconds",
-      direction: "ascending",
-      label: "Benefits Sec",
-      format: "duration",
-    },
-    {
-      key: "publicBenefitsBenchTokens",
-      metric: "tokens",
-      direction: "ascending",
-      label: "Benefits Tok",
-    },
-  ],
   sre_bench: [
     {
       key: "sreBenchCost",
@@ -1373,16 +1300,6 @@ export const BENCHMARK_COLUMNS = {
     label: "Analyst",
     format: "percent",
   },
-  apex_agents: {
-    key: "apexAgents",
-    label: "APEX",
-    format: "percent",
-  },
-  apex_swe: {
-    key: "apexSwe",
-    label: "APEX-SWE",
-    format: "percent",
-  },
   arc_agi_2: {
     key: "arcAgi2",
     label: "AGI-2",
@@ -1446,11 +1363,6 @@ export const BENCHMARK_COLUMNS = {
   code_migration: {
     key: "codeMigration",
     label: "Migration",
-    format: "percent",
-  },
-  complex_constraints: {
-    key: "complexConstraints",
-    label: "Complex",
     format: "percent",
   },
   critpt: {
@@ -1523,11 +1435,6 @@ export const BENCHMARK_COLUMNS = {
     label: "FM T4",
     format: "percent",
   },
-  gdp_pdf: {
-    key: "gdpPdf",
-    label: "GDP.pdf",
-    format: "percent",
-  },
   gdp_xlsx: {
     key: "gdpXlsx",
     label: "GDP.xlsx",
@@ -1593,11 +1500,6 @@ export const BENCHMARK_COLUMNS = {
     label: "Program",
     format: "percent",
   },
-  public_benefits_bench: {
-    key: "publicBenefitsBench",
-    label: "Benefits",
-    format: "percent",
-  },
   riemann_bench: {
     key: "riemannBench",
     label: "Riemann",
@@ -1631,11 +1533,6 @@ export const BENCHMARK_COLUMNS = {
   sudo_l7: {
     key: "sudoL7",
     label: "sudo L7",
-    format: "percent",
-  },
-  superchem: {
-    key: "superchem",
-    label: "Chem",
     format: "percent",
   },
   surge_intelligence_index: {

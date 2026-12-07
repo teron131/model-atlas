@@ -119,7 +119,6 @@ export type ModelAtlasScoringSources =
       arena_agent?: ArenaAgentModelScoreRow | null;
       agents_last_exam?: AgentsLastExamModelScoreRow | null;
       analyst_agent?: ArtificialAnalysisBenchmarkResourceRow | null;
-      apex_agents?: BenchmarkObservationRow | null;
       automation_bench?: BenchmarkObservationRow | null;
       frontier_code?: FrontierCodeModelEffortRow | null;
       terminal_bench?: TerminalBenchModelHarnessRow | null;

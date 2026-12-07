@@ -1034,22 +1034,32 @@ const robo = processValsBenchmarkView(
     metadata: { updated: "2026-11-18", version: "1", show_stderr: false },
     tasks: {
       overall: {
-        "openai/gpt-6.2-astra": {
+        "openai/gpt-6.2-astra::max": {
+          model_key: "openai/gpt-6.2-astra",
           accuracy: 32.708,
           reasoning_effort: "max",
           stderr: 0,
           cost_per_test: 19.705,
           latency: 58.8,
         },
+        "google/cobalt-c-high-1p00::low": {
+          model_key: "google/cobalt-c-high-1p00",
+          accuracy: 20.417,
+          reasoning_effort: "low",
+          stderr: 0,
+        },
       },
-      arm: { "openai/gpt-6.2-astra": { accuracy: 59.615 } },
+      arm: { "openai/gpt-6.2-astra::max": { accuracy: 59.615 } },
     },
   },
   valsDefinition(benchmarkObservationBinding("roboBench")),
 );
 assert.deepEqual(
-  robo.map((row) => row.canonical_value),
-  [0.32708],
+  robo.map((row) => [row.base_model, row.reasoning_effort, row.canonical_value]),
+  [
+    ["gpt-6.2-astra", "max", 0.32708],
+    ["gemini-4-neon", "low", 0.20417],
+  ],
 );
 assert.equal(robo[0]?.metadata.score_standard_error, undefined);
 assert.equal(buildTaskMetrics(null, { robo_bench: robo[0] }), null);
@@ -1572,11 +1582,6 @@ const handbook = surge.map((row) => ({
   benchmark_key: "handbook_md",
   source_url: "https://surgehq.ai/benchmarks/handbook",
 }));
-const complexConstraints = surge.map((row) => ({
-  ...row,
-  benchmark_key: "complex_constraints",
-  source_url: "https://surgehq.ai/benchmarks/complex-constraints",
-}));
 const snapshots = {
   ...Object.fromEntries(
     BENCHMARK_OBSERVATION_BINDINGS.map((binding) => [binding.sourceRowsKey, []]),
@@ -1584,7 +1589,6 @@ const snapshots = {
   chartographyRows: surge,
   bioMysteryBenchRows: bio,
   chessPuzzleRows: chess,
-  complexConstraintsRows: complexConstraints,
   ebrBenchRows: ebr,
   epochCapabilitiesIndexRows: eci,
   frontierMathTier4Rows: frontierMath,
@@ -1602,7 +1606,6 @@ const snapshots = {
     chartography: 1_784_000_004,
     bioMysteryBench: 1_784_000_012,
     chessPuzzles: 1_784_000_002,
-    complexConstraints: 1_784_000_009,
     ebrBench: 1_784_000_003,
     epochCapabilitiesIndex: 1_784_000_000,
     frontierMathTier4: 1_784_000_001,
@@ -1618,7 +1621,6 @@ const expectedBySourceDataKey = {
   chartography: { rows: surge, fetchedAt: 1_784_000_004 },
   bioMysteryBench: { rows: bio, fetchedAt: 1_784_000_012 },
   chessPuzzles: { rows: chess, fetchedAt: 1_784_000_002 },
-  complexConstraints: { rows: complexConstraints, fetchedAt: 1_784_000_009 },
   ebrBench: { rows: ebr, fetchedAt: 1_784_000_003 },
   epochCapabilitiesIndex: { rows: eci, fetchedAt: 1_784_000_000 },
   frontierMathTier4: { rows: frontierMath, fetchedAt: 1_784_000_001 },

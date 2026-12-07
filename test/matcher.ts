@@ -994,9 +994,9 @@ assert.equal(
   "an effort-less Blueprint-Bench 2 row should attach to the default variant",
 );
 assert.equal(
-  asBenchmarks(assignedFlashVariant).gdp_pdf,
+  asBenchmarks(assignedFlashVariant).gdp_xlsx,
   0.25,
-  "GDP.pdf scores should attach through normalized display-name matching",
+  "GDP.xlsx scores should attach through normalized display-name matching",
 );
 assert.equal(
   asBenchmarks(assignedFlashVariant).riemann_bench,
@@ -1166,10 +1166,10 @@ function modelStatsSourceData(
       metadata: {},
     },
   ];
-  const gdpPdfRows: BenchmarkObservationRow[] = [
+  const gdpXlsxRows: BenchmarkObservationRow[] = [
     {
-      benchmark_key: "gdp_pdf",
-      source_url: "https://surgehq.ai/leaderboards/gdp-pdf",
+      benchmark_key: "gdp_xlsx",
+      source_url: "https://surgehq.ai/benchmarks/gdp-xlsx",
       model_id: null,
       model: "Example 2.5 Flash (High reasoning)",
       base_model: "Example 2.5 Flash",
@@ -1294,8 +1294,6 @@ function modelStatsSourceData(
       rowsByModelName: new Map(),
     },
     aa3d: { rows: [], rowsByModelName: new Map() },
-    apexAgents: { rows: [], rowsByModelName: new Map() },
-    apexSwe: { rows: [], rowsByModelName: new Map() },
     arcAgi2: { rows: [], rowsByModelName: new Map() },
     arcAgi3: { rows: [], rowsByModelName: new Map() },
     automationBench: { rows: [], rowsByModelName: new Map() },
@@ -1308,7 +1306,6 @@ function modelStatsSourceData(
     chartography: { rows: [], rowsByModelName: new Map() },
     chessPuzzles: { rows: [], rowsByModelName: new Map() },
     codeMigration: { rows: [], rowsByModelName: new Map() },
-    complexConstraints: { rows: [], rowsByModelName: new Map() },
     cursorBench: { rows: [], rowsByModelName: new Map() },
     dayjobFinance: { rows: [], rowsByModelName: new Map() },
     dayjobHealthcare: { rows: [], rowsByModelName: new Map() },
@@ -1322,11 +1319,10 @@ function modelStatsSourceData(
     financeAgent: { rows: [], rowsByModelName: new Map() },
     frontierCode: { rows: [], rowsByModelName: new Map() },
     frontierMathTier4: { rows: [], rowsByModelName: new Map() },
-    gdpPdf: {
-      rows: gdpPdfRows,
-      rowsByModelName: buildBenchmarkObservationLookup(gdpPdfRows),
+    gdpXlsx: {
+      rows: gdpXlsxRows,
+      rowsByModelName: buildBenchmarkObservationLookup(gdpXlsxRows),
     },
-    gdpXlsx: { rows: [], rowsByModelName: new Map() },
     gdpx: { rows: [], rowsByModelName: new Map() },
     handbookMd: { rows: [], rowsByModelName: new Map() },
     intphys2: { rows: [], rowsByModelName: new Map() },
@@ -1335,7 +1331,6 @@ function modelStatsSourceData(
     mirrorCode: { rows: [], rowsByModelName: new Map() },
     mysteryMechanism: { rows: [], rowsByModelName: new Map() },
     programBench: { rows: [], rowsByModelName: new Map() },
-    publicBenefitsBench: { rows: [], rowsByModelName: new Map() },
     riemannBench: {
       rows: riemannBenchModelScoreRows,
       rowsByModelName: buildRiemannBenchMap(riemannBenchModelScoreRows),
@@ -1346,7 +1341,6 @@ function modelStatsSourceData(
     spatialviz: { rows: [], rowsByModelName: new Map() },
     sreBench: { rows: [], rowsByModelName: new Map() },
     sudoL7: { rows: [], rowsByModelName: new Map() },
-    superchem: { rows: [], rowsByModelName: new Map() },
     surgeIntelligenceIndex: { rows: [], rowsByModelName: new Map() },
     terminalBench: {
       rows: [],

@@ -103,19 +103,6 @@ const terminalBenchRow: TerminalBenchModelHarnessRow = {
   cost_per_task_usd: 1,
   tokens_per_task: 1_000,
 };
-const mercorApexRow: BenchmarkObservationRow = {
-  benchmark_key: "apex_agents",
-  source_url: "https://www.mercor.com/apex/apex-agents-leaderboard/",
-  model_id: "test/example-model",
-  model: "Example Model (high)",
-  base_model: "Example Model",
-  reasoning_effort: "high",
-  model_creator: "Test",
-  rank: null,
-  canonical_value: 0.4,
-  observed_at: null,
-  metadata: { source_model: "Example Model (High)" },
-};
 const vendingBench2Row: VendingBench2ModelScoreRow = {
   rank: 1,
   model: "Example Model",
@@ -242,8 +229,6 @@ const lookups = {
     rowsByModelName: emptyLookup(),
   },
   aleBench: { rowsByModelName: buildBenchmarkModelMap([aleBenchRow]) },
-  apexAgents: { rowsByModelName: buildBenchmarkObservationLookup([mercorApexRow]) },
-  apexSwe: { rowsByModelName: emptyLookup() },
   arcAgi2: { rowsByModelName: emptyLookup() },
   arcAgi3: { rowsByModelName: buildBenchmarkObservationLookup([arcAgi3Row]) },
   automationBench: { rowsByModelName: buildBenchmarkObservationLookup([automationBenchRow]) },
@@ -257,7 +242,6 @@ const lookups = {
   },
   chessPuzzles: { rowsByModelName: new Map() },
   codeMigration: { rowsByModelName: emptyLookup() },
-  complexConstraints: { rowsByModelName: emptyLookup() },
   cursorBench: { rowsByModelName: emptyLookup() },
   dayjobFinance: { rowsByModelName: emptyLookup() },
   dayjobHealthcare: { rowsByModelName: emptyLookup() },
@@ -273,9 +257,6 @@ const lookups = {
     rowsByModelName: buildBenchmarkModelMap([frontierCodeRow]),
   },
   frontierMathTier4: { rowsByModelName: new Map() },
-  gdpPdf: {
-    rowsByModelName: emptyLookup(),
-  },
   gdpXlsx: { rowsByModelName: emptyLookup() },
   gdpx: { rowsByModelName: emptyLookup() },
   handbookMd: { rowsByModelName: new Map() },
@@ -285,7 +266,6 @@ const lookups = {
   mirrorCode: { rowsByModelName: emptyLookup() },
   mysteryMechanism: { rowsByModelName: emptyLookup() },
   programBench: { rowsByModelName: emptyLookup() },
-  publicBenefitsBench: { rowsByModelName: emptyLookup() },
   riemannBench: {
     rowsByModelName: emptyLookup(),
   },
@@ -295,7 +275,6 @@ const lookups = {
   spatialviz: { rowsByModelName: emptyLookup() },
   sreBench: { rowsByModelName: emptyLookup() },
   sudoL7: { rowsByModelName: emptyLookup() },
-  superchem: { rowsByModelName: emptyLookup() },
   surgeIntelligenceIndex: { rowsByModelName: emptyLookup() },
   terminalBench: {
     rowsByModelName: buildBenchmarkModelMap([terminalBenchRow]),
@@ -336,9 +315,6 @@ const effortObservationAssignment = buildObservationBenchmarks(
   "high",
 );
 assert.equal(effortObservationAssignment.benchmarks.arc_agi_3, 0.3);
-assert.equal(effortObservationAssignment.benchmarks.apex_agents, 0.4);
-assert.equal(effortObservationAssignment.scoringSources.apex_agents, mercorApexRow);
-assert.equal((observationAssignment.benchmarks as Record<string, unknown>).apex_agents, undefined);
 assert.equal(effortObservationAssignment.scoringSources.arc_agi_3, arcAgi3Row);
 assert.equal(
   effortObservationAssignment.benchmarks.hle,
@@ -465,7 +441,6 @@ assert.deepEqual(defaultVariantAssignment.benchmarks, {
   arena_agent: 0.14,
   ale_bench: 700,
   analyst_agent: 0.5,
-  apex_agents: 0.4,
   arc_agi_3: 0.3,
   automation_bench: 0.3044,
   briefcase: 0.5,
@@ -479,7 +454,6 @@ assert.deepEqual(defaultVariantAssignment.scoringSources, {
   arena_agent: arenaAgentRow,
   ale_bench: aleBenchRow,
   analyst_agent: analystAgentResourceRow,
-  apex_agents: mercorApexRow,
   arc_agi_3: arcAgi3Row,
   automation_bench: automationBenchRow,
   briefcase: briefcaseResourceRow,

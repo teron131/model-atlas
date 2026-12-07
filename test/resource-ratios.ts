@@ -18,12 +18,16 @@ const entry = {
   dimensionLoadings: { intelligence: 1, agentic: 0 },
   resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
 } as const;
-const portfolio: BenchmarkPortfolio = { hle: entry, gdp_pdf: entry, terminal_bench_science: entry };
+const portfolio: BenchmarkPortfolio = {
+  hle: entry,
+  gdp_xlsx: entry,
+  terminal_bench_science: entry,
+};
 
 function model(
   name: string,
   task_metrics: Record<string, unknown>,
-  benchmarks: Record<string, number> = { hle: 0, gdp_pdf: 0, terminal_bench_science: 0 },
+  benchmarks: Record<string, number> = { hle: 0, gdp_xlsx: 0, terminal_bench_science: 0 },
   extra: Record<string, unknown> = {},
 ): ModelAtlasModel {
   return { id: name, name, task_metrics, benchmarks, ...extra } as unknown as ModelAtlasModel;
@@ -49,7 +53,7 @@ const sources = resourceRatioObservations(
     model("Sources", {
       terminal_bench_science__source_a: { cost: 2, quality: 0 },
       terminal_bench_science__source_c: { cost: 4, quality: 0.7 },
-      gdp_pdf__source_b: { cost: 6, quality: 0.2 },
+      gdp_xlsx__source_b: { cost: 6, quality: 0.2 },
     }),
   ],
   portfolio,
@@ -59,7 +63,7 @@ assert.equal(
   sources.find((row) => row.benchmarkKey === "terminal_bench_science__source_c")?.weight,
   1 / 3,
 );
-assert.equal(sources.find((row) => row.benchmarkKey === "gdp_pdf__source_b")?.weight, 1 / 2);
+assert.equal(sources.find((row) => row.benchmarkKey === "gdp_xlsx__source_b")?.weight, 1 / 2);
 const preferred = resourceRatioObservations(
   [model("Direct", { hle: { cost: 3 }, hle__source_a: { cost: 8, quality: 0.1 } })],
   portfolio,
@@ -71,7 +75,7 @@ assert.equal(preferred[0]?.benchmarkKey, "hle");
 // Generated tokens alone are not total tokens.
 const incomplete = model("Incomplete", {
   hle: { output_tokens: 50 },
-  gdp_pdf: { input_tokens: 0, output_tokens: 70 },
+  gdp_xlsx: { input_tokens: 0, output_tokens: 70 },
   terminal_bench_science: { tokens: 90 },
 });
 const tokens = resourceRatioObservations([incomplete], portfolio, "tokens");
@@ -79,7 +83,7 @@ assert.deepEqual(
   tokens.map((row) => row.amount),
   [70, 90],
 );
-const timed = model("Timed", { hle: { output_tokens: 50 }, gdp_pdf: { seconds: 3 } }, undefined, {
+const timed = model("Timed", { hle: { output_tokens: 50 }, gdp_xlsx: { seconds: 3 } }, undefined, {
   speed: { throughput_tokens_per_second_median: 10 },
 });
 assert.deepEqual(
@@ -92,7 +96,7 @@ const rows = resourceRatioObservations(
   [
     model("Tail", {
       hle: { cost: 2 },
-      gdp_pdf: { cost: 2 },
+      gdp_xlsx: { cost: 2 },
       terminal_bench_science: { cost: 10000 },
     }),
   ],
@@ -136,7 +140,7 @@ assert.deepEqual(
   { ratio: 10, benchmarkCount: 1, sourceCount: 1 },
 );
 
-// A fully overlapping index stays extractable for index-only graph selections and contributes no duplicate coverage in the complete basket.
+// With every mapped component present, an index stays extractable for index-only graph selections and adds coverage only for its components Atlas does not score.
 const components = INDEX_POLICIES.aa_intelligence_index.componentBenchmarkKeys;
 const completePortfolio: BenchmarkPortfolio = {
   ...Object.fromEntries(components.map((key) => [key, entry])),
@@ -155,8 +159,8 @@ assert.equal(completeRows.length, components.length + 1);
 const completeReferences = new Map(completeRows.map((row) => [row.benchmarkKey, 1]));
 assert.deepEqual(summarizeResourceRatios(completeRows, completeReferences), {
   ratio: 2,
-  benchmarkCount: components.length,
-  sourceCount: components.length,
+  benchmarkCount: INDEX_POLICIES.aa_intelligence_index.representedBenchmarks,
+  sourceCount: components.length + 1,
 });
 assert.deepEqual(
   summarizeResourceRatios(
@@ -172,7 +176,7 @@ assert.equal(
 );
 
 // Scoring's estimates join a variant's median at their evidence weight, never on a benchmark the row measured, and never in the counts.
-const effortKeys = ["hle", "gdp_pdf", "terminal_bench_science", "mlcr_aa", "critpt"];
+const effortKeys = ["hle", "gdp_xlsx", "terminal_bench_science", "mlcr_aa", "critpt"];
 const effortPortfolio: BenchmarkPortfolio = Object.fromEntries(
   effortKeys.map((key) => [key, entry]),
 );

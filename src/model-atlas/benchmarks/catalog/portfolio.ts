@@ -45,14 +45,6 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     group: "frontier",
     dimensionLoadings: { intelligence: 0.75, agentic: 0.25 },
   },
-  apex_agents: {
-    group: "frontier",
-    dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
-  },
-  apex_swe: {
-    group: "baseline",
-    dimensionLoadings: { intelligence: 0, agentic: 1 },
-  },
   arc_agi_2: {
     group: "baseline",
     dimensionLoadings: { intelligence: 1, agentic: 0 },
@@ -99,10 +91,6 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     dimensionLoadings: { intelligence: 0, agentic: 1 },
   },
   code_migration: {
-    group: "frontier",
-    dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
-  },
-  complex_constraints: {
     group: "frontier",
     dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
   },
@@ -159,10 +147,6 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     group: "baseline",
     dimensionLoadings: { intelligence: 1, agentic: 0 },
   },
-  gdp_pdf: {
-    group: "frontier",
-    dimensionLoadings: { intelligence: 1, agentic: 0 },
-  },
   gdp_xlsx: {
     group: "frontier",
     dimensionLoadings: { intelligence: 0.75, agentic: 0.25 },
@@ -215,10 +199,6 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     group: "frontier",
     dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
   },
-  public_benefits_bench: {
-    group: "baseline",
-    dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
-  },
   riemann_bench: {
     group: "baseline",
     dimensionLoadings: { intelligence: 1, agentic: 0 },
@@ -246,10 +226,6 @@ export const BENCHMARK_SCORING_WEIGHTS = {
   sudo_l7: {
     group: "frontier",
     dimensionLoadings: { intelligence: 0, agentic: 1 },
-  },
-  superchem: {
-    group: "baseline",
-    dimensionLoadings: { intelligence: 1, agentic: 0 },
   },
   surge_intelligence_index: INDEX_SCORING_WEIGHT,
   terminal_bench: {
@@ -321,7 +297,6 @@ export const BENCHMARK_RESOURCE_POLICIES = {
   mysterymechanism: BENCHMARK_PER_TASK_RESOURCE,
   omniscience_accuracy: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,
   programbench: BENCHMARK_PER_TASK_RESOURCE,
-  public_benefits_bench: BENCHMARK_PER_TASK_RESOURCE,
   sre_bench: BENCHMARK_PER_TASK_RESOURCE,
   terminal_bench: BENCHMARK_PER_TASK_RESOURCE,
   terminal_bench_science: BENCHMARK_PER_TASK_RESOURCE,

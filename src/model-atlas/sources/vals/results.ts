@@ -100,7 +100,8 @@ function scoreRow(
   if (canonicalValue == null || modelId.length === 0 || task !== definition.canonicalTask) {
     return null;
   }
-  const baseModel = valsModelSlug(modelId);
+  // A board that runs several efforts of one model keys each row `provider/model::effort` and names the model in `model_key`.
+  const baseModel = valsModelSlug(asNonEmptyString(value.model_key) ?? modelId);
   const reasoningEffort = valsReasoningEffort(modelId, value);
   const metadata: BenchmarkObservationMetadata = { source_result_json: stableJson(value) };
   const perTask = definition.costAndLatencyPerTask !== false;

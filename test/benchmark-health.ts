@@ -13,12 +13,12 @@ import type { ModelAtlasBenchmarkUpdateHealth } from "../src/model-atlas/stats/t
 
 const config = {
   ...STAGE_CONFIG.scoring,
-  intelligenceBenchmarkKeys: ["superchem"],
+  intelligenceBenchmarkKeys: ["chartography"],
   agenticBenchmarkKeys: [],
 };
 const source = finalizeBenchmarkRows([
   {
-    key: "superchem",
+    key: "chartography",
     id: "gpt-6-astra",
     identity: "gpt-6-astra",
     label: "Astra high",
@@ -26,18 +26,24 @@ const source = finalizeBenchmarkRows([
     value: 0.9,
   },
   {
-    key: "superchem",
+    key: "chartography",
     id: "gpt-6-astra",
     identity: "gpt-6-astra",
     label: "Astra low",
     reasoningEffort: "low",
     value: 0.6,
   },
-  { key: "superchem", id: "specialist", identity: "specialist", label: "Specialist", value: 0.7 },
-  { key: "superchem", id: "other", identity: "other", label: "Other", value: 0.69 },
+  {
+    key: "chartography",
+    id: "specialist",
+    identity: "specialist",
+    label: "Specialist",
+    value: 0.7,
+  },
+  { key: "chartography", id: "other", identity: "other", label: "Other", value: 0.69 },
 ]);
-assert.equal(source.superchem?.length, 4);
-const unavailable = buildBenchmarkUpdateHealth([], config, source).superchem!;
+assert.equal(source.chartography?.length, 4);
+const unavailable = buildBenchmarkUpdateHealth([], config, source).chartography!;
 assert.equal(unavailable.status, "unmatched");
 assert.equal(unavailable.observed_count, 4);
 assert.equal(unavailable.distinct_model_count, 3);
@@ -45,7 +51,7 @@ assert.equal(unavailable.source_leaders[0]?.variants.length, 2);
 assert.ok(Math.abs(unavailable.spread.leader_gap! - 0.2) < 1e-9);
 assert.ok(Math.abs(unavailable.spread.top_range_without_leader! - 0.01) < 1e-9);
 assert.equal(
-  buildBenchmarkUpdateHealth([], config, { superchem: [] }).superchem?.status,
+  buildBenchmarkUpdateHealth([], config, { chartography: [] }).chartography?.status,
   "missing",
 );
 
@@ -54,33 +60,38 @@ const models = [
     id: "openai/gpt-6-astra",
     name: "GPT-6 Astra",
     reasoning_effort: "high",
-    benchmarks: { superchem: 0.9 },
+    benchmarks: { chartography: 0.9 },
     intelligence: {},
   },
 ];
-const partial = buildBenchmarkUpdateHealth(models, config, source, STAGE_CONFIG.matcher).superchem!;
+const partial = buildBenchmarkUpdateHealth(
+  models,
+  config,
+  source,
+  STAGE_CONFIG.matcher,
+).chartography!;
 assert.equal(partial.status, "partially_matched");
 assert.equal(partial.matched_model_count, 1);
 assert.equal(partial.source_leaders.length, 3);
 assert.equal(partial.matched_leaders.length, 1);
-const fallback = buildBenchmarkUpdateHealth(models, config).superchem!;
+const fallback = buildBenchmarkUpdateHealth(models, config).chartography!;
 assert.equal(fallback.evidence_origin, "model_observations");
 assert.equal(fallback.status, "matched");
 assert.deepEqual(fallback.source_leaders, []);
 assert.equal(fallback.spread.leader_gap, null);
 
 const legacy = {
-  superchem: { status: "stale_possible", observed_count: 99 },
+  chartography: { status: "stale_possible", observed_count: 99 },
 } as unknown as ModelAtlasBenchmarkUpdateHealth;
-assert.equal(isValidBenchmarkUpdateHealth(legacy.superchem), false);
+assert.equal(isValidBenchmarkUpdateHealth(legacy.chartography), false);
 const metadata = buildCurrentModelAtlasMetadata({
   models: [],
   scoringConfig: config,
   sourceRowsByKey: source,
   benchmarkUpdateHealth: legacy,
 });
-assert.equal(metadata.benchmark_update_health?.superchem?.schema_version, 3);
-assert.equal(metadata.benchmark_update_health?.superchem?.status, "unmatched");
+assert.equal(metadata.benchmark_update_health?.chartography?.schema_version, 3);
+assert.equal(metadata.benchmark_update_health?.chartography?.status, "unmatched");
 
 // Broken stored summaries must not bypass recomputation merely by claiming the latest version.
 const broken = { schema_version: 3, status: "matched" } as typeof partial;
@@ -102,10 +113,10 @@ assert.equal(
 const restored = buildCurrentModelAtlasMetadata({
   models: [],
   scoringConfig: config,
-  benchmarkUpdateHealth: { superchem: broken },
+  benchmarkUpdateHealth: { chartography: broken },
 });
-assert.equal(restored.benchmark_update_health?.superchem?.status, "missing");
-assert.equal(isValidBenchmarkUpdateHealth(restored.benchmark_update_health?.superchem), true);
+assert.equal(restored.benchmark_update_health?.chartography?.status, "missing");
+assert.equal(isValidBenchmarkUpdateHealth(restored.benchmark_update_health?.chartography), true);
 
 const fixture = (
   identity: string,
@@ -123,7 +134,7 @@ const fixture = (
   version: null,
 });
 const summarize = (rows: ReturnType<typeof fixture>[]) =>
-  buildBenchmarkUpdateHealth([], config, { superchem: rows }).superchem!;
+  buildBenchmarkUpdateHealth([], config, { chartography: rows }).chartography!;
 assert.equal(summarize([fixture("nan", NaN), fixture("infinite", Infinity)]).status, "missing");
 assert.equal(summarize([fixture("zero", 0)]).source_leaders[0]?.value, 0);
 assert.equal(summarize([fixture("singleton", 0.7)]).spread.full_range, null);
@@ -180,9 +191,9 @@ const onlyUnmatchedLeaders = [
 const outside = buildBenchmarkUpdateHealth(
   models,
   config,
-  { superchem: onlyUnmatchedLeaders },
+  { chartography: onlyUnmatchedLeaders },
   STAGE_CONFIG.matcher,
-).superchem!;
+).chartography!;
 assert.ok(outside.source_leaders.every((row) => row.model_id == null));
 assert.equal(outside.matched_leaders[0]?.model_id, "openai/gpt-6-astra");
 assert.equal(outside.status, "partially_matched");
@@ -201,33 +212,33 @@ const refreshed = (
   previous: ModelAtlasBenchmarkUpdateHealth | undefined,
   rows: ReturnType<typeof fixture>[],
 ) =>
-  buildBenchmarkUpdateHealth([], config, { superchem: rows }, undefined, {
+  buildBenchmarkUpdateHealth([], config, { chartography: rows }, undefined, {
     atEpochSeconds,
     previous,
     sourceHealth: currentSources,
   });
 const first = refreshed(100, undefined, [fixture("a", 0.7), fixture("b", 0.6)]);
 assert.equal(
-  first.superchem?.rows_updated_at_epoch_seconds,
+  first.chartography?.rows_updated_at_epoch_seconds,
   null,
   "A first refresh has nothing to compare",
 );
 const unchanged = refreshed(200, first, [fixture("b", 0.6), fixture("a", 0.7)]);
 assert.equal(
-  unchanged.superchem?.rows_updated_at_epoch_seconds,
+  unchanged.chartography?.rows_updated_at_epoch_seconds,
   null,
   "Reordered rows are not an update",
 );
 const changed = refreshed(300, unchanged, [fixture("a", 0.71), fixture("b", 0.6)]);
-assert.equal(changed.superchem?.rows_updated_at_epoch_seconds, 300);
+assert.equal(changed.chartography?.rows_updated_at_epoch_seconds, 300);
 assert.equal(
-  refreshed(400, changed, [fixture("a", 0.71), fixture("b", 0.6)]).superchem
+  refreshed(400, changed, [fixture("a", 0.71), fixture("b", 0.6)]).chartography
     ?.rows_updated_at_epoch_seconds,
   300,
 );
 assert.equal(
-  refreshed(500, { superchem: summarize([fixture("a", 0.71)]) }, [fixture("a", 0.9)]).superchem
-    ?.rows_updated_at_epoch_seconds,
+  refreshed(500, { chartography: summarize([fixture("a", 0.71)]) }, [fixture("a", 0.9)])
+    .chartography?.rows_updated_at_epoch_seconds,
   null,
   "An entry built outside a refresh cannot be compared, so no update is claimed",
 );
@@ -237,12 +248,12 @@ const fetches = buildBenchmarkUpdateHealth([], config, {}, undefined, {
   sourceHealth: {
     generated_at_epoch_seconds: 100,
     sources: {
-      superchem: sourceHealthEntry("fresh", 100),
+      chartography: sourceHealthEntry("fresh", 100),
       artificial_analysis_benchmark_resources: sourceHealthEntry("using_cached_rows", 40),
     },
   },
 });
-assert.equal(fetches.superchem?.cached_rows_fetched_at_epoch_seconds, null);
+assert.equal(fetches.chartography?.cached_rows_fetched_at_epoch_seconds, null);
 assert.equal(
   fetches.hle?.cached_rows_fetched_at_epoch_seconds,
   40,
@@ -253,7 +264,7 @@ assert.equal(
     models: [],
     scoringConfig: config,
     benchmarkUpdateHealth: { ...changed, hle: broken },
-  }).benchmark_update_health?.superchem?.rows_fingerprint,
-  changed.superchem?.rows_fingerprint,
+  }).benchmark_update_health?.chartography?.rows_fingerprint,
+  changed.chartography?.rows_fingerprint,
   "Restoring keeps valid stored entries when another entry is invalid",
 );

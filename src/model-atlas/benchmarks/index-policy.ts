@@ -22,23 +22,23 @@ type IndexPolicy = {
   } | null;
 };
 
-/** Artificial Analysis lists its index constituents by evaluation slug; this basket sets the index's represented breadth and the overlap Atlas deducts. A row listing another basket still scores at this breadth: blanking the index would delist every model it alone admits, and rejecting the rows would freeze every other Artificial Analysis field they carry; the weekly benchmark review compares the stored `intelligence_index_components` with this basket. */
+/** Artificial Analysis lists its index constituents by evaluation slug; this basket sets the index's represented breadth and the overlap Atlas deducts, null marking a component Atlas does not score. A row listing another basket still scores at this breadth: blanking the index would delist every model it alone admits, and rejecting the rows would freeze every other Artificial Analysis field they carry; the weekly benchmark review compares the stored `intelligence_index_components` with this basket. */
 export const ARTIFICIAL_ANALYSIS_INDEX_COMPONENTS = {
   "aa-briefcase": "briefcase",
   "automationbench-aa": "automation_bench",
   "critpt-v2-hard": "critpt",
   "frontiercode-2-0": "frontier_code",
-  "gdp-pdf": "gdp_pdf",
+  "gdp-pdf": null,
   "hle-diamond": "hle",
   omniscience: "omniscience_accuracy",
   "terminal-bench-science": "terminal_bench_science",
   "terminalbench-4-1": "terminal_bench",
-} as const satisfies Record<string, string>;
+} as const satisfies Record<string, string | null>;
 
 const REPORTED_BREADTH = {
   aa_intelligence_index: Object.keys(ARTIFICIAL_ANALYSIS_INDEX_COMPONENTS).length,
   cais_capabilities_index: 7,
-  surge_intelligence_index: 14,
+  surge_intelligence_index: 16,
   vals_index: 8,
 } as const;
 
@@ -60,7 +60,9 @@ export const INDEX_POLICIES = {
       },
       imputationKinds: ["tokens", "output_tokens"],
     },
-    componentBenchmarkKeys: Object.values(ARTIFICIAL_ANALYSIS_INDEX_COMPONENTS),
+    componentBenchmarkKeys: Object.values(ARTIFICIAL_ANALYSIS_INDEX_COMPONENTS).filter(
+      (key) => key != null,
+    ),
   },
   cais_capabilities_index: {
     representedBenchmarks: REPORTED_BREADTH.cais_capabilities_index,
@@ -83,15 +85,13 @@ export const INDEX_POLICIES = {
   surge_intelligence_index: {
     representedBenchmarks: REPORTED_BREADTH.surge_intelligence_index,
     resources: null,
-    // The index page lists 14 boards; Antidote, CoreCraft, and Hemingway-bench are the three Atlas does not score.
+    // The index page lists 16 boards; Antidote, ComplexConstraints, DAYJOB: Accounting, EnterpriseBench: CoreCraft, GDP.pdf, Hemingway-bench, and Newtonometry are the seven Atlas does not score.
     componentBenchmarkKeys: [
       "chartography",
-      "complex_constraints",
       "dayjob_finance",
       "dayjob_healthcare",
       "dayjob_law",
       "dayjob_tax",
-      "gdp_pdf",
       "gdp_xlsx",
       "handbook_md",
       "riemann_bench",

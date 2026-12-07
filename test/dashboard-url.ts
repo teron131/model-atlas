@@ -229,8 +229,8 @@ assert.equal(
   "/?provider=openai,anthropic",
 );
 assert.equal(
-  address(patched({ benchmark: ["terminal_bench", "gdp_pdf"] })),
-  "/pareto?benchmark=terminal_bench,gdp_pdf",
+  address(patched({ benchmark: ["terminal_bench", "gdp_xlsx"] })),
+  "/pareto?benchmark=terminal_bench,gdp_xlsx",
 );
 assert.equal(address(patched({ q: "claude, gpt" })), "/?q=claude,+gpt");
 assert.equal(

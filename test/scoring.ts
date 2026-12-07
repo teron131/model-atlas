@@ -160,7 +160,7 @@ assertEqual(medianOfFinite([100, null, 0, 50]), 50);
 validateBenchmarkPortfolio(STAGE_CONFIG.scoring.benchmarkPortfolio);
 assert.equal(INDEX_REPRESENTED_BENCHMARK_COUNTS.aa_intelligence_index, 9);
 assert.equal(INDEX_REPRESENTED_BENCHMARK_COUNTS.cais_capabilities_index, 7);
-assert.equal(INDEX_REPRESENTED_BENCHMARK_COUNTS.surge_intelligence_index, 14);
+assert.equal(INDEX_REPRESENTED_BENCHMARK_COUNTS.surge_intelligence_index, 16);
 assert.equal(INDEX_REPRESENTED_BENCHMARK_COUNTS.vals_index, 8);
 assert.equal(INDEX_REPRESENTED_BENCHMARK_COUNTS.epoch_capabilities_index, 8.5);
 assert.equal(
@@ -218,7 +218,6 @@ assert.deepEqual(
     "mysterymechanism",
     "omniscience_accuracy",
     "programbench",
-    "public_benefits_bench",
     "sre_bench",
     "terminal_bench",
     "terminal_bench_science",
@@ -235,7 +234,6 @@ assert.deepEqual(
         "finance_agent",
         "mysterymechanism",
         "programbench",
-        "public_benefits_bench",
         "rsi_benchmark",
         "vibe_code",
       ] as const
@@ -273,11 +271,6 @@ assert.deepEqual(
     programbench: {
       group: "frontier",
       dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
-      resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
-    },
-    public_benefits_bench: {
-      group: "baseline",
-      dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
       resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
     },
     rsi_benchmark: {

@@ -294,8 +294,6 @@ assert.equal(
       benchmarks: {
         arena_agent: 0,
         ale_bench: 0,
-        apex_agents: 0,
-        apex_swe: 0,
         arc_agi_2: 0,
         arc_agi_3: 0,
         automation_bench: 0,

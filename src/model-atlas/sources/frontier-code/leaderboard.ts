@@ -22,7 +22,8 @@ export const FRONTIER_CODE_LEADERBOARD_URL = "https://cognition.com/frontiercode
 
 const EXPECTED_MAIN_TASK_COUNT = 132;
 
-const NON_GENERAL_MODEL_SYSTEMS = new Set(["SWE-1.6", "SWE-1.7", "SWE-2"]);
+/** Cognition's own SWE models in any version or tier, such as SWE-2.1 and SWE-2 Flash, are not general models. */
+const COGNITION_SWE_MODEL = /^SWE-\d/;
 
 export type FrontierCodeSubsetMetrics = {
   pass_rate: number;
@@ -170,7 +171,7 @@ function processEffortRow(
     source_effort: sourceEffort,
     reasoning_effort: reasoningEffort,
     harness,
-    score_eligible: !NON_GENERAL_MODEL_SYSTEMS.has(baseModel),
+    score_eligible: !COGNITION_SWE_MODEL.test(baseModel),
     main,
     score: main.score,
     cost_per_task_usd: main.cost_per_task_usd,

@@ -3,7 +3,7 @@
  *
  * Page source: https://epoch.ai/benchmarks/eci?tab=leaderboard
  * CSV source: https://epoch.ai/data/eci_scores.csv
- * Benchmark evidence: https://epoch.ai/data/eci_benchmarks.csv
+ * Benchmark evidence: https://epoch.ai/data/processed_data_for_eci.csv
  */
 
 import type {
@@ -16,7 +16,8 @@ import { parseCsvRecords } from "../parsing";
 import { fetchSourceText } from "../request-scheduler";
 
 const EPOCH_CAPABILITIES_INDEX_CSV_URL = "https://epoch.ai/data/eci_scores.csv";
-const EPOCH_CAPABILITIES_INDEX_BENCHMARKS_CSV_URL = "https://epoch.ai/data/eci_benchmarks.csv";
+const EPOCH_CAPABILITIES_INDEX_BENCHMARKS_CSV_URL =
+  "https://epoch.ai/data/processed_data_for_eci.csv";
 
 export async function getEpochCapabilitiesIndexStats(
   sourceUrl = EPOCH_CAPABILITIES_INDEX_CSV_URL,

@@ -289,12 +289,12 @@ const scoringRows = [
       gdpval_normalized: 0.4,
       scicode: 0.4,
       terminal_bench: 0.4,
-      apex_agents: 0.1,
+      briefcase: 0.1,
     },
   },
   {
     benchmarks: {
-      apex_agents: 0.3,
+      briefcase: 0.3,
       gdpval_normalized: 0.6,
       scicode: 0.6,
       terminal_bench: 0.6,
@@ -302,7 +302,7 @@ const scoringRows = [
   },
   {
     benchmarks: {
-      apex_agents: 0.5,
+      briefcase: 0.5,
       gdpval_normalized: 0.8,
       scicode: 0.8,
       terminal_bench: 0.8,
@@ -320,8 +320,8 @@ const scoringConfig = {
   agenticTokenModifierCap: 0.15,
   intelligenceBenchmarkKeys: [],
   intelligenceBenchmarkDisplayKeys: [],
-  agenticBenchmarkKeys: ["apex_agents", "gdpval_normalized", "scicode", "terminal_bench"],
-  agenticBenchmarkDisplayKeys: ["apex_agents", "gdpval_normalized", "scicode", "terminal_bench"],
+  agenticBenchmarkKeys: ["briefcase", "gdpval_normalized", "scicode", "terminal_bench"],
+  agenticBenchmarkDisplayKeys: ["briefcase", "gdpval_normalized", "scicode", "terminal_bench"],
   previewAdditionalIntelligenceBenchmarkKeys: [],
   benchmarkPortfolio: {
     scicode: {
@@ -336,7 +336,7 @@ const scoringConfig = {
       group: "frontier",
       dimensionLoadings: { intelligence: 0.6, agentic: 0.4 },
     },
-    apex_agents: {
+    briefcase: {
       group: "frontier",
       dimensionLoadings: { intelligence: 0.45, agentic: 0.55 },
     },

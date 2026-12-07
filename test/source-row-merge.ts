@@ -491,16 +491,16 @@ assert.deepEqual(
 );
 
 const frontierCodeArtifact = {
-  models: ["GPT-6 Astra", "SWE-2"],
-  harness: { "GPT-6 Astra": "codex", "SWE-2": "devin" },
-  efforts: { "GPT-6 Astra": ["high", "max"], "SWE-2": ["max"] },
+  models: ["GPT-6 Astra", "SWE-2 Flash"],
+  harness: { "GPT-6 Astra": "codex", "SWE-2 Flash": "devin" },
+  efforts: { "GPT-6 Astra": ["high", "max"], "SWE-2 Flash": ["max"] },
   subsets: { main: 132 },
   data: {
     "GPT-6 Astra": {
       high: { main: { correct: 0.5, new_score: 0.45, cost: 1.2, tokens: 9_000, ote: null } },
       max: { main: { correct: 0.6, new_score: 0.55, cost: 2.4, tokens: 18_000, ote: null } },
     },
-    "SWE-2": { max: { main: { correct: 0.3, new_score: 0.25, cost: null, tokens: null } } },
+    "SWE-2 Flash": { max: { main: { correct: 0.3, new_score: 0.25, cost: null, tokens: null } } },
   },
 };
 assert.deepEqual(
@@ -516,7 +516,7 @@ assert.deepEqual(
   [
     ["2.0", "GPT-6 Astra (high)", 0.45, 1.2, true, 1, false],
     ["2.0", "GPT-6 Astra (max)", 0.55, 2.4, true, 1, true],
-    ["2.0", "SWE-2 (max)", 0.25, null, false, 2, true],
+    ["2.0", "SWE-2 Flash (max)", 0.25, null, false, 2, true],
   ],
   "FrontierCode reads every 2.0 Main effort as version 2.0 and keeps Cognition's own systems out of scoring",
 );
