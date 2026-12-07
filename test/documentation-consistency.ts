@@ -1,4 +1,4 @@
-/** Check published Markdown formulas, heading links to local or deployed documents, version markers, the Domains tables against the catalog, and registered figure dimensions; editorial choices and mathematical meaning require contextual review. */
+/** Check published Markdown formulas, heading links to local or deployed documents, version markers, the allocation and Domains tables against the catalog, and registered figure dimensions; editorial choices and mathematical meaning require contextual review. */
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -21,6 +21,9 @@ import {
 } from "../app/methodology/documents";
 import { domainShares } from "../app/shared/DomainShares";
 import { BENCHMARK_DOMAINS, BENCHMARK_LABELS } from "../src/model-atlas/benchmarks/catalog";
+import { isAggregateIndex } from "../src/model-atlas/benchmarks/index-policy";
+import { STAGE_CONFIG } from "../src/model-atlas/config";
+import type { BenchmarkPortfolio } from "../src/model-atlas/stats/types";
 
 const DOCS_DIR = "docs";
 const SITE = "https://llmstats.vercel.app";
@@ -84,11 +87,54 @@ for (const asset of METHODOLOGY_ASSET_NAMES) {
     problems.push(`${asset} is registered but no document shows it`);
 }
 
-// The Domains tables on the Benchmarks page restate the catalog, so every definition and every task benchmark's shares must match it row for row.
 const benchmarksPage = read(join(DOCS_DIR, "benchmarks.md"));
+
+// The allocation tables restate the portfolio: every scored benchmark sits in its group's table, and only there, with its Intelligence and Agentic shares.
+const portfolio: BenchmarkPortfolio = STAGE_CONFIG.scoring.benchmarkPortfolio;
+const labels: Readonly<Record<string, string>> = BENCHMARK_LABELS;
+for (const { heading, firstColumn, holds } of [
+  { heading: "Aggregate Indexes", firstColumn: "Index", holds: isAggregateIndex },
+  {
+    heading: "Frontier Benchmarks",
+    firstColumn: "Benchmark",
+    holds: (key: string) => !isAggregateIndex(key) && portfolio[key]!.group === "frontier",
+  },
+  {
+    heading: "Baseline Benchmarks",
+    firstColumn: "Benchmark",
+    holds: (key: string) => !isAggregateIndex(key) && portfolio[key]!.group === "baseline",
+  },
+]) {
+  const rows = new Map(
+    [
+      ...tableRows(
+        section(benchmarksPage, heading),
+        `| ${firstColumn} | Intelligence Allocation | Agentic Allocation | Capability and Decision |`,
+      ),
+    ].map(([name, cells]) => [allocationName(name), cells]),
+  );
+  for (const [key, { dimensionLoadings }] of Object.entries(portfolio)) {
+    if (!holds(key)) continue;
+    const name = labels[key]!;
+    const expected = [dimensionLoadings.intelligence, dimensionLoadings.agentic]
+      .map((share) => `${Math.round(share * 100)}%`)
+      .join(" / ");
+    const cells = rows.get(name);
+    if (cells == null) problems.push(`benchmarks.md: ${name} belongs in ${heading}`);
+    else if (cells.slice(0, 2).join(" / ") !== expected)
+      problems.push(`benchmarks.md: ${name}'s allocation should read ${expected}`);
+    rows.delete(name);
+  }
+  for (const name of rows.keys())
+    problems.push(
+      `benchmarks.md: ${name} under ${heading} is no benchmark the portfolio places there`,
+    );
+}
+
+// The Domains tables on the Benchmarks page restate the catalog, so every definition and every task benchmark's shares must match it row for row.
 const definitionRows = tableRows(benchmarksPage, `| ${DOMAIN_COLUMNS.domain} | Definition |`);
 for (const { name, definition } of BENCHMARK_DOMAINS) {
-  if (definitionRows.get(name) !== definition)
+  if (definitionRows.get(name)?.[0] !== definition)
     problems.push(`benchmarks.md: the ${name} definition should read: ${definition}`);
   definitionRows.delete(name);
 }
@@ -99,7 +145,7 @@ for (const [key, name] of Object.entries(BENCHMARK_LABELS)) {
   const domains = domainShares(key);
   if (domains.length === 0) continue;
   const expected = domains.map((domain) => `${domain.name} ${domain.share}%`).join(", ");
-  if (shareRows.get(name) !== expected)
+  if (shareRows.get(name)?.[0] !== expected)
     problems.push(`benchmarks.md: ${name}'s domain shares should read ${expected}`);
   shareRows.delete(name);
 }
@@ -108,21 +154,34 @@ for (const name of shareRows.keys())
 
 assert.deepEqual(problems, [], `Documentation problems:\n${problems.join("\n")}`);
 
-/** A two-column Markdown table's rows below the given header line, from first cell to second: "| AA-3D | Coding 36% |" → AA-3D → Coding 36%. */
-function tableRows(markdown: string, header: string): Map<string, string> {
+/** A Markdown table's rows below the given header line, from first cell to the rest: "| AA-3D | 25% | 75% |" → AA-3D → [25%, 75%]. */
+function tableRows(markdown: string, header: string): Map<string, string[]> {
   const lines = markdown.split("\n");
   const start = lines.indexOf(header);
-  const rows = new Map<string, string>();
+  const rows = new Map<string, string[]>();
   if (start === -1) return rows;
   for (const line of lines.slice(start + 2)) {
     if (!line.startsWith("|")) break;
-    const [first = "", second = ""] = line
+    const [first = "", ...rest] = line
       .slice(1, -1)
       .split(" | ")
       .map((cell) => cell.trim());
-    rows.set(first, second);
+    rows.set(first, rest);
   }
   return rows;
+}
+
+/** The text under a level-two heading, up to the next one; empty when the heading is missing. */
+function section(markdown: string, heading: string): string {
+  const start = markdown.indexOf(`\n## ${heading}\n`);
+  if (start === -1) return "";
+  const end = markdown.indexOf("\n## ", start + 1);
+  return markdown.slice(start, end === -1 ? undefined : end);
+}
+
+/** An allocation row's catalog label, without non-breaking spaces or a trailing version marker: "CritPt&nbsp;v:version[critpt]" → "CritPt". */
+function allocationName(cell: string): string {
+  return cell.replaceAll("&nbsp;", " ").replace(/ v?:version\[\w+\]$/, "");
 }
 
 function read(file: string): string {

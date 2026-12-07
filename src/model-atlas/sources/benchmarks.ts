@@ -31,7 +31,7 @@ const BENCHMARK_RUNTIMES = {
 
 type BenchmarkRuntimes = typeof BENCHMARK_RUNTIMES;
 
-export type BenchmarkSnapshotCaches = {
+type BenchmarkSnapshotCaches = {
   [Source in BenchmarkRuntimeKey]: ReturnType<BenchmarkRuntimes[Source]["readCache"]>;
 };
 

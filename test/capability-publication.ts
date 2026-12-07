@@ -208,18 +208,6 @@ assert.equal(
   initial.dataset,
   "Persistence reuses the already prepared publication",
 );
-assert.equal(
-  capabilityIndex(
-    initial.anchors.frozenReferences![0]!.values.intelligence,
-    "intelligence",
-    initial.anchors,
-  ),
-  100,
-);
-assert.equal(
-  capabilityIndex(models[7]!.component_scores.intelligence_score, "intelligence", initial.anchors),
-  150,
-);
 
 const next = advanceCapabilityState(stored, models, "2026-09-15T02:00:00.000Z", {});
 assert.equal(

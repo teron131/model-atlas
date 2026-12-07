@@ -22,7 +22,7 @@ const ARRIVAL_MS = 350;
 export const RECORD_RISE_MS = 480;
 
 /** A camera framing: release dates in epoch milliseconds and Intelligence Index bounds. */
-export type ReplayView = { start: number; end: number; low: number; high: number };
+type ReplayView = { start: number; end: number; low: number; high: number };
 
 export type ReplayFrame = {
   /** The release date the reveal has reached. */

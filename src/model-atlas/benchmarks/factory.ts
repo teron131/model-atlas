@@ -75,7 +75,7 @@ export type BenchmarkSourceRuntime = {
   key: string;
   publicRows: boolean;
 };
-export type BenchmarkSourceInput = {
+type BenchmarkSourceInput = {
   group: BenchmarkSourceFamily;
   id: string;
   roles: readonly [BenchmarkSourceRole, ...BenchmarkSourceRole[]];
@@ -83,7 +83,7 @@ export type BenchmarkSourceInput = {
   adapters?: readonly BenchmarkSourceAdapter[];
   runtime?: BenchmarkSourceRuntime;
 };
-export type BenchmarkSourceFacet = {
+type BenchmarkSourceFacet = {
   inputs: readonly [BenchmarkSourceInput, ...BenchmarkSourceInput[]];
 };
 type BenchmarkSourceInputDeclaration = Omit<BenchmarkSourceInput, "adapters"> & {
@@ -179,7 +179,7 @@ export type BenchmarkDefinition = {
   resources?: BenchmarkResourcePolicy;
 };
 
-export type BenchmarkDefinitions = Readonly<Record<string, BenchmarkDefinition>>;
+type BenchmarkDefinitions = Readonly<Record<string, BenchmarkDefinition>>;
 
 type BenchmarkPolicyFacets = Pick<
   BenchmarkDefinition,

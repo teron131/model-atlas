@@ -248,7 +248,6 @@ try {
     store.publish(checkpoint, snapshotOf(payload), committed),
   ]);
   assert.equal(competing.filter((result) => result.status === "fulfilled").length, 1);
-  assert.equal(competing.filter((result) => result.status === "rejected").length, 1);
   assert.ok(
     competing.some(
       (result) => result.status === "rejected" && result.reason instanceof SnapshotConflictError,
@@ -557,7 +556,6 @@ try {
     snapshotOf(dataVersion(22)),
     await store.current(),
   );
-  assert.equal(returned.manifest.previous.length, 3);
   assert.deepEqual(
     returned.manifest.previous.map((entry) => entry.version),
     [e.manifest.version, d.manifest.version, refreshed.manifest.version],

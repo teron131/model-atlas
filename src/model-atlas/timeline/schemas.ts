@@ -214,7 +214,7 @@ export type TimelineLink = {
   weight: number;
 };
 
-export type TimelineBridgeError = {
+type TimelineBridgeError = {
   linkId: string;
   center: number;
   deviation: number;

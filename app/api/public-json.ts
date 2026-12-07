@@ -46,7 +46,7 @@ const DASHBOARD_OBSERVATION_METADATA_KEYS = [
 ] as const;
 
 /** A part of the snapshot one request receives; every stats endpoint names one, so no response carries the whole snapshot except the dashboard's feed. */
-export type PublicJsonSlice =
+type PublicJsonSlice =
   | { kind: "scores"; display: LeaderboardDisplay }
   | { kind: "models"; display: LeaderboardDisplay }
   | { kind: "model"; id: string }

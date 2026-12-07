@@ -1,4 +1,4 @@
-/** Protect verified release matching, source provenance, effort separation, and replay of formerly split historical identities. */
+/** Protect verified release matching, source provenance, effort separation, replay of formerly split historical identities, and repair of contradictory release dates. */
 
 import assert from "node:assert/strict";
 
@@ -7,6 +7,7 @@ import {
   DEFAULT_TIMELINE_PARAMETERS,
 } from "../src/model-atlas/timeline/calibration";
 import {
+  historicalNameKey,
   historicalSourceModel,
   resolveHistoricalModelIdentities,
 } from "../src/model-atlas/timeline/model-identity";
@@ -492,3 +493,143 @@ assert.deepEqual(
   resolveHistoricalModelIdentities(datedVersions.models, datedVersions.observations),
   datedVersions,
 );
+
+const aa = historicalSourceModel("Gemini 1.5 Pro (Sep 2024)", "Google", null, "2024-09-24");
+const epoch = historicalSourceModel(
+  "Gemini 1.5 Pro (Sept 2024)",
+  "Google DeepMind",
+  null,
+  "2024-09-24",
+);
+const geminiRelease: HistoricalSourceRelease = {
+  id: "identity-audit",
+  capturedAt: "2026-01-01",
+  artifacts: [],
+  portfolios: [],
+  models: [aa, epoch],
+  benchmarks: ["aa:old", "epoch:task"].map((id) => ({
+    id,
+    key: id,
+    label: id,
+    kind: "task",
+    scale: "probability",
+    weights: { intelligence: 1, agentic: 1 },
+  })),
+  observations: [
+    {
+      modelId: aa.id,
+      benchmarkId: "aa:old",
+      value: 0.5,
+      observedAt: "2026-01-01",
+      source: "https://artificialanalysis.ai/leaderboards/models",
+      sourceModelVersion: "gemini-1-5-pro",
+    },
+    {
+      modelId: epoch.id,
+      benchmarkId: "epoch:task",
+      value: 0.6,
+      observedAt: "2026-01-01",
+      source: "Epoch",
+      sourceModelVersion: "gemini-1.5-pro-002",
+    },
+  ],
+};
+const resolved = historicalDatasetFromReleases([geminiRelease]);
+assert.equal(
+  resolved.models.length,
+  1,
+  "A published release date is enough; the API ID need not encode a YYYYMMDD date",
+);
+assert.equal(resolved.models[0]!.id, aa.id);
+assert.equal(resolved.observations.length, 2);
+const explicit = { ...aa, id: "aa-model:exact-publisher-configuration::unknown" };
+const exactRows = [
+  { ...geminiRelease.observations[0]!, modelId: aa.id },
+  { ...geminiRelease.observations[0]!, modelId: explicit.id, benchmarkId: "aa:new" },
+];
+const exact = resolveHistoricalModelIdentities([aa, explicit], exactRows);
+assert.equal(
+  exact.models.length,
+  1,
+  "An explicit source ID must not duplicate the same dated publisher configuration",
+);
+assert.equal(exact.observations.length, 2);
+assert.deepEqual(resolveHistoricalModelIdentities(exact.models, exact.observations), exact);
+const conflicting = resolveHistoricalModelIdentities(
+  [aa, explicit],
+  [exactRows[0]!, { ...exactRows[0]!, modelId: explicit.id, value: 0.9 }],
+);
+assert.equal(
+  conflicting.models.length,
+  2,
+  "Conflicting measurements are not proof of equivalent configurations",
+);
+const differentVersion = resolveHistoricalModelIdentities(
+  [aa, explicit],
+  [exactRows[0]!, { ...exactRows[1]!, sourceModelVersion: "gemini-1-5-pro-reasoning" }],
+);
+assert.equal(
+  differentVersion.models.length,
+  2,
+  "Reasoning and non-reasoning publisher versions remain distinct",
+);
+assert.notEqual(historicalNameKey("Command R"), historicalNameKey("Command R+"));
+assert.notEqual(historicalNameKey("Qwen3 Thinking"), historicalNameKey("Qwen3 Instruct"));
+const frozenName = historicalSourceModel("Qwen 3.8 Flash Next", "alibaba", null, "2026-08-26");
+const sourceName = historicalSourceModel("Qwen3.8-Flash-Next", "Alibaba", null, "2026-08-26");
+const namedReference = resolveHistoricalModelIdentities(
+  [frozenName, sourceName],
+  [
+    {
+      modelId: frozenName.id,
+      benchmarkId: "atlas:intelligence:fixture",
+      value: 80,
+      referenceConfidence: 0.8,
+      observedAt: "2026-09-01",
+      source: "Model Atlas frozen checkpoint",
+    },
+    {
+      modelId: sourceName.id,
+      benchmarkId: "aa:old",
+      value: 0.8,
+      observedAt: "2026-09-01",
+      source: "https://artificialanalysis.ai/leaderboards/models",
+      sourceModelVersion: "qwen3-8-flash-next",
+    },
+  ],
+);
+assert.equal(
+  namedReference.models.length,
+  1,
+  "A frozen catalog identity does not need an external API slug to receive an exact dated name match",
+);
+assert.equal(namedReference.models[0]!.id, frozenName.id);
+assert.equal(namedReference.observations.find((o) => o.referenceConfidence != null)!.value, 80);
+
+const bad = { ...aa, name: "Gemini 1.5 Pro (May 2024)", releaseDate: "2024-02-15" };
+const repaired = historicalDatasetFromReleases([
+  {
+    ...geminiRelease,
+    id: "bad-date",
+    models: [bad],
+    observations: [geminiRelease.observations[0]!],
+  },
+  {
+    ...geminiRelease,
+    id: "good-date",
+    capturedAt: "2026-02-01",
+    models: [{ ...bad, releaseDate: "2024-05-14" }],
+    observations: [geminiRelease.observations[0]!],
+  },
+]);
+assert.equal(
+  repaired.models[0]!.releaseDate,
+  "2024-05-14",
+  "An earlier contradictory date must not override consistent source metadata",
+);
+assert.equal(
+  resolveHistoricalModelIdentities([bad], []).models[0]!.releaseDate,
+  null,
+  "Do not invent a date when no consistent evidence is available",
+);
+console.log("Identity resolution merges Gemini aliases and repairs contradictory release dates.");

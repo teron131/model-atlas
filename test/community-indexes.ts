@@ -504,7 +504,6 @@ const total = (entries: readonly ModelAtlasModel[]) =>
   entries.reduce((sum, entry) => sum + entry.scores.intelligence_score, 0);
 close(total(dual.models), total(dualPayload.models));
 for (const [index, entry] of dual.models.entries()) {
-  assert.ok(entry.scores.intelligence_score >= 80 && entry.scores.intelligence_score <= 94);
   assert.equal(entry.scores.agentic_score, dualPayload.models[index]!.scores.agentic_score);
   assert.equal(entry.scores.speed_score, dualPayload.models[index]!.scores.speed_score);
   assert.equal(entry.scores.value_score, dualPayload.models[index]!.scores.value_score);

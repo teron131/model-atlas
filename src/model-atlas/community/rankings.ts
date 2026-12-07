@@ -27,7 +27,7 @@ const RANKED_AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 type ChainRelation = (typeof CHAIN_RELATIONS)[number];
 type ChainEntry = { model_id: string; relation?: ChainRelation };
 
-export type CommunityCandidate = { model_id: string; name: string; release_date: string };
+type CommunityCandidate = { model_id: string; name: string; release_date: string };
 
 /** Every index shares one immutable version; other fields remain the run's log. */
 export type CommunityRanking = {

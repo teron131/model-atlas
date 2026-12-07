@@ -4,11 +4,7 @@ import { createHash } from "node:crypto";
 
 import { INDEX_BENCHMARK_KEYS, indexPolicy } from "../src/model-atlas/benchmarks/index-policy";
 import type { BenchmarkObservationsByKey } from "../src/model-atlas/benchmarks/observation";
-import {
-  BENCHMARK_CATALOG,
-  BENCHMARK_OBSERVATION_BINDINGS,
-  type BenchmarkObservationRowsKey,
-} from "../src/model-atlas/benchmarks/registry";
+import { BENCHMARK_CATALOG } from "../src/model-atlas/benchmarks/registry";
 import type { DatabaseStatement, DatabaseWriter, SqlValue } from "../src/model-atlas/sqlite-utils";
 import { SNAPSHOT_PRESERVATION_VERSION } from "../src/model-atlas/stats/payload/snapshot-preservation";
 import type { ModelAtlasModel, ModelAtlasPayload } from "../src/model-atlas/stats/types";
@@ -70,18 +66,6 @@ export class SnapshotRowCollector implements DatabaseWriter {
       Object.fromEntries(collected.columns.map((column, index) => [column, values[index] ?? null])),
     );
   }
-}
-
-/** Build every benchmark-observation row group, defaulting unspecified sources to empty. */
-export function benchmarkObservationRowGroups<Row>(
-  overrides: Partial<Record<BenchmarkObservationRowsKey, Row[]>> = {},
-): Record<BenchmarkObservationRowsKey, Row[]> {
-  return Object.fromEntries(
-    BENCHMARK_OBSERVATION_BINDINGS.map(({ sourceRowsKey }) => [
-      sourceRowsKey,
-      overrides[sourceRowsKey] ?? [],
-    ]),
-  ) as Record<BenchmarkObservationRowsKey, Row[]>;
 }
 
 export function minimalModelAtlasPayload({

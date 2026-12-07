@@ -10,7 +10,6 @@ import {
   findBenchmarkObservation,
 } from "../src/model-atlas/benchmarks/observation";
 import {
-  BENCHMARK_CATALOG,
   BENCHMARK_OBSERVATION_BINDINGS,
   BENCHMARK_OBSERVATION_RAW_TABLE,
   transformBenchmarkSourceValue,
@@ -98,9 +97,6 @@ assert.equal(findBenchmarkObservation(["gpt-6-astra"], "max", lookup)?.canonical
 assert.equal(findBenchmarkObservation(["gpt-6-astra"], "high", lookup)?.canonical_value, 2500);
 assert.equal(findBenchmarkObservation(["gpt-6-astra"], "low", lookup), null);
 
-const definition = BENCHMARK_CATALOG.voxelbench;
-assert.equal(definition.scoring.group, "baseline");
-assert.deepEqual(definition.scoring.dimensionLoadings, { intelligence: 0.5, agentic: 0.5 });
 assert.equal(transformBenchmarkSourceValue("voxelbench", 2687), 2687);
 const models = [1000, 2000, 3000].map((rating, index) => ({
   id: `voxel-example-${index}`,

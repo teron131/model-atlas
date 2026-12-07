@@ -44,7 +44,7 @@ import {
   versionReplacementBenchmarkWeights,
 } from "./version-replacement";
 
-export type ModelSelection = {
+type ModelSelection = {
   modelRows: ModelRow[];
   candidates: ModelAtlasCandidate[];
   scoringPreparation: BenchmarkScoringPreparation;

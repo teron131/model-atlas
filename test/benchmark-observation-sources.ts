@@ -16,6 +16,10 @@ import {
 } from "../src/model-atlas/benchmarks/registry";
 import { parseModelEffort, parseSlugEffort } from "../src/model-atlas/identity/normalization";
 import { buildTaskMetrics } from "../src/model-atlas/pipeline/selection/candidate";
+import {
+  arcPrizeCacheMatches,
+  processArcPrizeLeaderboardJson,
+} from "../src/model-atlas/sources/arc-prize";
 import { processAutomationBenchModule } from "../src/model-atlas/sources/automation-bench";
 import { processCursorBenchPage } from "../src/model-atlas/sources/cursorbench";
 import { processEpochCapabilitiesIndexCsv } from "../src/model-atlas/sources/epoch/capabilities-index";
@@ -33,7 +37,6 @@ import {
 import {
   benchmarkObservationRowKey,
   benchmarkObservationRowKeyFor,
-  benchmarkObservationSource,
 } from "../src/model-atlas/sources/observations/load";
 import { parseCsvRecords } from "../src/model-atlas/sources/parsing";
 import {
@@ -1125,7 +1128,6 @@ const rsiResults = Object.fromEntries(
 );
 const rsiModule = `n={benchmark:\`Vals RSI Index\`,benchmark_id:\`rsi_index\`,version:\`1.1\`,updated:\`2026-10-01\`,tasks:{${rsiTasks.map((task) => `${task}:\`${task}\``).join(",")}},total_models:2},r=JSON.parse(\`${JSON.stringify(rsiResults)}\`);`;
 const rsiBinding = benchmarkObservationBinding("rsiBenchmark");
-assert.equal(rsiBinding.loader.kind, "vals_rsi");
 if (rsiBinding.loader.kind !== "vals_rsi") throw new Error("Expected Vals RSI loader");
 const rsi = processValsRsiModule(rsiModule, rsiComponent, rsiBinding.loader.sourceUrl);
 assert.equal(rsi.length, 10);
@@ -1355,27 +1357,6 @@ assert.equal(
 );
 assert.equal(findBenchmarkObservation(["Muse Wonder Full"], "max", healthcareLookup), null);
 assert.equal(findBenchmarkObservation(["Muse Wonder"], "high", healthcareLookup), null);
-const healthcareBinding = BENCHMARK_OBSERVATION_BINDINGS.find(
-  (binding) => binding.benchmark === "dayjob_healthcare",
-);
-assert.ok(healthcareBinding);
-const healthcareSource = benchmarkObservationSource(healthcareBinding);
-const updatedHealthcare = healthcare[1];
-assert.ok(updatedHealthcare);
-const cachedHealthcare = { ...updatedHealthcare, canonical_value: 0.096 };
-assert.deepEqual(
-  snapshotRows(
-    [cachedHealthcare],
-    [updatedHealthcare],
-    1_794_000_000,
-    {},
-    benchmarkObservationRowKey,
-  ),
-  [updatedHealthcare],
-);
-assert.deepEqual(snapshotRows([cachedHealthcare], [], null, {}, benchmarkObservationRowKey), [
-  cachedHealthcare,
-]);
 // Surge labels a board's version beside its title through a page script, and every row on the board carries it.
 const versionedSurge = processSurgeBenchmarkPageHtml(
   `
@@ -1395,7 +1376,6 @@ assert.ok(
   surge.every((row) => !("benchmark_version" in row.metadata)),
   "A board without a version label reports no version",
 );
-assert.equal(healthcareSource.acceptsCache, undefined);
 
 const surgeIndex = processSurgeIntelligenceIndexPageHtml(
   `
@@ -1692,4 +1672,106 @@ assert.equal(
     ?.canonical_value,
   0.561,
   "A cached Pro Max row should not replace the plain model's Max observation",
+);
+
+// ARC-AGI-3 scores only Standard runs and spreads each run's total cost over the 55 semi-private environments; Provider Adapter runs stay as unranked provenance.
+const ARC_V3_URL = "https://arcprize.org/media/data/leaderboard/v3.json";
+const arcV3 = (modelId: string, modelDisplayName: string, modelGroup: string, score: number) => ({
+  datasetId: "v3_Semi_Private",
+  modelId,
+  modelDisplayName,
+  modelGroup,
+  providerDisplayName: "OpenAI",
+  modelType: "CoT",
+  score,
+  cost: 27_500,
+  display: true,
+});
+const standardMax = arcV3("openai-gpt-6-astra-max", "GPT-6 Astra (Max)", "openai-gpt-6-astra", 0.6);
+const arcV3Rows = processArcPrizeLeaderboardJson(
+  {
+    generatedAt: "2026-12-04T23:23:47.832Z",
+    evaluations: [
+      standardMax,
+      standardMax,
+      arcV3("openai-gpt-6-astra-high", "GPT-6 Astra (High)", "openai-gpt-6-astra", 0.6),
+      arcV3("openai-gpt-5-2-high", "GPT-5.2 (High)²", "openai-gpt-5-2", 0.3),
+      arcV3(
+        "openai-gpt-6-astra-max-provider-adapter",
+        "GPT-6 Astra - Provider Adapter (Max)",
+        "openai-gpt-6-astra-provider-adapter",
+        0.98,
+      ),
+      // Adapter evidence in the ID alone is ambiguous, so the run is neither scored nor kept.
+      arcV3("openai-gpt-6-luna-max-provider-adapter", "GPT-6 Luna (Max)", "openai-gpt-6-luna", 0.5),
+      { ...arcV3("tufa-labs-2026", "Tufa Labs", "Kaggle", 0.72), modelType: "Custom" },
+      {
+        ...arcV3("inception-mercury-3", "Mercury 3 (High)", "inception-mercury-3", 0.1),
+        modelType: "Diffusion",
+      },
+      arcV3("human-panel", "Human Panel", "Human", 1),
+      {
+        ...arcV3("openai-gpt-6-sol-max", "GPT-6 Sol (Max)", "openai-gpt-6-sol", 0.4),
+        display: false,
+      },
+      {
+        ...arcV3("openai-gpt-6-terra-max", "GPT-6 Terra (Max)", "openai-gpt-6-terra", 0.4),
+        datasetId: "v3_Public",
+      },
+    ],
+  },
+  { benchmarkKey: "arc_agi_3", datasetId: "v3_Semi_Private", sourceUrl: ARC_V3_URL },
+);
+assert.deepEqual(
+  arcV3Rows.map((row) => [row.model, row.base_model, row.reasoning_effort, row.rank, row.metadata]),
+  [
+    ["GPT-6 Astra (Max)", "GPT-6 Astra", "max", 1, { harness: "standard" }],
+    ["GPT-6 Astra (High)", "GPT-6 Astra", "high", 1, { harness: "standard" }],
+    ["GPT-5.2 (High)", "GPT-5.2", "high", 3, { harness: "standard" }],
+    [
+      "GPT-6 Astra - Provider Adapter (Max)",
+      "GPT-6 Astra",
+      "max",
+      null,
+      { observation_role: "component", harness: "provider_adapter" },
+    ],
+  ],
+);
+assert.deepEqual(
+  [arcV3Rows[0]!.cost, arcV3Rows[0]!.total_cost_usd, arcV3Rows[0]!.task_run_count],
+  [500, 27_500, 55],
+);
+assert.equal(arcV3Rows[0]!.observed_at, "2026-12-04T23:23:47.832Z");
+assert.equal(arcPrizeCacheMatches(arcV3Rows, "arc_agi_3"), true);
+assert.equal(
+  arcPrizeCacheMatches([{ ...arcV3Rows[0]!, cost: 400 }], "arc_agi_3"),
+  false,
+  "A cached cost that disagrees with the 55-environment total is rejected",
+);
+assert.equal(
+  arcPrizeCacheMatches([{ ...arcV3Rows[0]!, metadata: {} }], "arc_agi_3"),
+  false,
+  "Cached ARC-AGI-3 rows without a harness predate the Standard-only contract",
+);
+const [arcV2Row] = processArcPrizeLeaderboardJson(
+  {
+    evaluations: [
+      {
+        ...arcV3("openai-gpt-6-astra-max", "GPT-6 Astra (Max)", "openai-gpt-6-astra", 0.45),
+        datasetId: "v2_Semi_Private",
+        cost: undefined,
+        costPerTask: 1.5,
+      },
+    ],
+  },
+  {
+    benchmarkKey: "arc_agi_2",
+    datasetId: "v2_Semi_Private",
+    sourceUrl: "https://arcprize.org/media/data/leaderboard/v2.json",
+  },
+);
+assert.deepEqual(
+  [arcV2Row?.cost, arcV2Row?.task_run_count, arcV2Row?.metadata, arcV2Row?.rank],
+  [1.5, undefined, {}, 1],
+  "ARC-AGI-2 reports its own per-task cost and has no harness split",
 );

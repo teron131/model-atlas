@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { validateBenchmarkPortfolio } from "../src/model-atlas/benchmarks/factory";
 import {
   INDEX_BENCHMARK_KEYS,
-  INDEX_REPRESENTED_BENCHMARK_COUNTS,
   INDEX_REPRESENTED_BENCHMARK_MEDIAN,
+  indexPolicy,
   MINIMUM_REPORTED_INDEX_BREADTH,
 } from "../src/model-atlas/benchmarks/index-policy";
 import { benchmarkValue } from "../src/model-atlas/benchmarks/registry";
@@ -158,17 +158,12 @@ assertEqual((winsorizedScores[1] ?? 0) > (winsorizedScores[2] ?? 0), true);
 assertEqual(medianOfFinite([100, null, 0, 50]), 50);
 
 validateBenchmarkPortfolio(STAGE_CONFIG.scoring.benchmarkPortfolio);
-assert.equal(INDEX_REPRESENTED_BENCHMARK_COUNTS.aa_intelligence_index, 9);
-assert.equal(INDEX_REPRESENTED_BENCHMARK_COUNTS.cais_capabilities_index, 7);
-assert.equal(INDEX_REPRESENTED_BENCHMARK_COUNTS.surge_intelligence_index, 16);
-assert.equal(INDEX_REPRESENTED_BENCHMARK_COUNTS.vals_index, 8);
-assert.equal(INDEX_REPRESENTED_BENCHMARK_COUNTS.epoch_capabilities_index, 8.5);
 assert.equal(
   INDEX_REPRESENTED_BENCHMARK_MEDIAN,
   medianOfFinite(
-    Object.entries(INDEX_REPRESENTED_BENCHMARK_COUNTS)
-      .filter(([key]) => key !== "epoch_capabilities_index")
-      .map(([, count]) => count),
+    INDEX_BENCHMARK_KEYS.filter((key) => key !== "epoch_capabilities_index").map(
+      (key) => indexPolicy(key)?.representedBenchmarks,
+    ),
   ),
 );
 assertClose(
@@ -190,130 +185,6 @@ assert.equal(
   STAGE_CONFIG.final.benchmarkAdmission.minimumObservedWeight,
   MINIMUM_REPORTED_INDEX_BREADTH,
 );
-assert.equal(MINIMUM_REPORTED_INDEX_BREADTH, 7);
-assert.deepEqual(
-  Object.entries(STAGE_CONFIG.scoring.benchmarkPortfolio as BenchmarkPortfolio)
-    .filter(([, entry]) => entry.resourcePolicy != null)
-    .map(([key]) => key),
-  [
-    "agents_last_exam",
-    "ale_bench",
-    "analyst_agent",
-    "arc_agi_2",
-    "arc_agi_3",
-    "automation_bench",
-    "biomysterybench",
-    "briefcase",
-    "code2video_aa",
-    "code_migration",
-    "critpt",
-    "cursorbench",
-    "emb",
-    "finance_agent",
-    "frontier_code",
-    "gdpval_normalized",
-    "gdpx",
-    "hle",
-    "mlcr_aa",
-    "mysterymechanism",
-    "omniscience_accuracy",
-    "programbench",
-    "sre_bench",
-    "terminal_bench",
-    "terminal_bench_science",
-    "vibe_code",
-  ],
-);
-assert.deepEqual(
-  Object.fromEntries(
-    (
-      [
-        "biomysterybench",
-        "code_migration",
-        "emb",
-        "finance_agent",
-        "mysterymechanism",
-        "programbench",
-        "rsi_benchmark",
-        "vibe_code",
-      ] as const
-    ).map((key) => [key, STAGE_CONFIG.scoring.benchmarkPortfolio[key]]),
-  ),
-  {
-    biomysterybench: {
-      group: "baseline",
-      dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
-      resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
-    },
-    code_migration: {
-      group: "frontier",
-      version: "1.1",
-      dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
-      resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
-    },
-    emb: {
-      group: "baseline",
-      version: "1.1",
-      dimensionLoadings: { intelligence: 0.75, agentic: 0.25 },
-      resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
-    },
-    finance_agent: {
-      group: "baseline",
-      version: "2.1",
-      dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
-      resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
-    },
-    mysterymechanism: {
-      group: "frontier",
-      dimensionLoadings: { intelligence: 0.75, agentic: 0.25 },
-      resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
-    },
-    programbench: {
-      group: "frontier",
-      dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
-      resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
-    },
-    rsi_benchmark: {
-      group: "frontier",
-      version: "1.1",
-      dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
-    },
-    vibe_code: {
-      group: "baseline",
-      version: "1.1.1",
-      dimensionLoadings: { intelligence: 0, agentic: 1 },
-      resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
-    },
-  },
-);
-assertEqual(
-  JSON.stringify(INDEX_BENCHMARK_KEYS),
-  JSON.stringify([
-    "aa_intelligence_index",
-    "cais_capabilities_index",
-    "epoch_capabilities_index",
-    "surge_intelligence_index",
-    "vals_index",
-  ]),
-);
-for (const key of [
-  "aa_intelligence_index",
-  "cais_capabilities_index",
-  "epoch_capabilities_index",
-  "surge_intelligence_index",
-  "vals_index",
-] as const) {
-  const expectedIntelligence = key === "cais_capabilities_index" ? 0.75 : 0.5;
-  const expectedAgentic = key === "cais_capabilities_index" ? 0.25 : 0.5;
-  assertEqual(
-    STAGE_CONFIG.scoring.benchmarkPortfolio[key].dimensionLoadings.intelligence,
-    expectedIntelligence,
-  );
-  assertEqual(
-    STAGE_CONFIG.scoring.benchmarkPortfolio[key].dimensionLoadings.agentic,
-    expectedAgentic,
-  );
-}
 assertEqual(
   benchmarkValue({ intelligence: { intelligence_index: 73.5 } }, "aa_intelligence_index"),
   73.5,

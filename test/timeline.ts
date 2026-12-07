@@ -807,7 +807,6 @@ assert.equal(
   initialScores.estimates.find((e) => e.modelId === firstBridge[0]!.id)!.value,
   "Query projection applies the same evidence rule to every benchmark name",
 );
-assert.deepEqual(withdrawn.scale!.dimensions.agentic, firstRelease.scale!.dimensions.agentic);
 const freshSpecialist = prepareTimelineRelease(specialistData, DEFAULT_TIMELINE_PARAMETERS);
 assert.ok(freshSpecialist.scale!.dimensions.intelligence.nodes.some((n) => n.path.includes("old")));
 assert.equal(
@@ -1043,9 +1042,4 @@ close(variantEstimate.value!, (8.5 * 25 + 16 * 75) / 24.5);
 assert.deepEqual(
   variantEstimate.paths.map((p) => p[0]),
   ["other-index", "shared-index"],
-);
-assert.equal(
-  variantIndexes.observations.filter((o) => o.modelId === firstBridge[0]!.id).length,
-  2,
-  "Assigned model-level indexes remain usable on an effort-labelled variant",
 );

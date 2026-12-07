@@ -42,5 +42,3 @@ for (const [key, definition] of Object.entries(BENCHMARK_CATALOG)) {
 assert.equal(benchmarkVersionId("vals_index", undefined), benchmarkVersionId("vals_index"));
 assert.notEqual(benchmarkVersionId("vals_index", "2.2"), benchmarkVersionId("vals_index"));
 assert.notEqual(benchmarkVersionId("vals_index", "2.3"), benchmarkVersionId("vals_index", "2.2"));
-
-assert.equal(BENCHMARK_CATALOG.chess_puzzles.version, "2");

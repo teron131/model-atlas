@@ -27,6 +27,11 @@ export function weightedRobustDeviation(
   return q25 == null || q75 == null ? null : Math.max((q75 - q25) / 1.349, minimumDeviation);
 }
 
+/** Only number values count; unlike `asFiniteNumber`, a numeric string stays missing. */
+export function finiteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 export function positiveFiniteNumber(value: unknown): number | null {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? number : null;
@@ -48,7 +53,7 @@ export function meanOfFinite(values: Array<number | null>): number | null {
   return finite.reduce((sum, value) => sum + value, 0) / finite.length;
 }
 
-export function finiteValues(values: ReadonlyArray<number | null | undefined>): number[] {
+function finiteValues(values: ReadonlyArray<number | null | undefined>): number[] {
   return values.filter((value): value is number => value != null && Number.isFinite(value));
 }
 

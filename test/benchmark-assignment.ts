@@ -306,7 +306,6 @@ assert.deepEqual(observationAssignment.benchmarks, {
   terminal_bench: 0.4353,
   vending_bench_2: 9_000,
 });
-assert.equal((observationAssignment.benchmarks as Record<string, unknown>).arc_agi_3, undefined);
 
 const effortObservationAssignment = buildObservationBenchmarks(
   ["Example Model"],

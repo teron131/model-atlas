@@ -1,6 +1,6 @@
 /** The dashboard's regions and the charts a stacked region holds: their ids, labels, and order, shared by navigation, URL state, links, and headings, and how to find a region's element. */
 
-export const RESEARCH_REGIONS = [
+const RESEARCH_REGIONS = [
   { id: "leaderboard", label: "Leaderboard" },
   { id: "pareto", label: "Pareto" },
   { id: "timeline", label: "Timeline" },

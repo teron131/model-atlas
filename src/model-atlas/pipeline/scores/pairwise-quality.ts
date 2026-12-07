@@ -46,7 +46,7 @@ type PairwiseEdge = {
   weight: number;
 };
 
-export type PairwiseQualityResult = {
+type PairwiseQualityResult = {
   scoresByVariant: ReadonlyMap<string, number>;
   ratingsByVariant: ReadonlyMap<string, number>;
   modelCount: number;

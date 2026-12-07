@@ -15,13 +15,6 @@ import {
   resolveOpenRouterPermaslugCandidates,
   withDefaultServiceTier,
 } from "../src/model-atlas/sources/openrouter/stats";
-import { SOURCE_URLS } from "../src/model-atlas/sources/registry";
-
-assert.deepEqual(
-  SOURCE_URLS.openrouter_models,
-  "https://openrouter.ai/api/frontend/v1/catalog/models",
-);
-assert.deepEqual(SOURCE_URLS.openrouter_stats, "https://openrouter.ai/api/frontend/v1/stats/*");
 
 const performanceStats = {
   throughput: {

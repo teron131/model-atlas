@@ -87,7 +87,7 @@ export function* enclosingFlightObjects(
 }
 
 /** Parse a candidate Flight object without letting malformed page fragments abort a scrape. */
-export function parseFlightJsonObject(value: string): JsonObject | null {
+function parseFlightJsonObject(value: string): JsonObject | null {
   try {
     return asRecord(JSON.parse(value));
   } catch {

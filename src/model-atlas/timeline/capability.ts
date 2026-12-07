@@ -36,7 +36,7 @@ type ModelInput = Pick<
   ModelAtlasCandidate,
   "id" | "name" | "provider" | "reasoning_effort" | "release_date" | "benchmarks" | "intelligence"
 >;
-export type CapabilityPosition = {
+type CapabilityPosition = {
   modelId: string;
   coordinates: Partial<Record<TimelineCapability, number>>;
   /** When the model was first placed; later refreshes can still move its coordinates. */

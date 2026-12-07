@@ -6,6 +6,7 @@ import {
   reasoningEffortRank,
 } from "../../../src/model-atlas/identity/normalization";
 import { providerIdentityKey } from "../../../src/model-atlas/identity/provider";
+import { finiteNumber } from "../../../src/model-atlas/math-utils";
 import { modelsForVariantDisplay } from "../../../src/model-atlas/stats/model-variants";
 import { modelDisplayExclusion } from "../../../src/model-atlas/stats/model-visibility";
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
@@ -173,7 +174,7 @@ export function providerModelCounts(
 }
 
 /** A variant's effort as the effort filter names it: its canonical effort, or `DEFAULT_EFFORT` where it has none. */
-export function variantEffort(effort: string | null): string {
+function variantEffort(effort: string | null): string {
   return canonicalReasoningEffort(effort) ?? DEFAULT_EFFORT;
 }
 
@@ -326,10 +327,6 @@ function meanTopProviderScore(scores: number[]) {
   return topScores.length > 0
     ? topScores.reduce((total, score) => total + score, 0) / topScores.length
     : Number.NEGATIVE_INFINITY;
-}
-
-function finiteNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 const searchFields = new WeakMap<

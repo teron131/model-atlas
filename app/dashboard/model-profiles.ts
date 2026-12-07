@@ -12,7 +12,7 @@ import {
 } from "./shared/model-filters";
 import { globalModelFilterParams, readGlobalModelFilters } from "./url-state";
 
-export type ModelProfile = { id: string; name: string; filters: GlobalModelFilters };
+type ModelProfile = { id: string; name: string; filters: GlobalModelFilters };
 export const MODEL_PROFILES_STORAGE_KEY = "model-atlas:model-profiles";
 
 // Profiles saved under the effective-price blend hold max-cost steps on that scale; each maps to the step at the same position, which cuts the leaderboard at a similar point. Its $1 step reads the same as the current $1.00, so it is not remapped.

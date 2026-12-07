@@ -22,7 +22,7 @@ import {
 } from "./schema";
 import { readDatabasePayload } from "./sqlite-payload";
 
-export type DatabaseRefreshResult = {
+type DatabaseRefreshResult = {
   path: string;
   table_row_counts: Record<string, number>;
   source_cache: Record<RawSourceName, RawSourceCacheStatus>;

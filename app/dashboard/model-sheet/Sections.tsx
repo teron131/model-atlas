@@ -8,6 +8,7 @@ import {
   BENCHMARK_DISPLAY_GROUPS,
   benchmarkDisplayGroup,
 } from "../../../src/model-atlas/benchmarks/catalog";
+import { finiteNumber } from "../../../src/model-atlas/math-utils";
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
 import { ModalityIcons, RatioTrack, ScoreMeter } from "../../shared/DashboardMarks";
 import { DomainChip, domainShares } from "../../shared/DomainShares";
@@ -195,7 +196,7 @@ export function Scores({ entries }: { entries: readonly SheetEntry[] }) {
       </div>
       <ul className={styles.scores}>
         {scoreMetricColumns.map(({ key, name, icon, score, support }) => {
-          const values = entries.map((entry) => finiteScore(score(entry.row.model)));
+          const values = entries.map((entry) => finiteNumber(score(entry.row.model)));
           const comparisons = compareValues(
             values,
             values.map(formatScore),
@@ -592,17 +593,13 @@ function populationLabel(entry: SheetEntry): string {
   return `${entry.rows.length} ${entry.effort == null ? "models" : "reasoning variants"}`;
 }
 
-function finiteScore(value: number | null | undefined): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
 /** Rank a score within a sheet model's display population; ties share the higher rank, as on the leaderboard. */
 function scoreRank(rows: readonly TableRow[], score: number | null, get: ScoreGetter) {
   if (score == null) return null;
   let above = 0;
   let total = 0;
   for (const candidate of rows) {
-    const value = finiteScore(get(candidate.model));
+    const value = finiteNumber(get(candidate.model));
     if (value == null) continue;
     total += 1;
     if (value > score) above += 1;

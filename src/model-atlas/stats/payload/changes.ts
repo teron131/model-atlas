@@ -3,7 +3,7 @@
 import { BENCHMARK_LABELS } from "../../benchmarks/catalog";
 import type { BenchmarkCapability } from "../../benchmarks/factory";
 import { benchmarkAllocation, benchmarkValue } from "../../benchmarks/registry";
-import { competitionRank, pearsonCorrelation } from "../../math-utils";
+import { competitionRank, finiteNumber, pearsonCorrelation } from "../../math-utils";
 import { asRecord, stableJson } from "../../runtime";
 import type {
   ModelAtlasBenchmarkRankDriver,
@@ -65,7 +65,7 @@ type LoggedRefresh = Pick<
   "refresh_id" | "previous_refresh_id" | "methodology_changed" | "scoring_changes"
 >;
 
-export type ChangeLog = {
+type ChangeLog = {
   refreshRuns: readonly LoggedRefresh[];
   scoreChanges: readonly ModelScoreChangeRow[];
   details: readonly ModelChangeDetailRow[];
@@ -971,10 +971,6 @@ function visibleScore(value: unknown): number | null {
 function visibleEvidenceSupport(value: unknown): number | null {
   const number = finiteNumber(value);
   return number == null ? null : Math.round(number * 100);
-}
-
-function finiteNumber(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
 function formatSupport(value: number | null): string {

@@ -94,12 +94,6 @@ for (const capability of ["intelligence", "agentic"] as const) {
 
 assert.equal("itbench_sre" in BENCHMARK_CATALOG, false);
 
-assert.equal(BENCHMARK_CATALOG.briefcase.version, "1.1");
-assert.equal(BENCHMARK_CATALOG.gdpval_normalized.version, "2.1");
-assert.equal(BENCHMARK_CATALOG.terminal_bench_science.version, "0.1.0");
-assert.equal(BENCHMARK_CATALOG.vals_index.version, "2.2");
-assert.equal("version" in BENCHMARK_CATALOG.mlcr_aa, false);
-
 const sourceData = {
   modelsDev: {
     rows: [

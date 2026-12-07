@@ -16,7 +16,7 @@ import {
   versionDate,
 } from "../identity/releases";
 import { groupBy } from "../runtime";
-import type { HistoricalDataset, HistoricalModel, HistoricalObservation } from "./schemas";
+import type { HistoricalModel, HistoricalObservation } from "./schemas";
 
 /** Construct a source identity from its base name, effort, and date before Artificial Analysis reconciliation. */
 export function historicalSourceModel(
@@ -489,99 +489,6 @@ function mergeAliasedObservations(
   return [...selected.values()].sort(
     (a, b) => a.modelId.localeCompare(b.modelId) || a.benchmarkId.localeCompare(b.benchmarkId),
   );
-}
-
-/** Report identity problems in a dataset without changing it: duplicate model ids, measurements that are non-finite, duplicated, or on a missing model, release dates that contradict a month label, models an identity replay would alias away, and the same-provider, same-name, same-effort groups left unmerged with the reason. */
-export function auditHistoricalIdentities(data: HistoricalDataset) {
-  const versions = new Map<string, Set<string>>();
-  const cells = new Set<string>();
-  const errors: { kind: string; modelId: string; detail: string }[] = [];
-  const modelIds = new Set<string>();
-  for (const model of data.models) {
-    if (modelIds.has(model.id))
-      errors.push({ kind: "duplicate-model-id", modelId: model.id, detail: model.name });
-    modelIds.add(model.id);
-  }
-  for (const observation of data.observations) {
-    const key = `${observation.modelId}\0${observation.benchmarkId}`;
-    if (!modelIds.has(observation.modelId))
-      errors.push({
-        kind: "missing-model",
-        modelId: observation.modelId,
-        detail: observation.benchmarkId,
-      });
-    if (!Number.isFinite(observation.value))
-      errors.push({
-        kind: "nonfinite-measurement",
-        modelId: observation.modelId,
-        detail: observation.benchmarkId,
-      });
-    if (cells.has(key))
-      errors.push({
-        kind: "duplicate-measurement",
-        modelId: observation.modelId,
-        detail: observation.benchmarkId,
-      });
-    cells.add(key);
-    if (observation.sourceModelVersion) {
-      const set = versions.get(observation.modelId) ?? new Set<string>();
-      set.add(observation.sourceModelVersion);
-      versions.set(observation.modelId, set);
-    }
-  }
-  const groups = new Map<string, HistoricalModel[]>();
-  for (const model of data.models) {
-    if (model.releaseDate && !validHistoricalReleaseDate(model))
-      errors.push({
-        kind: "contradictory-release-date",
-        modelId: model.id,
-        detail: `${model.name}: ${model.releaseDate}`,
-      });
-    const key = `${providerIdentityKey(model.provider)}\0${historicalNameKey(model.name)}\0${model.effort}`;
-    const group = groups.get(key) ?? [];
-    group.push(model);
-    groups.set(key, group);
-  }
-  const resolved = resolveHistoricalModelIdentities(data.models, data.observations);
-  const resolvedIds = new Set(resolved.models.map((model) => model.id));
-  for (const model of data.models) {
-    if (!resolvedIds.has(model.id))
-      errors.push({ kind: "unresolved-alias", modelId: model.id, detail: model.name });
-  }
-  if (resolved.observations.length !== data.observations.length)
-    errors.push({
-      kind: "unstable-observations",
-      modelId: "",
-      detail: "Identity replay changes the measurement count",
-    });
-  const reviewGroups = [...groups.values()]
-    .filter((group) => group.length > 1)
-    .map((group) => {
-      const dates = new Set(group.flatMap((model) => model.releaseDate ?? []));
-      const reason = group.some((model) => !model.id.startsWith("name:"))
-        ? "explicit-source-configurations"
-        : dates.size > 1
-          ? "different-or-conflicting-release-dates"
-          : group.some((model) => (versions.get(model.id)?.size ?? 0) > 1)
-            ? "multiple-source-versions"
-            : "unconfirmed-identity";
-      return {
-        reason,
-        models: group.map((model) => ({
-          ...model,
-          versions: [...(versions.get(model.id) ?? [])].sort(),
-        })),
-      };
-    });
-  return {
-    models: data.models.length,
-    observations: data.observations.length,
-    errors,
-    reviewGroups,
-    undatedModels: data.models
-      .filter((model) => !model.releaseDate)
-      .map((model) => ({ id: model.id, name: model.name })),
-  };
 }
 
 /** Preview spelling does not create another family when provider, remaining model identity and exact release date agree; configurations and observations stay separate. */

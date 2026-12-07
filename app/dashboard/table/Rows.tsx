@@ -4,6 +4,7 @@ import { Columns2 } from "lucide-react";
 import { type CSSProperties, memo, useLayoutEffect, useRef, useState } from "react";
 
 import { communityPlaceLabel } from "../../../src/model-atlas/community/catalog";
+import { finiteNumber } from "../../../src/model-atlas/math-utils";
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
 import { ModalityIcons, RatioTrack, scoreMeterStyle } from "../../shared/DashboardMarks";
 import {
@@ -655,7 +656,7 @@ function ScoreStrip({ model }: { model: ModelAtlasModel }) {
     <span className="score-strip">
       {scoreMetricColumns.map((column) => {
         const value = column.score(model);
-        const score = typeof value === "number" && Number.isFinite(value) ? value : null;
+        const score = finiteNumber(value);
         return (
           <span
             key={column.key}
@@ -682,7 +683,7 @@ function ScoreCell({
   provider: string | null | undefined;
   className: string;
 }) {
-  const score = typeof value === "number" && Number.isFinite(value) ? value : null;
+  const score = finiteNumber(value);
   if (score == null) {
     return <TableCell text={formatScore(score)} className={`score-cell ${className}`.trim()} />;
   }

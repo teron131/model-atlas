@@ -13,8 +13,8 @@ import { withCheckpointWorkspace } from "./publish";
 const FUTURE_SKEW_MS = 5 * 60_000;
 const PUBLICATION_ATTEMPTS = 3;
 
-export type CommunityReceipt = { ranked_at: string; active: boolean };
-export type CommunitySubmitResult =
+type CommunityReceipt = { ranked_at: string; active: boolean };
+type CommunitySubmitResult =
   | { status: 200 | 201; body: CommunityReceipt }
   | { status: 400 | 409; body: { errors: string[] } };
 

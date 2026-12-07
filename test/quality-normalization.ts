@@ -26,9 +26,6 @@ const keys = Object.keys(rows[0]!.benchmarks);
 const ranges = observedRangesByBenchmark(rows, keys);
 for (const key of keys) {
   const range = ranges.get(key)!;
-  close(linearScore(range, range.min), 0);
-  close(linearScore(range, range.max), 100);
-  close(linearScore(range, (range.min + range.max) / 2), 50);
   for (const position of [0, 0.2, 0.5, 0.9, 0.95, 0.99, 1])
     close(linearScore(range, range.min + position * (range.max - range.min)), 100 * position);
 }

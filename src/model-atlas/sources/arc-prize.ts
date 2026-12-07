@@ -53,7 +53,7 @@ export async function getArcPrizeStats(
 }
 
 /** Parse one official leaderboard and rank displayed model rows by score, retaining ties. ARC-AGI-3 scores only Standard runs: Provider Adapter runs use each provider's own context handling, score far higher for the same model, and stay as unscored provenance. */
-function processArcPrizeLeaderboardJson(
+export function processArcPrizeLeaderboardJson(
   payload: unknown,
   options: ArcPrizeLeaderboardOptions,
 ): BenchmarkObservationRow[] {
