@@ -11,7 +11,7 @@ Each score is a weighted mean of inputs. Benchmark resources hold 70% of the bas
 | :score[Speed] | Time per task at similar quality | Throughput, first-token latency, and end-to-end latency: 10% each |
 | :score[Value] | Cost per task at similar quality | Absolute and quality-adjusted token price: 15% each |
 
-The benchmarks with resource evidence share the 70% equally. These proportions hold when every input has full evidence. An input a variant lacks drops out of its weighted mean, and an estimated input counts for less. Both lower the variant's [evidence support](#evidence-factors), the share of the score's base weight that its evidence covers.
+The benchmarks with resource evidence share the 70% equally. The 70% and the 30% hold whatever inputs a variant lacks: a missing input drops out of the weighted mean of its own group, so the group's other inputs carry its weight, and an estimated input counts for less within its group. Both lower the variant's [evidence support](#evidence-factors), the share of the score's base weight that its evidence covers. Holding the groups' weights keeps resources measured per task the main evidence for a variant measured on few benchmarks; one weighted mean over all inputs would hand the weight of every unmeasured benchmark to provider speed or token price.
 
 ## Resources per Task
 
@@ -224,29 +224,35 @@ For score $d$, either :score[Speed] or :score[Value], each input $i$ has a base 
 
 The evidence factor $f_{m,i}$ is the fraction of an input's base weight that a variant's evidence supports, giving the weight $w_{m,i}=w^{\text{base}}_if_{m,i}$. An observed input has a factor of 1. An input whose quality is an estimate carries that estimate's evidence factor, and an estimated resource multiplies it by its own factor $f^{\text{res}}$, both described in [Imputation](imputation.md#what-estimates-can-and-cannot-do).
 
-The score before coverage is the weighted mean of the inputs, and evidence support $c_{m,d}$ is the share of the total base weight that the variant's weights cover:
+The score before coverage, $\bar S_{m,d}$, combines the weighted mean of the benchmark resources $\mathcal R$ and that of the other measurements $\mathcal O$ at their [shares](#inputs-and-shares). Evidence support $c_{m,d}$ is the share of the total base weight that the variant's weights cover:
 
 $$
-\frac{\sum_iw_{m,i}S_{m,i}}{\sum_iw_{m,i}},\qquad c_{m,d}=\frac{\sum_iw_{m,i}}{\sum_iw^{\text{base}}_i}.
+\bar S_{m,d}=0.7\,\frac{\sum_{i\in\mathcal R}w_{m,i}S_{m,i}}{\sum_{i\in\mathcal R}w_{m,i}}+0.3\,\frac{\sum_{i\in\mathcal O}w_{m,i}S_{m,i}}{\sum_{i\in\mathcal O}w_{m,i}},\qquad c_{m,d}=\frac{\sum_iw_{m,i}}{\sum_iw^{\text{base}}_i}.
 $$
+
+A variant with no input in one group is scored on the other group alone.
 
 ### Shared Coverage Multiplier
 
-The shared coverage multiplier reduces a score backed by little resource evidence. All variants of a base model share one multiplier, taken from the evidence support of its [source-default variant](sources.md#the-source-default-variant), so efforts measured on different numbers of benchmarks do not receive different discounts for that reason alone. A source-default variant that lacks an :score[Intelligence] or an :score[Agentic] score hands this role to the model's highest-effort variant that has both. For base model $g$ with source-default evidence support $c_{g,d}$:
+The shared coverage multiplier pulls a score backed by little resource evidence toward 50, the score that claims neither efficient nor wasteful resource use. Pulling it toward 0 instead would rank a model with few measurements as the slowest or costliest.
+
+All variants of a base model share one multiplier, taken from the evidence support of its [source-default variant](sources.md#the-source-default-variant), so efforts measured on different numbers of benchmarks are not pulled by different amounts for that reason alone. A source-default variant that lacks an :score[Intelligence] or an :score[Agentic] score hands this role to the model's highest-effort variant that has both. For base model $g$ with source-default evidence support $c_{g,d}$:
 
 $$
 C_{g,d}=\operatorname{smoothstep}\bigl(\operatorname{linearScale}_{0.1}^{0.6}(c_{g,d})\bigr).
 $$
 
-The multiplier is zero through 10% evidence support and reaches one at 60%. The final score multiplies each variant's own weighted mean by its base model's multiplier:
+The multiplier is zero through 10% evidence support and reaches one at 60%. The final score keeps that fraction of the distance between each variant's own score before coverage and 50:
 
 $$
-S_{m,d}=C_{g(m),d}\,\frac{\sum_iw_{m,i}S_{m,i}}{\sum_iw_{m,i}}.
+S_{m,d}=50+C_{g(m),d}\left(\bar S_{m,d}-50\right).
 $$
 
-![Every effort of a base model shares one multiplier, read from the evidence support of the source-default variant alone. Each effort's own mean is multiplied by it, so efforts measured on different numbers of benchmarks receive the same discount.](../assets/methodology/resource-coverage.svg)
+A mean above 50 is lowered and a mean below 50 is raised, so thin evidence moves a score toward the middle of the scale whichever way its measurements point. A score near 50 can therefore mean average resource use or little evidence; its evidence support shows how much measurement stands behind it.
 
-The two discounts act at different levels: peer support on each resource comparison, the shared coverage multiplier on the whole :score[Speed] or :score[Value] score.
+![Every effort of a base model shares one multiplier, read from the evidence support of the source-default variant alone. Each effort keeps the same fraction of its own mean's distance from 50, so efforts measured on different numbers of benchmarks are pulled toward 50 alike.](../assets/methodology/resource-coverage.svg)
+
+The two pulls toward 50 act at different levels: peer support on each resource comparison, the shared coverage multiplier on the whole :score[Speed] or :score[Value] score.
 
 ## Parameter Choices
 
@@ -254,7 +260,7 @@ These values are scoring-policy choices, not fitted claims about model behavior.
 
 | Parameter | Value | Why it exists |
 | --- | ---: | --- |
-| Benchmark resources versus other measurements | 70% / 30% of base weight | Keeps resources measured per task as the main evidence while retaining provider speed and token prices. |
+| Benchmark resources versus other measurements | 70% / 30% of base weight, held whatever inputs a variant lacks | Keeps resources measured per task as the main evidence, also for a variant measured on few benchmarks, while retaining provider speed and token prices. |
 | Provider speed measurements | 10% each for throughput, first-token latency, and end-to-end latency | Treats generation rate, response start, and response completion as equal parts of provider speed. |
 | Price readings | 15% each for absolute and quality-adjusted price | Retains both affordability and price efficiency at comparable capability. |
 | Blended price workload | Midpoint of 2.5% new input with 0.3% output and 5% new input with 1.5% output | Prices agent work, where most input is re-read context, at one workload shared by every model. |
@@ -265,4 +271,4 @@ These values are scoring-policy choices, not fitted claims about model behavior.
 | Peer support | None at a supported model count of 1; full at 3 | Pulls weak comparisons toward neutral; a supported model count of three ends the pull without implying statistical certainty. |
 | Local resource trend | Blended in by peer support; never extrapolated | Accounts for nearby quality differences while avoiding sparse fits and unsupported extrapolation. |
 | Favorable-tail limit | 2.5th percentile | Stops one exceptionally low price or resource residual from defining the useful score range. Provider speed has no such limit. |
-| Shared coverage multiplier | 0 through 10% evidence support; smooth rise to 1 at 60% | Withholds most of the score from base models with little resource evidence without requiring every input. |
+| Shared coverage multiplier | 0 through 10% evidence support; smooth rise to 1 at 60% | Keeps base models with little resource evidence near 50 without requiring every input, so few measurements read as neither fast nor slow, cheap nor costly. |

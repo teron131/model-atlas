@@ -374,7 +374,7 @@ export function columnTooltipsForActiveComponents(
           "Speed availability",
           "at least 4 benchmarks of observed time-and-quality coverage, including residual AA index breadth; estimates do not count",
         ],
-        ["Model coverage", "shared source-default multiplier; full from 60% coverage"],
+        ["Model coverage", "thin source-default coverage pulls toward 50; none from 60%"],
       ],
       sections: [
         {
@@ -408,7 +408,7 @@ export function columnTooltipsForActiveComponents(
           "Without eligible Value",
           "quality remains in the table; omitted only where Value is plotted",
         ],
-        ["Model coverage", "shared source-default multiplier; full from 60% coverage"],
+        ["Model coverage", "thin source-default coverage pulls toward 50; none from 60%"],
       ],
       sections: [
         {

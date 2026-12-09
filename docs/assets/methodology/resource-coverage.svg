@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 294" role="img" aria-labelledby="title desc">
-<title id="title">One multiplier, read from the source-default variant, scales every effort's own mean</title>
-<desc id="desc">Three reasoning efforts of one base model in rows: max, which is the source-default variant, xhigh, and low. On the left, each effort's own evidence support as a bar between 0 and 100 percent; max has the most and low the least. Only the source-default bar is carried to a small curve of the shared coverage multiplier C, which is zero through 10 percent evidence support and one from 60 percent, and reads a value part of the way up. From that one value, lines fan out to all three rows on the right, where each effort's own mean is drawn as an outline between 0 and 100 and its final score as the filled part: the same fraction of every mean.</desc>
+<title id="title">One multiplier, read from the source-default variant, pulls every effort's own mean toward 50</title>
+<desc id="desc">Three reasoning efforts of one base model in rows: max, which is the source-default variant, xhigh, and low. On the left, each effort's own evidence support as a bar between 0 and 100 percent; max has the most and low the least. Only the source-default bar is carried to a small curve of the shared coverage multiplier C, which is zero through 10 percent evidence support and one from 60 percent, and reads a value part of the way up. From that one value, lines fan out to all three rows on the right, on a scale from 0 to 100 with 50 marked. Each effort's own mean is drawn as an outline running from 50 to the mean, and its final score as the filled part running from 50: the same fraction of every distance. The max and xhigh means lie above 50 and their final scores fall toward it; the low mean lies below 50 and its final score rises toward it.</desc>
 <style>
 text{font-family:"Avenir Next","Segoe UI",Arial,sans-serif;font-size:15px;fill:#202724}
 .num{font-family:"SFMono-Regular","SF Mono",Menlo,Consolas,monospace;font-size:14px}
@@ -34,8 +34,8 @@ text{fill:#f2f3ed}.muted{fill-opacity:.58}
 <defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter><marker id="tip-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ink" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="violet" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="rose" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="amber" d="M0 0L10 5L0 10Z"/></marker><linearGradient id="light" gradientUnits="userSpaceOnUse" x1="350" y1="0" x2="470" y2="0"><stop class="h0" offset="0"/><stop class="h1" offset=".58"/><stop class="h2" offset="1"/></linearGradient><linearGradient id="land" gradientUnits="userSpaceOnUse" x1="0" y1="82" x2="0" y2="162"><stop class="land0" offset="0"/><stop class="land1" offset="1"/></linearGradient></defs>
 <text class="muted" x="40" y="54">Effort</text><text class="muted" x="150" y="54">Evidence support</text><text class="muted" x="342" y="54">Shared multiplier <tspan class="m"><tspan class="mi">C</tspan></tspan></text>
 <rect class="axis" x="540" y="42" width="14" height="14"/><text class="small muted" x="562" y="54">Effort mean</text><rect class="violet" x="652" y="42" width="14" height="14"/><text class="small muted" x="674" y="54">Final score</text>
-<path class="guide" d="M150 100L150 260M310 100L310 260M540 100L540 260M700 100L700 260"/>
-<text class="num small muted" x="150" y="278" text-anchor="middle">0%</text><text class="num small muted" x="310" y="278" text-anchor="middle">100%</text><text class="num small muted" x="540" y="278" text-anchor="middle">0</text><text class="num small muted" x="700" y="278" text-anchor="middle">100</text>
+<path class="guide" d="M150 100L150 260M310 100L310 260M540 100L540 260M700 100L700 260"/><path class="axis" d="M620 100L620 260"/>
+<text class="num small muted" x="150" y="278" text-anchor="middle">0%</text><text class="num small muted" x="310" y="278" text-anchor="middle">100%</text><text class="num small muted" x="540" y="278" text-anchor="middle">0</text><text class="num small muted" x="620" y="278" text-anchor="middle">50</text><text class="num small muted" x="700" y="278" text-anchor="middle">100</text>
 <path class="axis" d="M350 162L470 162"/><path class="grid" d="M350 82L470 82"/>
 <text class="num small muted" x="342" y="166" text-anchor="end">0</text><text class="num small muted" x="342" y="86" text-anchor="end">1</text>
 <path class="axis" d="M362 162L362 167"/><text class="num small muted" x="362" y="182" text-anchor="middle">10%</text><path class="axis" d="M422 162L422 167"/><text class="num small muted" x="422" y="182" text-anchor="middle">60%</text>
@@ -43,16 +43,16 @@ text{fill:#f2f3ed}.muted{fill-opacity:.58}
 <path class="violet-line" d="M206 122L482 122" stroke-width="1.5" stroke-dasharray="0.5 4" stroke-linecap="round" stroke-opacity=".55"/>
 <text class="num" x="40" y="127">max</text>
 <rect class="violet-wash" x="150" y="115" width="56" height="14"/><rect class="violet-line" x="150" y="115" width="56" height="14"/>
-<path class="violet-line" d="M482 122L530 122" stroke-width="1.5" stroke-dasharray="0.5 4" stroke-linecap="round" stroke-opacity=".55"/>
-<rect class="violet" x="540" y="115" width="56" height="14"/><rect class="axis" x="540" y="115" width="112" height="14"/>
+<path class="violet-line" d="M482 122L612 122" stroke-width="1.5" stroke-dasharray="0.5 4" stroke-linecap="round" stroke-opacity=".55"/>
+<rect class="violet" x="620" y="115" width="24" height="14"/><rect class="axis" x="620" y="115" width="48" height="14"/>
 <text class="num" x="40" y="187">xhigh</text>
 <rect class="ink-wash" x="150" y="175" width="40" height="14"/><rect class="axis" x="150" y="175" width="40" height="14"/>
-<path class="violet-line" d="M482 122L530 182" stroke-width="1.5" stroke-dasharray="0.5 4" stroke-linecap="round" stroke-opacity=".55"/>
-<rect class="violet" x="540" y="175" width="44" height="14"/><rect class="axis" x="540" y="175" width="88" height="14"/>
+<path class="violet-line" d="M482 122L612 182" stroke-width="1.5" stroke-dasharray="0.5 4" stroke-linecap="round" stroke-opacity=".55"/>
+<rect class="violet" x="620" y="175" width="12" height="14"/><rect class="axis" x="620" y="175" width="24" height="14"/>
 <text class="num" x="40" y="247">low</text>
 <rect class="ink-wash" x="150" y="235" width="24" height="14"/><rect class="axis" x="150" y="235" width="24" height="14"/>
-<path class="violet-line" d="M482 122L530 242" stroke-width="1.5" stroke-dasharray="0.5 4" stroke-linecap="round" stroke-opacity=".55"/>
-<rect class="violet" x="540" y="235" width="32" height="14"/><rect class="axis" x="540" y="235" width="64" height="14"/>
+<path class="violet-line" d="M482 122L580 242" stroke-width="1.5" stroke-dasharray="0.5 4" stroke-linecap="round" stroke-opacity=".55"/>
+<rect class="violet" x="604" y="235" width="16" height="14"/><rect class="axis" x="588" y="235" width="32" height="14"/>
 <text class="small muted" x="40" y="144">Source default</text>
 <g><circle class="violet halo" cx="392" cy="122" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="392" cy="122" r="5.5"/></g>
 </svg>

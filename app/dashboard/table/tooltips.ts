@@ -90,7 +90,7 @@ const scoreExplanations: Record<
         "At least 4 benchmarks with observed time and quality; estimates do not count.",
       ],
       ["Missing inputs", "Estimated when possible, with reduced evidence support."],
-      ["Coverage", "Full model-coverage multiplier from 60%."],
+      ["Coverage", "Thin model coverage pulls toward 50; none from 60%."],
     ],
   },
   value: {
@@ -99,7 +99,7 @@ const scoreExplanations: Record<
       ["Comparison", "Quality-matched task costs; weak peer support moves toward neutral 50."],
       ["Eligibility", "At least 4 benchmarks with observed cost and quality."],
       ["Missing inputs", "Estimated when possible, with reduced evidence support."],
-      ["Coverage", "Full model-coverage multiplier from 60%."],
+      ["Coverage", "Thin model coverage pulls toward 50; none from 60%."],
     ],
   },
 };

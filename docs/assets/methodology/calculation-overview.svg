@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 288" role="img" aria-labelledby="title desc">
 <title id="title">Two paths from observed results to four scores, with capability feeding the resource path twice</title>
-<desc id="desc">Observed results split into two tracks that run left to right. The upper track has four steps, normalize, adjust for tokens, combine and discount, and ends in Intelligence and Agentic. The lower track has four steps, find peers, compare, score, and combine and discount, and ends in Speed and Value. Two arrows run from the upper track down to the lower one: from the first step, where benchmark results set each model's similar-quality peers, and from the last step, where final capability scores set the price reading. Both tracks pass an inclusion line before the four scores.</desc>
+<desc id="desc">Observed results split into two tracks that run left to right. The upper track has four steps, normalize, adjust for tokens, combine and discount, and ends in Intelligence and Agentic. The lower track has four steps, find peers, compare, score, and combine and pull toward 50, and ends in Speed and Value. Two arrows run from the upper track down to the lower one: from the first step, where benchmark results set each model's similar-quality peers, and from the last step, where final capability scores set the price reading. Both tracks pass an inclusion line before the four scores.</desc>
 <style>
 text{font-family:"Avenir Next","Segoe UI",Arial,sans-serif;font-size:15px;fill:#202724}
 .num{font-family:"SFMono-Regular","SF Mono",Menlo,Consolas,monospace;font-size:14px}
@@ -64,7 +64,7 @@ text{fill:#f2f3ed}.muted{fill-opacity:.58}
 <text x="214" y="262" text-anchor="middle">Find peers</text>
 <text x="324" y="262" text-anchor="middle">Compare</text>
 <text x="434" y="262" text-anchor="middle">Score</text>
-<text x="544" y="262" text-anchor="middle">Combine, discount</text>
+<text x="544" y="262" text-anchor="middle">Combine,</text><text x="544" y="281" text-anchor="middle">pull to 50</text>
 <text x="108" y="156" text-anchor="end">Observed</text><text x="108" y="175" text-anchor="end">results</text>
 <text x="227" y="165">Results set peers</text>
 <text x="531" y="165" text-anchor="end">Scores set price</text>

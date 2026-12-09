@@ -370,7 +370,7 @@ const tokenProxySpeedModels = attachFinalScores(
   ],
   STAGE_CONFIG.scoring,
 );
-assertClose(tokenProxySpeedModels[0]?.scores.speed_score, 61.1111);
+assertClose(tokenProxySpeedModels[0]?.scores.speed_score, 65);
 assertClose(tokenProxySpeedModels[1]?.scores.speed_score, 50);
 
 const latencySpeedModels = attachFinalScores(
@@ -743,12 +743,12 @@ const directResourceScoredModels = attachFinalScores(
   ],
   STAGE_CONFIG.scoring,
 );
-assertClose(directResourceScoredModels[0]?.scores.value_score, 58.8235);
-assertClose(directResourceScoredModels[1]?.scores.value_score, 58.8235);
-assertClose(directResourceScoredModels[2]?.scores.value_score, 58.8235);
-assertClose(directResourceScoredModels[0]?.scores.speed_score, 61.1111);
-assertClose(directResourceScoredModels[1]?.scores.speed_score, 61.1111);
-assertClose(directResourceScoredModels[2]?.scores.speed_score, 61.1111);
+assertClose(directResourceScoredModels[0]?.scores.value_score, 65);
+assertClose(directResourceScoredModels[1]?.scores.value_score, 65);
+assertClose(directResourceScoredModels[2]?.scores.value_score, 65);
+assertClose(directResourceScoredModels[0]?.scores.speed_score, 65);
+assertClose(directResourceScoredModels[1]?.scores.speed_score, 65);
+assertClose(directResourceScoredModels[2]?.scores.speed_score, 65);
 
 const separatedResourceConfig = {
   ...STAGE_CONFIG.scoring,
@@ -1023,7 +1023,7 @@ const sparseResourceCoverageModels = attachFinalScores(
   STAGE_CONFIG.scoring,
 );
 assertClose(sparseResourceCoverageModels[0]?.scores.value_score, 50);
-assertClose(sparseResourceCoverageModels[1]?.scores.value_score, 8.7704);
+assertClose(sparseResourceCoverageModels[1]?.scores.value_score, 50);
 assertClose(sparseResourceCoverageModels[0]?.confidence.value, 0.7);
 assertClose(sparseResourceCoverageModels[1]?.confidence.value, 7 / 30);
 
@@ -1151,16 +1151,17 @@ for (const index of [0, 2, 3, 4, 5]) {
   );
 }
 
+// The variants under test spend half what their peers do, so a score holds its distance from neutral 50 only where the shared coverage is full.
 const defaultCoverageModels = [
-  siblingCostModel("test/pooled", "Pooled", "max", [1, 1, 1, 1, 1], 0.5),
-  siblingCostModel("test/pooled", "Pooled", "low", [1, null, null, null, null], 0.5),
+  siblingCostModel("test/pooled", "Pooled", "max", [0.5, 0.5, 0.5, 0.5, 0.5], 0.5),
+  siblingCostModel("test/pooled", "Pooled", "low", [0.5, null, null, null, null], 0.5),
   siblingCostModel("test/coverage-peer-a", "Coverage Peer A", null, [1, 1, 1, 1, 1], 0.5),
   siblingCostModel("test/coverage-peer-b", "Coverage Peer B", null, [1, 1, 1, 1, 1], 0.5),
   siblingCostModel("test/coverage-peer-c", "Coverage Peer C", null, [1, 1, 1, 1, 1], 0.5),
 ];
 const defaultCoverageScores = attachFinalScores(defaultCoverageModels, siblingCostConfig);
-assertClose(defaultCoverageScores[1]?.scores.speed_score, 50);
-assertClose(defaultCoverageScores[1]?.scores.value_score, 50);
+assertEqual((defaultCoverageScores[1]?.scores.speed_score ?? 0) > 90, true);
+assertEqual((defaultCoverageScores[1]?.scores.value_score ?? 0) > 90, true);
 assertClose(defaultCoverageScores[1]?.confidence.speed, 0.14);
 assertClose(defaultCoverageScores[1]?.confidence.value, 0.14);
 const detachedCoverageScores = attachFinalScores(
@@ -1169,28 +1170,28 @@ const detachedCoverageScores = attachFinalScores(
   ),
   siblingCostConfig,
 );
-assertEqual((detachedCoverageScores[1]?.scores.speed_score ?? 100) < 5, true);
-assertEqual((detachedCoverageScores[1]?.scores.value_score ?? 100) < 5, true);
+assertEqual(Math.abs((detachedCoverageScores[1]?.scores.speed_score ?? 0) - 50) < 2, true);
+assertEqual(Math.abs((detachedCoverageScores[1]?.scores.value_score ?? 0) - 50) < 2, true);
 
 const sparseDefaultCoverageModels = [
   siblingCostModel(
     "test/default-sparse",
     "Default Sparse",
     "max",
-    [1, null, null, null, null],
+    [0.5, null, null, null, null],
     0.5,
   ),
-  siblingCostModel("test/default-sparse", "Default Sparse", "low", [null, 1, 1, 1, 1], 0.5),
+  siblingCostModel("test/default-sparse", "Default Sparse", "low", [null, 0.5, 0.5, 0.5, 0.5], 0.5),
   ...defaultCoverageModels.slice(2),
 ];
 const sparseDefaultCoverageScores = attachFinalScores(
   sparseDefaultCoverageModels,
   siblingCostConfig,
 );
-assertEqual((sparseDefaultCoverageScores[0]?.scores.speed_score ?? 100) < 5, true);
-assertEqual((sparseDefaultCoverageScores[1]?.scores.speed_score ?? 100) < 5, true);
-assertEqual((sparseDefaultCoverageScores[0]?.scores.value_score ?? 100) < 5, true);
-assertEqual((sparseDefaultCoverageScores[1]?.scores.value_score ?? 100) < 5, true);
+for (const model of sparseDefaultCoverageScores.slice(0, 2)) {
+  assertEqual(Math.abs((model.scores.speed_score ?? 0) - 50) < 2, true);
+  assertEqual(Math.abs((model.scores.value_score ?? 0) - 50) < 2, true);
+}
 // The variant that holds the model-wide results sets the shared coverage, even below a sibling's effort.
 const markedDefaultCoverageScores = attachFinalScores(
   sparseDefaultCoverageModels.map((model, index) =>
@@ -1198,8 +1199,8 @@ const markedDefaultCoverageScores = attachFinalScores(
   ),
   siblingCostConfig,
 );
-assertEqual((markedDefaultCoverageScores[0]?.scores.value_score ?? 0) > 40, true);
-assertEqual((markedDefaultCoverageScores[1]?.scores.value_score ?? 0) > 40, true);
+assertEqual((markedDefaultCoverageScores[0]?.scores.value_score ?? 0) > 90, true);
+assertEqual((markedDefaultCoverageScores[1]?.scores.value_score ?? 0) > 90, true);
 
 const resourceModelVariants = [resourceModel("b", 2, "low"), resourceModel("b", 4, "high")];
 const resourceComparisonModel = resourceModel("c", 3);

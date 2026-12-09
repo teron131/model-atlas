@@ -1,4 +1,4 @@
-/** Final scoring adds Speed and Value to the quality scores from provider telemetry and quality-adjusted task resources, scaled by coverage, with each score's evidence share as its evidence support. */
+/** Final scoring adds Speed and Value to the quality scores from provider telemetry and quality-adjusted task resources, combined at fixed bucket shares and pulled toward neutral 50 where coverage is thin, with each score's evidence share as its evidence support. */
 
 import { benchmarkValue } from "../../benchmarks/registry";
 import { RESOURCE_SCORE_BUCKET_WEIGHTS, type ScoringConfig } from "../../config/stage";
@@ -21,7 +21,11 @@ import {
   type TaskResourceKind,
 } from "./imputation";
 import { coverageMultiplier } from "./normalization";
-import { modelBalancedMinMaxScores, qualityLocalResourceScores } from "./resource-efficiency";
+import {
+  modelBalancedMinMaxScores,
+  qualityLocalResourceScores,
+  towardNeutral,
+} from "./resource-efficiency";
 import { separatedBenchmarkResourceEvidence } from "./resource-metrics";
 
 type WeightedSignal = {
@@ -210,27 +214,40 @@ function resourceScores(
     RESOURCE_SCORE_BUCKET_WEIGHTS.benchmark,
     benchmarkEvidence.benchmarkKeys.length,
   );
-  const signalsByModel = models.map((_, index) => [
-    ...nonBenchmarkScores.map((scores) => ({
+  const bucketsByModel = models.map((_, index) => ({
+    nonBenchmark: nonBenchmarkScores.map((scores) => ({
       value: scores[index] ?? null,
       weight: nonBenchmarkComponentWeight,
     })),
-    ...(benchmarkEvidence.signalsByModel[index] ?? []).map((signal) => ({
+    benchmark: (benchmarkEvidence.signalsByModel[index] ?? []).map((signal) => ({
       ...signal,
       weight: signal.weight * benchmarkComponentWeight,
     })),
+  }));
+  const signalsByModel = bucketsByModel.map(({ nonBenchmark, benchmark }) => [
+    ...nonBenchmark,
+    ...benchmark,
   ]);
   const totalWeight =
     nonBenchmarkComponentWeight * nonBenchmarkScores.length +
     benchmarkComponentWeight * benchmarkEvidence.benchmarkKeys.length;
-  const estimates = signalsByModel.map((signals) => weightedMeanOfFinite(signals));
+  // Each bucket keeps its share however many of its inputs a variant has: one weighted mean over every input would hand the benchmark share of unmeasured benchmarks to provider speed or price, which then decide a thinly measured variant's score.
+  const estimates = bucketsByModel.map(({ nonBenchmark, benchmark }) =>
+    weightedMeanOfFinite([
+      { value: weightedMeanOfFinite(benchmark), weight: RESOURCE_SCORE_BUCKET_WEIGHTS.benchmark },
+      {
+        value: weightedMeanOfFinite(nonBenchmark),
+        weight: RESOURCE_SCORE_BUCKET_WEIGHTS.nonBenchmark,
+      },
+    ]),
+  );
   const coverageMultipliers = defaultVariantCoverageMultipliers(
     models,
     signalsByModel,
     totalWeight,
   );
   const scores = estimates.map((estimate, index) =>
-    estimate == null ? null : estimate * (coverageMultipliers[index] ?? 0),
+    estimate == null ? null : towardNeutral(estimate, coverageMultipliers[index] ?? 0),
   );
   const evidenceShares = signalsByModel.map((signals, index) =>
     evidenceShare(signals, totalWeight, scores[index] ?? null),

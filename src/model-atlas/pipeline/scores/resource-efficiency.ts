@@ -18,6 +18,8 @@ const RESOURCE_QUALITY_SIGMA = 0.5;
 const MIN_QUALITY_RANGE_SHARE = 0.35;
 const RESOURCE_TAIL_SHARE = 0.025;
 const FULL_RESOURCE_SUPPORT = 3;
+/** The score that claims neither efficiency nor waste; weak evidence moves a resource score toward it, never toward 0, which would read as the slowest or costliest. */
+const NEUTRAL_RESOURCE_SCORE = 50;
 
 type QualityResourcePoint = {
   modelKey: string;
@@ -342,14 +344,19 @@ function resourceScore(
     return null;
   }
   if (!scale.hasMeaningfulSpread) {
-    return 50;
+    return NEUTRAL_RESOURCE_SCORE;
   }
   const supportedResidual = peerSupport > 0 ? residual : null;
   const hybridScore = meanOfFinite([
     scale.minMaxScore(supportedResidual),
     scale.percentileScore(supportedResidual),
   ]);
-  return 50 + peerSupport * ((hybridScore ?? 50) - 50);
+  return towardNeutral(hybridScore ?? NEUTRAL_RESOURCE_SCORE, peerSupport);
+}
+
+/** Keep `support` (0–1) of a score's distance from neutral 50: full support leaves the score unchanged, none returns 50. */
+export function towardNeutral(score: number, support: number): number {
+  return NEUTRAL_RESOURCE_SCORE + support * (score - NEUTRAL_RESOURCE_SCORE);
 }
 
 /** Map residuals to a neutral-one multiplier using the original weighted resource MAD and comparison support. */
