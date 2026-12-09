@@ -104,7 +104,7 @@ $$
 M^{\text{tok}}_{m,b}\leftarrow1+f^{\text{res}}\left(M^{\text{tok}}_{m,b}-1\right).
 $$
 
-The arrow replaces the multiplier with the discounted one. Observed tokens skip this step. Token estimates and their evidence factors come from the same [effort ratios](imputation.md#resources-across-reasoning-efforts) and [broader evidence](imputation.md#resources-from-broader-evidence), as for cost and time, separately for total and output-only tokens.
+The arrow replaces the multiplier with the discounted one. Observed tokens skip this step. Token estimates and their evidence factors come from the same [broader evidence](imputation.md#resources-from-broader-evidence) and [effort ratios](imputation.md#resources-across-reasoning-efforts), as for cost and time, separately for total and output-only tokens.
 
 ![Peer support scales the adjustment; observed tokens need no additional evidence discount.](../assets/methodology/agentic-token-modifier.svg)
 

@@ -95,7 +95,7 @@ Each benchmark has weight $w_b=1$. Where a benchmark's sources keep their resour
 
 Cost uses observed cost per task and time uses reported seconds. Tokens require an input and output count or a reported total; output tokens alone never stand in for the total. Derived runtime is not included.
 
-A model's reasoning efforts are often measured on different benchmarks, so summarizing each effort over only its own would let a higher effort read lower purely because its benchmarks differ. Where scoring [estimated an amount](imputation.md#in-relative-task-resources) the variant lacks, the variant's weighted median $\rho_m$ also includes that estimate, at a reduced weight. Estimates never enter the benchmark medians $\tilde R_b$, and the count of measured benchmarks shown with a ratio leaves them out.
+A model's reasoning efforts are often measured on different benchmarks, so summarizing each effort over only its own would let a higher effort read lower purely because its benchmarks differ. Where scoring [estimated an amount](imputation.md#resource-estimates-in-relative-task-resources) the variant lacks, the variant's weighted median $\rho_m$ also includes that estimate, at a reduced weight. Estimates never enter the benchmark medians $\tilde R_b$, and the count of measured benchmarks shown with a ratio leaves them out.
 
 These ratios ignore quality, so they feed neither :score[Speed] nor :score[Value]. A model's summarized ratio need not center on 1× even though every benchmark's median does, because models run different benchmarks.
 
@@ -112,6 +112,24 @@ A benchmark enters a model's common set only when every variant of that model ha
 An aggregate index in the set, whether selected or included automatically, narrows the comparison: when at least one of a model's variants has such an index with both quality and the resource observed, only the variants that have one are compared, and the model's other variants are left out of the chart. The Common evidence details under the chart report how many were left out.
 
 A single selected benchmark is plotted in its own units, except ALE-Bench, which is shown on the normalized 0–100 scale. Each model has its own common set, so the distance between two models is not a comparison on identical benchmarks. The chart never smooths results or forces quality to rise with effort.
+
+## Effort Chart
+
+The Effort chart sets a model's reasoning efforts side by side. It takes the ten base models with the highest :score[Intelligence] at their strongest variant, and any model its find field brings in, and draws one bar per variant from zero: its :score[Intelligence], its :score[Agentic], or its relative cost, time, or tokens. A model without a value for the chosen measure gives its place to the next, and the variants follow the dashboard's reasoning-effort filters.
+
+The bars read the values of the table's Expanded rows. A variant's relative resources therefore summarize its own benchmarks, not a [common set](#common-evidence), so efforts measured on different benchmarks can differ partly for that reason; the [estimates included in relative task resources](imputation.md#resource-estimates-in-relative-task-resources) narrow that difference without removing it.
+
+## Spectra Chart
+
+Spectra shows each model's standing in every [domain](../benchmarks.md#domains). A result's place on a benchmark is its position between the lowest and highest result on it among all listed models, whatever the dashboard's filters show, so the best result sits at the top whatever the benchmark's units. A model's standing in a domain is the weighted mean of its places on the domain's benchmarks, frontier and baseline alike, each weighted by the benchmark's share in that domain. The results are those the Collapsed rows show, including a result taken from another effort of the same model; estimates and aggregate indexes take no part.
+
+A standing rests only on the benchmarks the model has. A model is ranked in a domain only when its results cover at least half of the domain's benchmark weight, and the three highest ranked models are named above the domain. A model below that share is still plotted, dimmer and unranked.
+
+## Duels Chart
+
+Duels ranks models by head-to-head contests. It takes the ten base models with the highest :score[Intelligence], and any its find field brings in, as their Collapsed rows show them. Two models duel when they both have results on at least five frontier benchmarks with an Intelligence allocation, and the model with the better result on more of those benchmarks wins; equal results decide nothing. The models are ranked by duels won, with a drawn duel counting half, and :score[Intelligence] breaks ties.
+
+A duel counts benchmarks won, not by how much, so its order can differ from the [shared-benchmark comparison](intelligence-agentic.md#shared-benchmark-comparisons-for-intelligence) inside :score[Intelligence], which weighs the size of each gap.
 
 ## Parameter Choices
 

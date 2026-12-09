@@ -10,8 +10,8 @@ Four kinds of estimate fill a missing benchmark result or resource amount, and e
 | --- | --- | --- |
 | Benchmark result across reasoning efforts | The same model's observed result on that benchmark at another effort | Fills the missing contribution to the benchmark mean. Adds no evidence support of its own; an estimate from other benchmarks for the same benchmark still supplies its evidence factor. |
 | Benchmark result from other benchmarks | The variant's standing on its other benchmarks | Supplies quality for resource comparisons and discounted evidence support. Does not enter the benchmark mean. |
-| Resource across reasoning efforts | The same model's observed resource at another effort | Supplies a discounted resource input, only when broader evidence gives no estimate. |
 | Resource from broader evidence | How other models' resources change between the same two efforts | Supplies a discounted resource input. |
+| Resource across reasoning efforts | The same model's observed resource at another effort | Supplies a discounted resource input, only when broader evidence gives no estimate. |
 
 The first two differ for a reason. An estimate carried across efforts starts from the same model's observed result on the missing benchmark, so it brings new information about that benchmark and can stand in the benchmark mean. It adds no evidence support, so filling a gap this way changes the score without making the variant count as better covered. An estimate from other benchmarks is derived from the variant's performance elsewhere; putting it in the mean would count the same performance twice. Its held-out validation does show how predictable the missing result is, and that earns partial evidence support. These roles are scoring-policy choices; validation alone does not dictate them.
 
@@ -96,59 +96,11 @@ Each base model is withheld in turn, with all its efforts, and its observed resu
 
 An accepted estimate's [evidence factor](intelligence-agentic.md#evidence-support-and-score-retention) is set by its prediction error and by the share of the variant's other benchmarks that are observed. For a benchmark, the factor counts toward evidence support and score retention, and it discounts the resource comparisons that use the estimate as quality. An estimated aggregate index adds evidence support but no weight toward retention: [score retention](intelligence-agentic.md#score-retention) counts an index by the number of benchmarks it stands for, and only an observed index has that count.
 
-## Resources Across Reasoning Efforts
-
-A missing cost, runtime, or token amount is estimated from the same model's observed amount at another reasoning effort, multiplied by the typical ratio between the two efforts on the benchmarks where both are measured. The estimate assumes that ratio is stable across benchmarks. Held-out validation checks whether the model's own measurements support the assumption. It fills a gap only where the estimate from [broader evidence](#resources-from-broader-evidence) is missing or rejected.
-
-Cost, runtime, total tokens, and output tokens each have their own ratios. Cost and runtime per task feed :score[Value] and :score[Speed]. Total and output tokens feed the [token-efficiency adjustment](intelligence-agentic.md#agentic-token-efficiency) of :score[Agentic]. Output tokens, divided by served throughput, also give a runtime where a benchmark reports none, as in [Resources per Task](speed-value.md#resources-per-task), and runtime here includes that derived time.
-
-The amounts are those of individual benchmarks. An aggregate index's cost and runtime are averages across its benchmarks, so they are excluded. The one index amount that takes part is the Artificial Analysis Intelligence Index's tokens per task, which count as one paired entry among the token ratios. Variants without a named reasoning effort take no part.
-
-### Estimating the Effort Ratio
-
-The reference effort is another effort of the same model that has the amount on the missing benchmark and a ratio that passes the check in the next section. Among several, the effort nearest the target is preferred, and the higher evidence factor breaks ties.
-
-For a resource observed on benchmark $b'$ at both efforts, $\rho_{b'}=R^{\text{target}}_{b'}/R^{\text{ref}}_{b'}$ is the ratio of the target effort's amount to the reference effort's. At least three benchmarks with both amounts are required. The ratio applied is the [median](operations.md#weighted-median-and-quantiles) across all of them, taken in logarithms. The estimate for the missing benchmark $b$ multiplies the reference effort's observed amount there, $R^{\text{ref}}_b$, by that ratio:
-
-$$
-\hat R^{\text{target}}_b=R^{\text{ref}}_b\exp\bigl(\operatorname{median}_{b'\ne b}\ln\rho_{b'}\bigr).
-$$
-
-![Illustrative cost per task at medium and high effort; the median ratio across benchmarks with paired measurements fills the missing high-effort cost.](../assets/methodology/resource-effort-ratio.svg)
-
-### Checking the Errors
-
-A ratio is applied only after it predicts the model's own measurements well enough. Each benchmark with both amounts is withheld in turn and takes the place of $b$ in the formula above, so its target amount is predicted from the median log ratio of the others.
-
-Validation measures both the error in the amount and its effect on the score. For each withheld benchmark, $S^{\text{res}}_b$ and $\hat S^{\text{res}}_b$ are the [resource efficiency scores](speed-value.md#resource-efficiency-score) of the observed and predicted amounts. The two median absolute errors are:
-
-$$
-e^{\text{log}}=\operatorname{median}_b\left|\ln\frac{\hat R^{\text{target}}_b}{R^{\text{target}}_b}\right|,
-\qquad
-e^{\text{score}}=\operatorname{median}_b\left|\hat S^{\text{res}}_b-S^{\text{res}}_b\right|.
-$$
-
-The evidence factor $f^{\text{res}}$ is the smaller of two discounts, each clamped to 0–1, which reach zero at a log error of $\ln 2$, a factor of two, and at a score error of 25 points:
-
-$$
-f^{\text{res}}=\min\left(1-\frac{e^{\text{log}}}{\ln2},\ 1-\frac{e^{\text{score}}}{25}\right).
-$$
-
-The ratio is rejected when $f^{\text{res}}$ is below 0.2 or when fewer than three withheld scores can be compared. A lower floor admits estimates that pull :score[Speed] and :score[Value] away from what the measured amounts would give, and a higher one leaves too many gaps unfilled.
-
-When the quality the resource is compared at is also an estimate, that estimate's [evidence factor](intelligence-agentic.md#evidence-factors) multiplies $f^{\text{res}}$.
-
-### In Relative Task Resources
-
-[Relative task resources](leaderboard-rules.md#relative-task-resources) describe resource use without scoring it, and they fill a variant's missing amounts with the estimates scoring makes: the cost and runtime behind :score[Speed] and :score[Value] and the total tokens behind :score[Agentic], whether from the model's own ratio or from [broader evidence](#resources-from-broader-evidence). A model's efforts are often measured on different benchmarks, so these estimates let its efforts be summarized over more of the same benchmarks.
-
-Scoring estimates an amount only where it compares the variant's resource at a quality, so a benchmark receives an estimate only where the variant has an observed or estimated result on it. An estimate counts in the variant's weighted median with the weight a measured amount would have, multiplied by its evidence factor $f^{\text{res}}$, and never on a benchmark where the row has a measured amount. The table prints estimated amounts in italic, and a Collapsed row takes the estimates of the variant it shows.
-
 ## Resources from Broader Evidence
 
-A missing amount is estimated first from other models that make the same change of reasoning effort on the same benchmark. In held-out checks, how much more a higher effort uses depends more on the benchmark than on the model, so this estimate predicts withheld amounts and the :score[Speed] and :score[Value] built on them more closely than a ratio from the model's own measurements. The estimate is then moved, one step at a time, toward what the same lab, the lab's nearby releases, and the target model's other benchmarks show. Evidence closer to the model is more relevant but scarcer, so each step moves only as far as its evidence supports.
+A missing cost, runtime, or token amount is estimated first from other models that make the same change of reasoning effort on the same benchmark. In held-out checks, how much more a higher effort uses depends more on the benchmark than on the model, so this estimate predicts withheld amounts and the :score[Speed] and :score[Value] built on them more closely than a ratio from the model's own measurements. The estimate is then moved, one step at a time, toward what the same lab, the lab's nearby releases, and the target model's other benchmarks show. Evidence closer to the model is more relevant but scarcer, so each step moves only as far as its evidence supports.
 
-Cost, runtime, total tokens, and output tokens each use their own observations and ratios, and an aggregate index's token estimate starts from other models' tokens on that same index. Runtime from broader evidence requires reported seconds paired with observed quality; time derived from throughput cannot supply it.
+Cost and runtime per task feed :score[Value] and :score[Speed], and total and output tokens feed the [token-efficiency adjustment](intelligence-agentic.md#agentic-token-efficiency) of :score[Agentic]. Each of the four amounts uses its own observations and ratios, and an aggregate index's token estimate starts from other models' tokens on that same index. Runtime from broader evidence requires reported seconds paired with observed quality; time derived from throughput cannot supply it.
 
 ### Chain of Steps
 
@@ -215,7 +167,55 @@ $$
 f^{\text{res}}=\max\left(0,\ 1-\frac{s_b}{\ln 2}\right).
 $$
 
-The number of other base models adds no further discount, because discounting estimates behind few models moves :score[Speed] and :score[Value] further from what the measured amounts would give. A factor below 0.2, the same floor as for ratios from the model's own measurements, or a non-finite amount leaves the value missing.
+The number of other base models adds no further discount, because discounting estimates behind few models moves :score[Speed] and :score[Value] further from what the measured amounts would give. A factor below 0.2, the floor that also applies to [ratios from the model's own measurements](#checking-the-errors), or a non-finite amount leaves the value missing.
+
+## Resources Across Reasoning Efforts
+
+Where [broader evidence](#resources-from-broader-evidence) gives no estimate or its estimate is rejected, a missing amount is estimated from the same model's observed amount at another reasoning effort, multiplied by the typical ratio between the two efforts on the benchmarks where both are measured. The estimate assumes that ratio is stable across benchmarks, and held-out validation checks whether the model's own measurements support the assumption.
+
+Cost, runtime, total tokens, and output tokens each have their own ratios. Output tokens, divided by served throughput, also give a runtime where a benchmark reports none, as in [Resources per Task](speed-value.md#resources-per-task), and runtime here includes that derived time.
+
+The amounts are those of individual benchmarks. An aggregate index's cost and runtime are averages across its benchmarks, so they are excluded. The one index amount that takes part is the Artificial Analysis Intelligence Index's tokens per task, which count as one paired entry among the token ratios. Variants without a named reasoning effort take no part.
+
+### Estimating the Effort Ratio
+
+The reference effort is another effort of the same model that has the amount on the missing benchmark and a ratio that passes the check in the next section. Among several, the effort nearest the target is preferred, and the higher evidence factor breaks ties.
+
+For a resource observed on benchmark $b'$ at both efforts, $\rho_{b'}=R^{\text{target}}_{b'}/R^{\text{ref}}_{b'}$ is the ratio of the target effort's amount to the reference effort's. At least three benchmarks with both amounts are required. The ratio applied is the [median](operations.md#weighted-median-and-quantiles) across all of them, taken in logarithms. The estimate for the missing benchmark $b$ multiplies the reference effort's observed amount there, $R^{\text{ref}}_b$, by that ratio:
+
+$$
+\hat R^{\text{target}}_b=R^{\text{ref}}_b\exp\bigl(\operatorname{median}_{b'\ne b}\ln\rho_{b'}\bigr).
+$$
+
+![Illustrative cost per task at medium and high effort; the median ratio across benchmarks with paired measurements fills the missing high-effort cost.](../assets/methodology/resource-effort-ratio.svg)
+
+### Checking the Errors
+
+A ratio is applied only after it predicts the model's own measurements well enough. Each benchmark with both amounts is withheld in turn and takes the place of $b$ in the formula above, so its target amount is predicted from the median log ratio of the others.
+
+Validation measures both the error in the amount and its effect on the score. For each withheld benchmark, $S^{\text{res}}_b$ and $\hat S^{\text{res}}_b$ are the [resource efficiency scores](speed-value.md#resource-efficiency-score) of the observed and predicted amounts. The two median absolute errors are:
+
+$$
+e^{\text{log}}=\operatorname{median}_b\left|\ln\frac{\hat R^{\text{target}}_b}{R^{\text{target}}_b}\right|,
+\qquad
+e^{\text{score}}=\operatorname{median}_b\left|\hat S^{\text{res}}_b-S^{\text{res}}_b\right|.
+$$
+
+The evidence factor $f^{\text{res}}$ is the smaller of two discounts, each clamped to 0–1, which reach zero at a log error of $\ln 2$, a factor of two, and at a score error of 25 points:
+
+$$
+f^{\text{res}}=\min\left(1-\frac{e^{\text{log}}}{\ln2},\ 1-\frac{e^{\text{score}}}{25}\right).
+$$
+
+The ratio is rejected when $f^{\text{res}}$ is below 0.2 or when fewer than three withheld scores can be compared. A lower floor admits estimates that pull :score[Speed] and :score[Value] away from what the measured amounts would give, and a higher one leaves too many gaps unfilled.
+
+When the quality the resource is compared at is also an estimate, that estimate's [evidence factor](intelligence-agentic.md#evidence-factors) multiplies $f^{\text{res}}$.
+
+## Resource Estimates in Relative Task Resources
+
+[Relative task resources](leaderboard-rules.md#relative-task-resources) describe resource use without scoring it, and they fill a variant's missing amounts with the estimates scoring makes: the cost and runtime behind :score[Speed] and :score[Value] and the total tokens behind :score[Agentic], whether from the model's own ratio or from [broader evidence](#resources-from-broader-evidence). A model's efforts are often measured on different benchmarks, so these estimates let its efforts be summarized over more of the same benchmarks.
+
+Scoring estimates an amount only where it compares the variant's resource at a quality, so a benchmark receives an estimate only where the variant has an observed or estimated result on it. An estimate counts in the variant's weighted median with the weight a measured amount would have, multiplied by its evidence factor $f^{\text{res}}$, and never on a benchmark where the row has a measured amount. The table prints estimated amounts in italic, and a Collapsed row takes the estimates of the variant it shows.
 
 ## Parameter Choices
 
@@ -224,17 +224,17 @@ These values are scoring-policy choices, not fitted claims about model behavior.
 | Parameter | Value | Why it exists |
 | --- | ---: | --- |
 | Shared benchmarks for an estimate across efforts | 3 | Requires benchmarks observed at both efforts of the same base model; indexes and estimates do not count. |
+| Base models checked for a shown estimate across efforts | 8 | Keeps the typical miss of a shown estimate from resting on one or two models. |
+| Largest typical miss for a shown estimate across efforts | 5 points | Shows an estimate as a result only where held-out estimates typically miss by less than neighbouring efforts differ; scoring still uses every estimate. |
 | Other observed benchmarks required | 3 | Requires a broader basis than one or two results. |
 | Reference base models for an estimate from other benchmarks | 3 | Requires the standing to be read against more than one or two models. |
 | Withheld base models for estimates from other benchmarks | 4 | Requires independent evidence beyond the minimum reference set. |
 | Maximum normalized error | 25 points | Refuses a predictor whose typical held-out error is too large to be useful; the evidence factor reaches zero at this boundary. |
-| Paired benchmarks for a resource ratio across efforts | 3 | Prevents one or two benchmarks from defining a ratio between efforts. |
-| Resource ratio log-error scale | $\ln 2$ | The evidence factor reaches zero at a typical held-out miss of a factor of two. |
-| Resource ratio score-error scale | 25 points | The evidence factor reaches zero at a typical resource efficiency score error of 25 points. |
-| Base models checked for a shown estimate across efforts | 8 | Keeps the typical miss of a shown estimate from resting on one or two models. |
-| Largest typical miss for a shown estimate across efforts | 5 points | Shows an estimate as a result only where held-out estimates typically miss by less than neighbouring efforts differ; scoring still uses every estimate. |
-| Minimum resource evidence factor | 0.2 | Leaves out estimates whose held-out checks or agreement among other models are weak; a higher floor leaves too many gaps unfilled. |
 | Broader evidence: other base models | 2 | Requires the same change of effort on the same benchmark from more than one other model. |
 | Broader evidence: release width | 60 days | Gives nearby releases more influence without a hard date cutoff. |
 | Broader evidence: disagreement ceiling | $\ln 2$ | Gives no evidence once the other models' ratios typically differ from the estimate by a factor of two. |
 | Broader evidence: half-distance amounts | 16 for the same lab; 4 for nearby releases and the target model | Limits a noisy same-lab step and discounts sparse steps without tuning per model. |
+| Paired benchmarks for a resource ratio across efforts | 3 | Prevents one or two benchmarks from defining a ratio between efforts. |
+| Resource ratio log-error scale | $\ln 2$ | The evidence factor reaches zero at a typical held-out miss of a factor of two. |
+| Resource ratio score-error scale | 25 points | The evidence factor reaches zero at a typical resource efficiency score error of 25 points. |
+| Minimum resource evidence factor | 0.2 | Leaves out estimates whose held-out checks or agreement among other models are weak; a higher floor leaves too many gaps unfilled. |

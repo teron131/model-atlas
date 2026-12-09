@@ -32,7 +32,7 @@ A model's position on the reference scale is calculated again at every refresh i
 >
 > 4. **[Combine the evidence](calculation.md#combine-the-evidence)**
 >
->    Place each variant at one [weighted mean](../methodology/operations.md#weighted-mean) of its converted benchmark and index results, with each index weighted by its remaining [represented breadth](../methodology/intelligence-agentic.md#represented-breadth-and-overlap), the number of benchmarks it stands for less those already counted.
+>    Place each variant at one [weighted mean](../methodology/operations.md#weighted-mean) of its converted benchmark and index results, with each index weighted by its remaining [represented breadth](../methodology/intelligence-agentic.md#represented-breadth-and-overlap), the number of benchmarks it stands for less its overlap with results already counted.
 >
 > 5. **[Apply the dated-successor assumption](calculation.md#apply-the-dated-successor-assumption)**
 >
@@ -59,7 +59,7 @@ The Timeline's evidence support says how much evidence backs a position and deci
 - A share from the [represented breadth](../methodology/intelligence-agentic.md#represented-breadth-and-overlap) of one index that places the model.
 - For an index the model was observed on whose components are known, the share of those components' base weight that the model itself has results on. This applies when the model has results on at least three of them.
 
-A count or breadth becomes a share along the [smoothstep curve](../methodology/operations.md#smoothstep): zero up to 0.8 benchmarks, rising to 100% at eight. The Timeline's evidence support takes no part in the position itself.
+A count or breadth becomes a share along the [smoothstep curve](../methodology/operations.md#smoothstep): zero up to 0.85 benchmarks, rising to 100% at 8.5, the median represented breadth of the aggregate indexes with fixed baskets. The Timeline's evidence support takes no part in the position itself.
 
 The frontier is the run of record-high scores in release order. Only a model with at least 60% Timeline evidence support can set a record, and a supported model that equals the standing record at the readout's one-decimal precision also sits on the frontier.
 
@@ -70,6 +70,12 @@ One representative variant stands for each base model, chosen by the first rule 
 1. When the leaderboard lists any placed variant of the base model, the representative is the listed variant with the highest :score[Intelligence]. The chart and the table then name the same reasoning effort, and a sparsely measured effort the leaderboard leaves out cannot stand for the model.
 2. Otherwise, when any placed variant appears in the latest refresh, it is the one of those with the highest Intelligence Index score.
 3. Otherwise it is the placed variant with the highest Intelligence Index score.
+
+### Labs and Lookback
+
+Labs, beneath the chart, ranks the leading labs. A lab qualifies when more than five of its models are charted, and the ten qualifying labs whose strongest model scores highest each get a row. A row places the lab's five strongest models released by the end of the shown period on the Intelligence Index scale, and rows are ordered by their strongest model. Apart from the count that qualifies a lab, only models with enough Timeline evidence support to set a record take part.
+
+Lookback, below Labs, shows how long after the frontier the strongest models arrived. It takes the ten highest-scoring charted models, and any its find field brings in, and pairs each with the highest frontier record that its score equals or exceeds among those released no later than the model. A line runs from that record's release to the model's, so its length is how long after the frontier first reached that level the model was released. A model that set that record itself shows no gap.
 
 ### Evidence Panel
 
@@ -91,7 +97,7 @@ These values are policy choices, not fitted claims about model behavior. [Calcul
 
 | Parameter | Value | Why it exists |
 | --- | ---: | --- |
-| Count or breadth for Timeline evidence support | 0.8 to 8 benchmarks | Gives less than one benchmark's worth of evidence no support and treats eight as full support. |
+| Count or breadth for Timeline evidence support | 0.85 to 8.5 benchmarks | Gives less than one benchmark's worth of evidence no support and treats the median breadth of an aggregate index as full support. |
 | Observed components for an index's component share | 3 | Keeps one or two components from standing for an index. |
 | Timeline evidence support to set a record | 60% | Keeps a thinly measured model from setting the frontier. |
 | Lowest score on the chart | 70 | Starts the chart below the first anchor's 100 without drawing scores far under it. |
