@@ -122,11 +122,11 @@ const defaultTaskMetricText: Record<string, TaskMetricTooltipText> = {
     body: "Reported cost to complete one task",
   },
   seconds: {
-    title: "seconds per task",
+    title: "time per task",
     body: "Reported runtime to complete one task",
   },
   tokens: {
-    title: "tokens per task",
+    title: "total tokens per task",
     body: "Reported total token use for one task",
   },
   input_tokens: {

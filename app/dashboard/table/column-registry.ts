@@ -49,13 +49,13 @@ const artificialAnalysisTaskMetricColumns = defineTaskMetricColumns("artificial_
     key: "artificialAnalysisSeconds",
     metric: "seconds",
     direction: "ascending",
-    label: "AA Time",
+    label: "AA T",
   },
   {
     key: "artificialAnalysisTokens",
     metric: "output_tokens",
     direction: "descending",
-    label: "AA Out",
+    label: "AA Tok",
   },
 ] as const);
 

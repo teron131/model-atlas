@@ -639,14 +639,14 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "agentsLastExamSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "ALE Sec",
+      label: "ALE T",
       format: "duration",
       tooltip: {
-        title: "Agents' Last Exam runtime ↓",
+        title: "Agents' Last Exam time ↓",
         body: "Runtime per task, using the lower of median and mean per-task duration.",
         details: [
           ["Source", "Agents' Last Exam"],
-          ["Metric", "runtime per task"],
+          ["Metric", "time per task"],
         ],
       },
     },
@@ -654,7 +654,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "agentsLastExamOutputTokens",
       metric: "output_tokens",
       direction: "ascending",
-      label: "ALE Out",
+      label: "ALE Tok",
       tooltip: {
         title: "Agents' Last Exam output tokens ↓",
         body: "Output tokens per task, using the lower of median and mean per-task token usage.",
@@ -676,7 +676,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "analystAgentSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "Analyst Sec",
+      label: "Analyst T",
       format: "duration",
     },
     {
@@ -745,7 +745,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "bioMysteryBenchSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "BioMystery Sec",
+      label: "BioMystery T",
       format: "duration",
     },
     {
@@ -766,7 +766,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "briefcaseSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "Briefcase Sec",
+      label: "Briefcase T",
       format: "duration",
     },
     {
@@ -781,19 +781,19 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "code2videoAaCost",
       metric: "cost",
       direction: "ascending",
-      label: "C2V$",
+      label: "Code2Video$",
     },
     {
       key: "code2videoAaSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "C2V Sec",
+      label: "Code2Video T",
     },
     {
       key: "code2videoAaTokens",
       metric: "tokens",
       direction: "ascending",
-      label: "C2V Tok",
+      label: "Code2Video Tok",
     },
   ],
   code_migration: [
@@ -807,7 +807,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "codeMigrationSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "Migration Sec",
+      label: "Migration T",
       format: "duration",
     },
     {
@@ -822,19 +822,19 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "critptCost",
       metric: "cost",
       direction: "ascending",
-      label: "Crit$",
+      label: "CritPt$",
     },
     {
       key: "critptSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "Crit Sec",
+      label: "CritPt T",
     },
     {
       key: "critptTokens",
       metric: "tokens",
       direction: "ascending",
-      label: "Crit Tok",
+      label: "CritPt Tok",
     },
   ],
   cursorbench: [
@@ -846,7 +846,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
     },
     {
       key: "cursorBenchTokens",
-      metric: "tokens",
+      metric: "output_tokens",
       direction: "ascending",
       label: "Cursor Tok",
     },
@@ -862,7 +862,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "embSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "EMB Sec",
+      label: "EMB T",
       format: "duration",
     },
     {
@@ -883,7 +883,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "financeAgentSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "Finance Sec",
+      label: "Finance T",
       format: "duration",
     },
     {
@@ -898,13 +898,13 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "frontierCodeCost",
       metric: "cost",
       direction: "ascending",
-      label: "FC$",
+      label: "FCode$",
     },
     {
       key: "frontierCodeTokens",
       metric: "tokens",
       direction: "ascending",
-      label: "FC Tok",
+      label: "FCode Tok",
     },
   ],
   gdpval_normalized: [
@@ -912,19 +912,19 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "gdpvalCost",
       metric: "cost",
       direction: "ascending",
-      label: "GDP$",
+      label: "GDPval$",
     },
     {
       key: "gdpvalSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "GDP Sec",
+      label: "GDPval T",
     },
     {
       key: "gdpvalTokens",
       metric: "tokens",
       direction: "ascending",
-      label: "GDP Tok",
+      label: "GDPval Tok",
     },
   ],
   hle: [
@@ -938,7 +938,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "hleSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "HLE Sec",
+      label: "HLE T",
     },
     {
       key: "hleTokens",
@@ -958,7 +958,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "mlcrAaSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "MLCR Sec",
+      label: "MLCR T",
     },
     {
       key: "mlcrAaTokens",
@@ -978,7 +978,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "mysteryMechanismSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "Mystery Sec",
+      label: "Mystery T",
       format: "duration",
     },
     {
@@ -999,7 +999,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "omniscienceSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "Omni Sec",
+      label: "Omni T",
     },
     {
       key: "omniscienceTokens",
@@ -1019,7 +1019,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "programBenchSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "Program Sec",
+      label: "Program T",
       format: "duration",
     },
     {
@@ -1040,7 +1040,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "sreBenchSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "SRE Sec",
+      label: "SRE T",
       format: "duration",
     },
     {
@@ -1088,7 +1088,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       direction: "ascending",
       label: "TB Tok Off",
       tooltip: {
-        title: "Terminal-Bench tokens ↓",
+        title: "Terminal-Bench total tokens ↓",
         body: "Total tokens per task attempt; lower is better.",
         details: [
           ["Source", "Official"],
@@ -1103,7 +1103,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       direction: "ascending",
       label: "TB Tok AA",
       tooltip: {
-        title: "Terminal-Bench tokens ↓",
+        title: "Terminal-Bench total tokens ↓",
         body: "Total tokens per task attempt; lower is better.",
         details: [
           ["Source", "Artificial Analysis"],
@@ -1116,14 +1116,14 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       metric: "seconds",
       metricSource: "terminal_bench__source_a",
       direction: "ascending",
-      label: "TB Sec Off",
+      label: "TB T Off",
       format: "duration",
       tooltip: {
-        title: "Terminal-Bench runtime ↓",
+        title: "Terminal-Bench time ↓",
         body: "Runtime per task attempt; lower is better.",
         details: [
           ["Source", "Official"],
-          ["Metric", "runtime per task attempt"],
+          ["Metric", "time per task attempt"],
         ],
       },
     },
@@ -1181,7 +1181,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       direction: "ascending",
       label: "TBS Tok Off",
       tooltip: {
-        title: "Terminal-Bench-Science tokens ↓",
+        title: "Terminal-Bench-Science total tokens ↓",
         body: "Total tokens per task attempt; lower is better.",
         details: [
           ["Source", "Official"],
@@ -1196,7 +1196,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       direction: "ascending",
       label: "TBS Tok AA",
       tooltip: {
-        title: "Terminal-Bench-Science tokens ↓",
+        title: "Terminal-Bench-Science total tokens ↓",
         body: "Total tokens per task attempt; lower is better.",
         details: [
           ["Source", "Artificial Analysis"],
@@ -1209,9 +1209,9 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       metric: "seconds",
       metricSource: "terminal_bench_science__source_c",
       direction: "ascending",
-      label: "TBS Sec AA",
+      label: "TBS T AA",
       tooltip: {
-        title: "Terminal-Bench-Science runtime ↓",
+        title: "Terminal-Bench-Science time ↓",
         body: "Artificial Analysis decode time per task attempt; lower is better.",
         details: [
           ["Source", "Artificial Analysis"],
@@ -1224,14 +1224,14 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       metric: "seconds",
       metricSource: "terminal_bench_science__source_b",
       direction: "ascending",
-      label: "TBS Sec Vals",
+      label: "TBS T Vals",
       format: "duration",
       tooltip: {
-        title: "Terminal-Bench-Science runtime ↓",
+        title: "Terminal-Bench-Science time ↓",
         body: "Runtime per task attempt; lower is better.",
         details: [
           ["Source", "Vals"],
-          ["Metric", "runtime per task attempt"],
+          ["Metric", "time per task attempt"],
         ],
       },
     },
@@ -1242,7 +1242,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       direction: "ascending",
       label: "TBS Tok Vals",
       tooltip: {
-        title: "Terminal-Bench-Science tokens ↓",
+        title: "Terminal-Bench-Science total tokens ↓",
         body: "Total tokens per task attempt; lower is better.",
         details: [
           ["Source", "Vals"],
@@ -1262,7 +1262,7 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       key: "vibeCodeSeconds",
       metric: "seconds",
       direction: "ascending",
-      label: "Vibe Sec",
+      label: "Vibe T",
       format: "duration",
     },
     {

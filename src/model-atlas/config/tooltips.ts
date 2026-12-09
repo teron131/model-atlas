@@ -439,15 +439,15 @@ export function columnTooltipsForActiveComponents(
       rows: [["Source", "selected model metadata"]],
     },
     artificialAnalysisCost: {
-      title: "Artificial Analysis Cost per Task ↓",
+      title: "Artificial Analysis cost per task ↓",
       body: "Artificial Analysis's reported cost to complete one Intelligence Index task. This is a task cost, separate from a price per million tokens.",
     },
     artificialAnalysisSeconds: {
-      title: "Artificial Analysis Seconds per Task ↓",
+      title: "Artificial Analysis time per task ↓",
       body: "Artificial Analysis's reported time to complete one Intelligence Index task, in seconds.",
     },
     artificialAnalysisTokens: {
-      title: "Artificial Analysis Output Tokens per Task",
+      title: "Artificial Analysis output tokens per task",
       body: "Artificial Analysis's reported output tokens per Intelligence Index task. These tokens describe the index evaluation, not each constituent benchmark.",
     },
   };
