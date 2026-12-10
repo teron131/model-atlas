@@ -1,0 +1,250 @@
+/* The leaderboard's bars: one column group's skylines in the table's place, two to a line where they fit, set in the table header's type. */
+
+/* The one column never grows past the plane, so a long readout wraps and a wide plot scrolls within it rather than pushing the bars beyond the frame. */
+.bars {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+/* The group choice sits where the table's group rail does; the shade key and the model choice wrap beneath it where the row is too narrow for all three. */
+.groups {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 36px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.shades {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding-right: 20px;
+}
+.shades + .models {
+  margin-left: 0;
+}
+/* The model choice closes the column-group row, its menu opening leftward so the plane's edge does not clip it. */
+.models {
+  position: relative;
+  margin-left: auto;
+}
+
+/* The menu is wider than the dashboard's other checklists to hold a lab column beside the model's name. */
+.models .modelsMenu {
+  right: 0;
+  left: auto;
+  width: min(560px, calc(100vw - (var(--page-gutter) * 2)));
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: 30px var(--gap);
+  min-width: 0;
+  padding-bottom: 8px;
+}
+
+.panel {
+  min-width: 0;
+  margin: 0;
+}
+
+/* A panel's caption: its title row, then its column's description and weights, kept clear of the name the skyline sets above its tallest bar. */
+.caption {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+/* A panel names its column as the table's header does, then its label and how many models its ranking covers. */
+.head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 22px;
+  color: var(--ink);
+  font: var(--type-label-weight) var(--mono-label) / 1 var(--font-mono);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* A score's panel carries the score's mark before its name, as the table header sets it; the name is the column's full name in its own case, since product names such as AnalystAgent lose their shape in capitals, and the title is a button that opens the column's card, so it takes the pointer, focus, and a click. */
+.label {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  margin: -4px -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: none;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.label:hover {
+  background: var(--hover);
+}
+
+.label:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+/* The description reads as the card's does, kept to a measure a glance takes in; the weights follow in the card's legend. */
+.about {
+  display: grid;
+  gap: 7px;
+  max-width: 96ch;
+}
+
+.body {
+  margin: 0;
+  color: var(--muted);
+  font: var(--type-body-weight) var(--type-data-size) / 1.45 var(--font-sans);
+}
+
+.about :global(.column-weights-legend) {
+  margin: 0;
+}
+
+/* The weights fall in clusters, a benchmark's split between the scores apart from its domains and a ratio's count apart from its domain blocks, a rule between them; only the last cluster, the long one, gives way, wrapping within its own box beside the ones before. */
+.weights {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.weights > * {
+  flex: none;
+}
+
+.weights > :last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.weights > * + * {
+  padding-left: 14px;
+  border-left: 1px solid var(--line-strong);
+}
+
+.counted {
+  color: var(--ink);
+  font: var(--type-label-weight) var(--type-micro-size) / 1.3 var(--font-mono);
+}
+
+.label svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+
+.note {
+  overflow: hidden;
+  color: var(--muted);
+  font: 500 var(--type-micro-size) var(--font-mono);
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  text-transform: none;
+}
+
+/* A plot wider than its panel scrolls sideways within it, the names and stars inside the plot's own height. */
+.scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.plot {
+  display: block;
+  overflow: visible;
+}
+.target {
+  cursor: pointer;
+}
+
+.tick {
+  fill: var(--muted);
+  font: 500 10.5px var(--font-sans);
+}
+
+.name {
+  fill: var(--ink);
+  font: 600 12.5px var(--font-sans);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+.value {
+  fill: var(--ink);
+  font: 500 var(--type-caption-size) var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+/* A lit or located model's place in the panel follows its value, quieter than the value it qualifies. */
+.place {
+  fill: var(--muted);
+  font: 500 var(--type-caption-size) var(--font-mono);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+/* Bars rise from the baseline together, and their stars with them, when a panel's bars first draw: on showing the bars, switching column group, or bringing models in. */
+@media (prefers-reduced-motion: no-preference) {
+  .bar {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .rider {
+    animation: ride 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes ride {
+  from {
+    transform: translateY(var(--drop));
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+/* An estimate reads as the table prints one, in italics, its star dimmed. */
+.estimated .value {
+  fill: var(--muted);
+  font-style: italic;
+}
+
+.empty {
+  margin: 24px 0;
+  color: var(--muted);
+}

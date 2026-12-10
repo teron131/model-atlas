@@ -266,7 +266,7 @@
   max-width: 100%;
 }
 
-/* Each Pareto row leads with its axis choices from the figure's left edge, their text in line with it, and ends with one control: the find field above the plot, the variants switch beneath it. The plot names its own axes, so the rows carry no names. On the narrowest phones a strip scrolls. */
+/* Each Pareto row leads with its axis choices from the figure's left edge, their text in line with it, and the row above the plot ends with the find field. The plot names its own axes, so the rows carry no names. On the narrowest phones a strip scrolls. */
 .figureTop > .axisControl {
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas: "choices find";
@@ -282,12 +282,9 @@
   grid-area: find;
 }
 
-/* The variants switch wraps beneath the choices where both do not fit. */
 .axisControlX {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  column-gap: 24px;
 }
 
 .figureTop > .axisControl > .metricToggle,
@@ -937,67 +934,6 @@ svg:has(.cursorProjection) .axisLabel {
   }
 }
 
-/* A view's own variant toggle, ending the Pareto chart's resource row and the leaderboard's toolbar in the choices' type, the global filter still controlling both views; its switch is the filter menu's track with two stops, the selection star lit at the far stop when on. */
-.variantsToggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto;
-  min-height: var(--axis-control-height);
-  padding: 0 2px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font: var(--type-label-weight) var(--type-label-size) / 1.4 var(--font-mono);
-  letter-spacing: 0.025em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: color 0.16s ease;
-}
-.variantsToggle:hover,
-.variantsToggle[aria-checked="true"] {
-  color: var(--ink);
-}
-.variantsToggle:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.variantsSwitch {
-  position: relative;
-  width: 20px;
-  height: 1px;
-  background: var(--line-strong);
-}
-.variantsSwitch::before,
-.variantsSwitch::after {
-  position: absolute;
-  content: "";
-  transition: 0.18s ease;
-  transition-property: width, left, background, box-shadow;
-}
-.variantsSwitch::before {
-  inset: 0 auto 0 0;
-  width: 0;
-  background: var(--horizon-violet);
-}
-.variantsSwitch::after {
-  top: 50%;
-  left: 0;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--muted);
-  transform: translate(-50%, -50%);
-}
-.variantsToggle[aria-checked="true"] .variantsSwitch::before {
-  width: 100%;
-}
-.variantsToggle[aria-checked="true"] .variantsSwitch::after {
-  left: 100%;
-  background: var(--selection-star);
-  box-shadow: var(--selection-glow), var(--selection-bloom);
-}
-
 .emptyChart {
   margin: 18px 0 0;
   padding: 24px 0;
@@ -1529,27 +1465,15 @@ svg:has(.cursorProjection) .axisLabel {
     letter-spacing: 0;
   }
 
-  .variantsToggle {
-    font-size: var(--type-caption-size);
-    letter-spacing: 0;
-  }
-
   .metricToggle > button {
     min-height: 44px;
     flex: 0 0 auto;
-  }
-
-  .axisControlX {
-    gap: 2px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .metricToggle > button,
-  .pointButton,
-  .variantsToggle,
-  .variantsSwitch::before,
-  .variantsSwitch::after {
+  .pointButton {
     transition: none;
   }
 }

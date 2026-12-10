@@ -7,7 +7,7 @@ import { scaleLinear, scaleSqrt } from "d3-scale";
 import { type CSSProperties, memo, useMemo, useState } from "react";
 
 import { formatRatioTick, formatResourceRatio } from "../../../shared/resource-ratio-display";
-import { DEFAULT_EFFORT } from "../../shared/model-filters";
+import { UNSPECIFIED_EFFORT } from "../../shared/model-filters";
 import { providerChartColor, providerLogo } from "../../shared/provider-theme";
 import type { DashboardUrlState } from "../../url-state";
 import { useUrlState } from "../../use-url-state";
@@ -32,7 +32,14 @@ import { FigureRegion } from "../FigureRegion";
 import { formatTooltipScore } from "../format";
 import { GraphToggle } from "../GraphToggle";
 import { usePick } from "../plot/Interaction";
-import { CHART_WIDTH, type Margin, monoWidth, plotBoundsFor } from "../plot/Primitives";
+import {
+  CHART_WIDTH,
+  type Margin,
+  monoWidth,
+  plotBoundsFor,
+  shadeFill,
+  ShadeLegend,
+} from "../plot/Primitives";
 import { SkyFigure } from "../plot/SkyFigure";
 import { useChartLayout } from "../use-chart-layout";
 
@@ -97,20 +104,7 @@ const RATIO_STEPS = [0.5, ...[1, 10, 100].flatMap((decade) => [decade, 2 * decad
 const TICK_ROOM = 20;
 // A ratio of 1× is the benchmark median the leaderboard's ratios measure from, where Pareto draws its dashed guide too.
 const MEDIAN_RATIO = 1;
-// Each effort's share of its lab's colour: one shade per effort across every model, so a model's bars read in effort order and the legend names them once; a model's only, default effort takes the middle shade.
-const EFFORT_SHADES: Record<string, number> = {
-  none: 0.2,
-  minimal: 0.26,
-  low: 0.34,
-  medium: 0.48,
-  high: 0.62,
-  xhigh: 0.78,
-  adaptive: 0.86,
-  max: 0.95,
-  ultra: 1,
-};
-const DEFAULT_SHADE = EFFORT_SHADES.high!;
-// Each effort's letter beneath its bar; a model's only, default effort carries none, and neither does an effort outside this list, which the readout still names.
+// Each effort's letter beneath its bar; an unspecified effort carries none, and neither does an effort outside this list, which the readout still names.
 const EFFORT_LETTERS: Record<string, string> = {
   none: "N",
   minimal: "Mn",
@@ -120,7 +114,6 @@ const EFFORT_LETTERS: Record<string, string> = {
   xhigh: "X",
   max: "Mx",
 };
-const LEGEND = ["low", "medium", "high", "xhigh", "max"] as const;
 // A paper outline around a reading, so a guide or grid line behind it never runs through its digits.
 const HALO = {
   stroke: "var(--paper)",
@@ -221,6 +214,7 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
           />
         </>
       }
+      // The legend sits beneath the plot rather than in it, so a plot that scrolls never takes it out of view.
       foot={<ShadeLegend />}
       caption={
         <p>
@@ -408,39 +402,6 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
   );
 });
 
-/** The efforts' shades in neutral ink, named at their ends, so the shades read the same whatever a lab's colour; it sits beneath the plot rather than in it, so a plot that scrolls never takes it out of view. */
-function ShadeLegend() {
-  const swatch = { size: 9, gap: 3 };
-  const left = 30;
-  const end = left + LEGEND.length * (swatch.size + swatch.gap) + 4;
-  return (
-    <svg width={end + 64} height={12} overflow="visible" aria-hidden="true">
-      <text className={graphs.plotNote} x={0} y={6} dy="0.34em">
-        low
-      </text>
-      {LEGEND.map((effort, index) => (
-        <rect
-          key={effort}
-          x={left + index * (swatch.size + swatch.gap)}
-          y={6 - swatch.size / 2}
-          width={swatch.size}
-          height={swatch.size}
-          style={{ fill: shadeFill("var(--ink)", effort) }}
-        />
-      ))}
-      <text className={graphs.plotNote} x={end} y={6} dy="0.34em">
-        max effort
-      </text>
-    </svg>
-  );
-}
-
-// An effort's shade mixed into the panel's paper rather than laid over it, so the bar stays solid and the grid never shows through.
-function shadeFill(color: string, effort: string | null): string {
-  const shade = effort == null ? DEFAULT_SHADE : (EFFORT_SHADES[effort] ?? DEFAULT_SHADE);
-  return `color-mix(in oklab, ${color} ${Math.round(shade * 100)}%, var(--paper))`;
-}
-
 // Every other bar's shade mixed further into the paper while one is pointed, so it recedes and still stays solid over the grid.
 function quieted(fill: string): string {
   return `color-mix(in oklab, ${fill} 40%, var(--paper))`;
@@ -540,7 +501,7 @@ function splitName(name: string): [string, string | null] {
   return hyphen == null ? [name, null] : [name.slice(0, hyphen), name.slice(hyphen)];
 }
 
-/** An effort as the leaderboard names it; an unlabelled variant is the model's only, default effort. */
+/** An effort as the leaderboard names it, `UNSPECIFIED_EFFORT` for an unlabelled variant. */
 function effortName(effort: string | null): string {
-  return effort ?? DEFAULT_EFFORT;
+  return effort ?? UNSPECIFIED_EFFORT;
 }

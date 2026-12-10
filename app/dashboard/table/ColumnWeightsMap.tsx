@@ -80,15 +80,9 @@ export function ColumnWeightsMap({ weights, width }: { weights: ColumnWeights; w
       </div>
       {/* A pointed benchmark's domain bar takes the legend's place; every bar holds that place hidden, so it keeps the tallest one's height and the map never moves. */}
       <div className="column-weights-key">
-        <ul className="column-weights-legend" data-shown={shown == null}>
-          {blocks.map(({ group, tone, total }) => (
-            <li key={group.title} data-domain={group.domain ?? undefined} style={tone}>
-              {group.domain != null && <DomainChip domain={group.domain} />}
-              <span>{group.title}</span>
-              <span>{shareText(total, weights.unit, totalFormat) ?? group.items.length}</span>
-            </li>
-          ))}
-        </ul>
+        <div data-shown={shown == null}>
+          <ColumnWeightsLegend weights={weights} />
+        </div>
         {labelled.map((item) => (
           <div key={item.name} data-shown={item.name === shown}>
             <DomainShareBar domains={item.domains} />
@@ -143,6 +137,28 @@ export function ColumnWeightsMap({ weights, width }: { weights: ColumnWeights; w
         </div>
       ))}
     </div>
+  );
+}
+
+/** A weight's groups as the card's legend names them, heaviest first: each with its domain's chip or a neutral tone, its title, and its total share, or for a ratio how many benchmarks it holds. */
+export function ColumnWeightsLegend({ weights }: { weights: ColumnWeights }) {
+  return (
+    <ul className="column-weights-legend">
+      {weights.groups.map((group) => (
+        <li
+          key={group.title}
+          data-domain={group.domain ?? undefined}
+          style={domainTone(group.domain)}
+        >
+          {group.domain != null && <DomainChip domain={group.domain} />}
+          <span>{group.title}</span>
+          <span>
+            {shareText(sum(group.items.map((item) => item.share)), weights.unit, totalFormat) ??
+              group.items.length}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

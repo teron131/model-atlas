@@ -1,5 +1,5 @@
 /**
- * Complete model datasets from Artificial Analysis public pages, read from each page's dataset manifest or, on a page without one, from its own model records.
+ * Complete model datasets from Artificial Analysis public pages: a model page's dataset manifest, and an evaluation's per-model JSON endpoint.
  *
  * Page source: https://artificialanalysis.ai
  */
@@ -8,26 +8,36 @@ import { createDecipheriv, createHash } from "node:crypto";
 import { gunzipSync } from "node:zlib";
 
 import { asNonEmptyString, asRecord, type JsonObject } from "../../runtime";
-import { enclosingFlightObjects, extractNextFlightCorpus } from "../parsing";
-import { fetchSource, fetchSourceText } from "../request-scheduler";
-
-const RECORD_SEARCH_BACKTRACK_CHARS = 70_000;
+import { extractNextFlightCorpus } from "../parsing";
+import { fetchSource, fetchSourceJson, fetchSourceText } from "../request-scheduler";
 
 type ArtificialAnalysisPage = {
   title: string | null;
   models: JsonObject[];
 };
 
-/**
- * Read a page's title and complete model dataset, never the limited preview or a provider-inference table.
- * Pages with a manifest carry only a preview in their own records, so `inPageRecordKey` reads the page's records carrying that key only when it publishes no manifest at all.
- */
-export async function getArtificialAnalysisPage(
-  url: string,
-  inPageRecordKey?: string,
-): Promise<ArtificialAnalysisPage> {
+export function artificialAnalysisPageTitle(html: string): string | null {
+  return /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? null;
+}
+
+/** Read an evaluation's complete model records, one per model variant, from the JSON endpoint its page loads; the page carries no records of its own. */
+export async function getArtificialAnalysisEvaluationModels(
+  pageUrl: string,
+  evaluationSlug: string,
+): Promise<JsonObject[]> {
+  const models = await fetchSourceJson(
+    new URL(`/api/evaluations/${evaluationSlug}/models`, pageUrl),
+  );
+  if (!Array.isArray(models) || models.length === 0) {
+    throw new Error("Missing complete Artificial Analysis model dataset");
+  }
+  return models.map(asRecord);
+}
+
+/** Read a model page's title and complete model dataset through its manifest, never the limited preview or a provider-inference table. */
+export async function getArtificialAnalysisPage(url: string): Promise<ArtificialAnalysisPage> {
   const html = await fetchSourceText(url);
-  const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? null;
+  const title = artificialAnalysisPageTitle(html);
   const corpus = extractNextFlightCorpus(html);
   // A manifest is a flat object: `"manifest":{"path":"/api/data/abc.bin","key":"00ff"}` → `{"path":"/api/data/abc.bin","key":"00ff"}`.
   const manifests = [...corpus.matchAll(/"manifest":(\{[^}]+\})/g)];
@@ -56,27 +66,5 @@ export async function getArtificialAnalysisPage(
     const models = asRecord(data).models;
     if (Array.isArray(models) && models.length > 0) return { title, models: models.map(asRecord) };
   }
-  if (manifests.length === 0 && inPageRecordKey != null) {
-    const models = inPageRecords(corpus, inPageRecordKey);
-    if (models.length > 0) return { title, models };
-  }
   throw new Error("Missing complete Artificial Analysis model dataset");
-}
-
-/** Flight repeats model records across chunks, so keep one complete record per slug. */
-function inPageRecords(corpus: string, key: string): JsonObject[] {
-  const records = new Map<string, JsonObject>();
-  let cursor = 0;
-  while (true) {
-    const hit = corpus.indexOf(`"${key}":`, cursor);
-    if (hit === -1) break;
-    cursor = hit + 1;
-    for (const record of enclosingFlightObjects(corpus, hit, RECORD_SEARCH_BACKTRACK_CHARS)) {
-      if (typeof record.slug === "string" && record[key] != null) {
-        records.set(record.slug, record);
-        break;
-      }
-    }
-  }
-  return [...records.values()];
 }

@@ -296,8 +296,8 @@ export function benchmarkVersionId(key: string, sourceVersion?: string): string 
         adapters: input.adapters?.map((adapter) => {
           if (adapter.kind !== "artificial_analysis_resource_page") return adapter;
           const {
+            evaluationSlug: _evaluationSlug,
             methodologyName: _methodologyName,
-            resourceKey: _resourceKey,
             ...scored
           } = adapter;
           return scored;

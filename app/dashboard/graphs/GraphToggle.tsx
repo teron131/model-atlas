@@ -1,4 +1,4 @@
-/** The dashboard's view toggles: a segmented control for choosing one option beside a plot, such as an axis measure or a range preset, and the Variants switch with which a chart or the leaderboard shows one mark per reasoning effort. */
+/** The dashboard's view toggle: a segmented control for choosing one option beside a plot, such as an axis measure or a range preset. */
 
 import { useHorizontalChoice } from "../../shared/use-horizontal-choice";
 
@@ -45,36 +45,5 @@ export function GraphToggle<TKey extends string>({
         </button>
       ))}
     </fieldset>
-  );
-}
-
-/** Switches one view, and only it, between one mark per model and one per reasoning effort; `className` sizes it to its toolbar. */
-export function VariantsSwitch({
-  checked,
-  label,
-  title,
-  className,
-  onChange,
-}: {
-  checked: boolean;
-  label: string;
-  title: string;
-  className?: string;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      className={className ? `${styles.variantsToggle} ${className}` : styles.variantsToggle}
-      aria-checked={checked}
-      aria-label={label}
-      title={title}
-      data-capture-exclude
-      onClick={() => onChange(!checked)}
-    >
-      Variants
-      <span className={styles.variantsSwitch} aria-hidden="true" />
-    </button>
   );
 }

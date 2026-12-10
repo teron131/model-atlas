@@ -141,18 +141,18 @@
   color: var(--muted);
   padding: 0;
 }
-.profileToggle {
+.menuToggle {
   display: flex;
   align-items: center;
   gap: 7px;
   white-space: nowrap;
   max-width: 210px;
 }
-.profileToggle span {
+.menuToggle span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.profileToggle svg {
+.menuToggle svg {
   flex: 0 0 auto;
 }
 .menu {
@@ -233,7 +233,7 @@
   .search {
     padding-inline: 10px;
   }
-  .profileToggle {
+  .menuToggle {
     max-width: 125px;
   }
   .panel .iconButton {
@@ -292,7 +292,7 @@
 }
 
 @media (max-width: 520px) {
-  .profileToggle span {
+  .menuToggle span {
     display: none;
   }
   .panel:has(.profiles form) .profiles {
@@ -329,13 +329,6 @@
   padding: 2px 10px 14px;
   border-bottom: 1px solid var(--line);
 }
-.filterOptions fieldset {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.filterOptions legend,
 .filterOptions .track > label {
   display: block;
   padding: 0 0 5px;
@@ -343,32 +336,11 @@
   font: 500 var(--type-label-size) / 1.4 var(--font-mono);
   cursor: default;
 }
-/* Two-way choices sit at their own width from the left, as the tracks' labels do, so the rows share an edge. */
-.filterOptions fieldset > div {
-  display: flex;
-  gap: 20px;
-}
-.filterOptions button {
-  justify-content: center;
-  flex: 0 0 auto;
-  width: auto;
-  min-width: 0;
-  min-height: 32px;
-  padding: 5px 2px;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.filterOptions button[aria-pressed="true"] {
-  color: var(--ink);
-}
-
-/* The effort checklist keeps the dashboard checklist's ticks and counts in two columns, filled down then across in effort order, so every effort shows at half the height; each row's top rule doubles as the header's, and the block's own rule closes both columns. */
-.menu .efforts {
-  border-bottom: 1px solid var(--line);
-}
-.menu .efforts + .filterOptions {
-  padding-top: 12px;
+/* The effort checklist keeps the dashboard checklist's ticks and counts, the best-effort row set apart above every effort it rules out as the All row is, and the efforts in two columns, filled down then across in effort order, so every effort shows at half the height; each row's top rule doubles as the header's. */
+.menu .efforts .best {
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  min-height: 38px;
+  border-bottom-color: var(--line-strong);
 }
 .efforts .effortHeader {
   grid-template-columns: 14px minmax(0, 1fr) auto;

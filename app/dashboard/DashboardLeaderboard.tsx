@@ -1,6 +1,6 @@
 "use client";
 
-/** The leaderboard region: derives its rows from the URL state, the global filters, and the table search, and hosts the column tooltip; it is kept apart from the graphs so row-limit, sort, and table-search updates re-render only the table. */
+/** The leaderboard region: derives its rows from the URL state, the global filters, and the table search, shows them as the table or as its bars, and hosts the column tooltip; it is kept apart from the graphs so row-limit, sort, and table-search updates re-render only the leaderboard. */
 
 import { useCallback, useDeferredValue, useEffect, useMemo } from "react";
 
@@ -13,6 +13,7 @@ import {
   filterByEfforts,
   filterByGlobalModelFilters,
   type GlobalModelFilters,
+  listsEfforts,
   modelSearchDocument,
 } from "./shared/model-filters";
 import { filterSearchDocuments, hasSearchQuery } from "./shared/search";
@@ -27,6 +28,7 @@ import {
 import { ColumnTooltip, useColumnTooltip } from "./table/ColumnTooltip";
 import { useDisplayLimit } from "./table/DisplayControls";
 import { leaderboardRows } from "./table/leaderboard-rows";
+import { LeaderboardBars } from "./table/LeaderboardBars";
 import { LeaderboardControls } from "./table/LeaderboardControls";
 import { ModelTable } from "./table/ModelTable";
 import { sortedRows, toggledSort } from "./table/sort";
@@ -50,7 +52,7 @@ export function DashboardLeaderboard({
   const [requestedSort, setSortState] = useUrlState("sort");
   const [tableQuery] = useUrlState("table-q");
   const [columnPreset] = useUrlState("view");
-  const [showVariants, setShowVariants] = useUrlState("table-variants");
+  const [showBars, setShowBars] = useUrlState("table-bars");
   const deferredTableQuery = useDeferredValue(tableQuery);
   const columnTooltips = payload?.metadata.scoring.column_tooltips ?? emptyColumnTooltips;
   const hasTooltip = useCallback(
@@ -64,8 +66,8 @@ export function DashboardLeaderboard({
     hold: holdTooltip,
     closeOnSort,
   } = useColumnTooltip(hasTooltip);
-  const deferredShowVariants = useDeferredValue(showVariants);
   const deferredFilters = useDeferredValue(filters);
+  const deferredShowVariants = listsEfforts(deferredFilters.efforts);
   const tableRows = useMemo(
     () => leaderboardRows(payload, deferredShowVariants),
     [deferredShowVariants, payload],
@@ -105,13 +107,10 @@ export function DashboardLeaderboard({
   );
   // URL subscriptions update synchronously; defer the row reorder so the chosen header can paint first.
   const deferredSortState = useDeferredValue(sortState);
-  // Variant rows keep the chosen efforts, while a collapsed row stands for every effort of its model.
+  // Variant rows keep the listed efforts, while a best-effort row stands for every effort of its model.
   const scopedRows = useMemo(
-    () =>
-      deferredShowVariants
-        ? filterByEfforts(filteredRows, (row) => row.model, deferredFilters.efforts)
-        : filteredRows,
-    [filteredRows, deferredShowVariants, deferredFilters.efforts],
+    () => filterByEfforts(filteredRows, (row) => row.model, deferredFilters.efforts),
+    [filteredRows, deferredFilters.efforts],
   );
   const modelCount = useMemo(
     () => new Set(scopedRows.map((row) => canonicalModelKey(row.model))).size,
@@ -150,6 +149,16 @@ export function DashboardLeaderboard({
             rowKind,
           ),
     [tooltipKey, visibleRows, payload, rowKind],
+  );
+  const describeColumn = useCallback(
+    (key: TableColumnKey) =>
+      columnCard(
+        key,
+        payload,
+        matchingRows.map((row) => row.model),
+        rowKind,
+      ),
+    [payload, matchingRows, rowKind],
   );
   const searchResultLabel =
     [
@@ -233,25 +242,36 @@ export function DashboardLeaderboard({
             maximum: maximumLimit,
             value: effectiveLimit,
             onValueChange: setLimit,
-            showVariants,
-            onShowVariantsChange: setShowVariants,
+            showBars,
+            onShowBarsChange: setShowBars,
           }}
           onPresetChange={handleColumnPresetChange}
           onQueryChange={handleTableQueryChange}
         />
-        <ModelTable
-          sortState={sortState}
-          fitColumnContent={columnFilterQuery.trim().length > 0}
-          visibleColumnKeys={visibleColumnKeys}
-          searchedLabels={labels}
-          visibleRows={visibleRows}
-          emptyMessage={emptyMessage}
-          isLoading={isLoading}
-          isSorting={deferredSortState !== sortState}
-          onSort={handleSort}
-          onTooltip={showTooltip}
-          onTooltipEnd={endTooltip}
-        />
+        {showBars ? (
+          <LeaderboardBars
+            rows={matchingRows}
+            columnKeys={visibleColumnKeys}
+            emptyMessage={emptyMessage}
+            describe={describeColumn}
+            onTooltip={showTooltip}
+            onTooltipEnd={endTooltip}
+          />
+        ) : (
+          <ModelTable
+            sortState={sortState}
+            fitColumnContent={columnFilterQuery.trim().length > 0}
+            visibleColumnKeys={visibleColumnKeys}
+            searchedLabels={labels}
+            visibleRows={visibleRows}
+            emptyMessage={emptyMessage}
+            isLoading={isLoading}
+            isSorting={deferredSortState !== sortState}
+            onSort={handleSort}
+            onTooltip={showTooltip}
+            onTooltipEnd={endTooltip}
+          />
+        )}
         <p className="table-legend">
           <em>Italic</em>
           {

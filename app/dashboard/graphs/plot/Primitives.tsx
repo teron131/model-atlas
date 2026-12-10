@@ -128,7 +128,7 @@ export function StarMark({
 }: {
   cx: number;
   cy: number;
-  provider: string;
+  provider: string | null;
   radius?: number;
 }) {
   return (
@@ -807,4 +807,52 @@ export function useLabelSizes(textKey: string, compactLayout: boolean) {
     return () => observer.disconnect();
   }, [textKey, compactLayout, measure]);
   return { svgRef, labelSizes };
+}
+
+// Each effort's share of its lab's colour: one shade per effort across every model, so a model's efforts read in effort order and a legend names them once; an unspecified effort takes the middle shade.
+const EFFORT_SHADES: Record<string, number> = {
+  none: 0.2,
+  minimal: 0.26,
+  low: 0.34,
+  medium: 0.48,
+  high: 0.62,
+  xhigh: 0.78,
+  adaptive: 0.86,
+  max: 0.95,
+  ultra: 1,
+};
+const UNSPECIFIED_SHADE = EFFORT_SHADES.high!;
+const SHADE_LEGEND = ["low", "medium", "high", "xhigh", "max"] as const;
+
+/** The efforts' shades in neutral ink, named at their ends, so the shades read the same whatever a lab's colour; `falling` runs them from max down to low, as the plot it keys orders a model's efforts. */
+export function ShadeLegend({ falling = false }: { falling?: boolean }) {
+  const swatch = { size: 9, gap: 3 };
+  const left = 30;
+  const end = left + SHADE_LEGEND.length * (swatch.size + swatch.gap) + 4;
+  return (
+    <svg width={end + 64} height={12} overflow="visible" aria-hidden="true">
+      <text className={styles.plotNote} x={0} y={6} dy="0.34em">
+        {falling ? "max" : "low"}
+      </text>
+      {(falling ? [...SHADE_LEGEND].reverse() : SHADE_LEGEND).map((effort, index) => (
+        <rect
+          key={effort}
+          x={left + index * (swatch.size + swatch.gap)}
+          y={6 - swatch.size / 2}
+          width={swatch.size}
+          height={swatch.size}
+          style={{ fill: shadeFill("var(--ink)", effort) }}
+        />
+      ))}
+      <text className={styles.plotNote} x={end} y={6} dy="0.34em">
+        {falling ? "low effort" : "max effort"}
+      </text>
+    </svg>
+  );
+}
+
+/** An effort's shade of `color`, mixed into the paper rather than laid over it, so a bar stays solid and the grid never shows through. */
+export function shadeFill(color: string, effort: string | null): string {
+  const shade = effort == null ? UNSPECIFIED_SHADE : (EFFORT_SHADES[effort] ?? UNSPECIFIED_SHADE);
+  return `color-mix(in oklab, ${color} ${Math.round(shade * 100)}%, var(--paper))`;
 }

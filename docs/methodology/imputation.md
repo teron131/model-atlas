@@ -48,7 +48,7 @@ A result can be filled even when the variant already has enough evidence for ful
 
 ### Shown on the Leaderboard
 
-Scoring uses every such estimate, but the leaderboard table shows one as a result only on benchmarks where these estimates predict observed results closely, and prints it in italic. An observed result always takes precedence, including one a [Collapsed row](leaderboard-rules.md#collapsed-and-expanded-rows) takes from another effort.
+Scoring uses every such estimate, but the leaderboard table shows one as a result only on benchmarks where these estimates predict observed results closely, and prints it in italic. An observed result always takes precedence, including one a [best-effort row](leaderboard-rules.md#best-effort-and-listed-efforts) takes from another effort.
 
 The shown value reverses the benchmark's [observed-range scaling](intelligence-agentic.md#benchmark-scores), so it is in the benchmark's own units. A benchmark that counts toward both capabilities has two estimates, and the table shows the :score[Intelligence] one. A benchmark that only :score[Agentic] uses shows its Agentic estimate when it has no [token-efficiency adjustment](intelligence-agentic.md#agentic-token-efficiency), because only a score without that adjustment converts back to the benchmark's units.
 
@@ -215,7 +215,7 @@ When the quality the resource is compared at is also an estimate, that estimate'
 
 [Relative task resources](leaderboard-rules.md#relative-task-resources) describe resource use without scoring it, and they fill a variant's missing amounts with the estimates scoring makes: the cost and runtime behind :score[Speed] and :score[Value] and the total tokens behind :score[Agentic], whether from the model's own ratio or from [broader evidence](#resources-from-broader-evidence). A model's efforts are often measured on different benchmarks, so these estimates let its efforts be summarized over more of the same benchmarks.
 
-Scoring estimates an amount only where it compares the variant's resource at a quality, so a benchmark receives an estimate only where the variant has an observed or estimated result on it. An estimate counts in the variant's weighted median with the weight a measured amount would have, multiplied by its evidence factor $f^{\text{res}}$, and never on a benchmark where the row has a measured amount. The table prints estimated amounts in italic, and a Collapsed row takes the estimates of the variant it shows.
+Scoring estimates an amount only where it compares the variant's resource at a quality, so a benchmark receives an estimate only where the variant has an observed or estimated result on it. An estimate counts in the variant's weighted median with the weight a measured amount would have, multiplied by its evidence factor $f^{\text{res}}$, and never on a benchmark where the row has a measured amount. The table prints estimated amounts in italic, and a best-effort row takes the estimates of the variant it shows.
 
 ## Parameter Choices
 

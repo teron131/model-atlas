@@ -1,8 +1,6 @@
-/** Pareto axis choices sit on the chart edges they control: the performance choice above the y-axis, and the resource choice with the variants toggle beneath the x-axis; the find field ends the top edge. The plot names its own axes, so the rows carry no names, and every width lays them out alike. */
+/** Pareto axis choices sit on the chart edges they control: the performance choice above the y-axis, and the resource choice beneath the x-axis; the find field ends the top edge. The plot names its own axes, so the rows carry no names, and every width lays them out alike. */
 
 import type { ReactNode } from "react";
-
-import { VariantsSwitch } from "../GraphToggle";
 
 import styles from "../graphs.module.css";
 
@@ -23,26 +21,10 @@ export function ParetoFigureTop({
   );
 }
 
-export function ParetoFigureFoot({
-  xAxisControl,
-  showVariants,
-  onShowVariantsChange,
-}: {
-  xAxisControl: ReactNode;
-  showVariants: boolean;
-  onShowVariantsChange: (show: boolean) => void;
-}) {
+export function ParetoFigureFoot({ xAxisControl }: { xAxisControl: ReactNode }) {
   return (
     <div className={styles.figureFoot}>
-      <div className={`${styles.axisControl} ${styles.axisControlX}`}>
-        {xAxisControl}
-        <VariantsSwitch
-          checked={showVariants}
-          label="Show graph reasoning variants"
-          title="Connect each model's reasoning efforts on the chart"
-          onChange={onShowVariantsChange}
-        />
-      </div>
+      <div className={`${styles.axisControl} ${styles.axisControlX}`}>{xAxisControl}</div>
     </div>
   );
 }

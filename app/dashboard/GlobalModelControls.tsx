@@ -1,6 +1,6 @@
 "use client";
 
-/** The rail always shows the global model search, which suggests matching models to open directly; active filters, profiles, and additional filters sit beside it on wide screens and fold behind a toggle on phones, while secondary choices, the effort and provider checklists among them, float above the page. */
+/** The rail always shows the global model search, which suggests matching models to open directly; the effort choice, profiles, and additional filters sit beside it on wide screens and fold behind a toggle on phones, while their menus, the effort and provider checklists among them, float above the page. */
 
 import {
   AlertCircle,
@@ -9,6 +9,7 @@ import {
   ChevronDown,
   CopyPlus,
   Ellipsis,
+  Gauge,
   RotateCcw,
   Save,
   Search,
@@ -34,7 +35,7 @@ import { Checklist } from "./shared/Checklist";
 import { modelName } from "./shared/model-display";
 import {
   costFilterOptions,
-  DEFAULT_EFFORT,
+  type EffortFilter,
   effortOptions,
   effortVariantCounts,
   type GlobalModelFilters,
@@ -43,6 +44,7 @@ import {
   providerModelCounts,
   type ProviderOption,
   recencyFilterOptions,
+  UNSPECIFIED_EFFORT,
 } from "./shared/model-filters";
 import {
   ModelSuggestionList,
@@ -54,7 +56,7 @@ import {
 import { providerLogo } from "./shared/provider-theme";
 import { hasSearchQuery } from "./shared/search";
 import { DEFAULT_GLOBAL_MODEL_FILTERS } from "./url-state";
-import { updateDashboardUrl, useUrlState } from "./use-url-state";
+import { updateDashboardUrl } from "./use-url-state";
 
 import styles from "./global-model-controls.module.css";
 import checklist from "./shared/checklist.module.css";
@@ -67,6 +69,8 @@ const MENU_GUTTER = 8;
 // A pinned rail keeps its search this close to the viewport top; anywhere lower, the rail has not reached the top yet.
 const PINNED_SEARCH_TOP = 64;
 const FILTER_LIST = new Intl.ListFormat("en", { type: "conjunction" });
+
+type Menu = "efforts" | "profiles" | "filters";
 
 /**
  * Focus the rail's model search from anywhere, selecting any current query so typing replaces it.
@@ -108,24 +112,19 @@ export function GlobalModelControls({
   models,
   fetchedAt,
   providerChoices,
-  showReasoningVariants,
-  onShowReasoningVariantsChange,
 }: {
   filters: GlobalModelFilters;
   models: ModelAtlasModel[];
   fetchedAt: number | null;
   providerChoices: ProviderOption[];
-  showReasoningVariants: boolean;
-  onShowReasoningVariantsChange: (show: boolean) => void;
 }) {
-  const [tableVariants] = useUrlState("table-variants");
   const [saveOpen, setSaveOpen] = useState(false);
   const [name, setName] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [menuPosition, setMenuPosition] = useState<CSSProperties>({ left: 0, top: 0 });
   const [menuOpen, setMenuOpen] = useState(false);
-  const [menu, setMenu] = useState<"profiles" | "filters">("profiles");
+  const [menu, setMenu] = useState<Menu>("profiles");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const matchedCount = useMemo(
@@ -141,7 +140,7 @@ export function GlobalModelControls({
     if (suggestions.length > 0 || !hasSearchQuery(filters.q)) return null;
     const [hidden] = modelSuggestions(
       models,
-      { q: filters.q, provider: [], "max-cost": "all", rank: "all", days: "all", efforts: null },
+      { q: filters.q, provider: [], "max-cost": "all", rank: "all", days: "all", efforts: "best" },
       fetchedAt,
     );
     if (hidden == null) return "No model matches.";
@@ -159,7 +158,14 @@ export function GlobalModelControls({
   }, [providerChoices, models, countedFilters, fetchedAt]);
   const efforts = useMemo(() => {
     const counts = effortVariantCounts(models, countedFilters, fetchedAt);
-    return effortOptions(models).map((key) => ({ key, count: counts.get(key) ?? 0 }));
+    return {
+      options: effortOptions(models).map((key) => ({ key, count: counts.get(key) ?? 0 })),
+      bestCount: matchingProfileModelCount(
+        models,
+        { ...countedFilters, rank: "all", efforts: "best" },
+        fetchedAt,
+      ),
+    };
   }, [models, countedFilters, fetchedAt]);
   // A suggestion opens its collapsed model's sheet and leaves the search, and so the filtered views, as typed.
   const suggestion = useModelSuggestions(MODEL_SUGGESTIONS_ID, suggestions, (model) =>
@@ -237,7 +243,7 @@ export function GlobalModelControls({
     clearFeedback();
   };
 
-  const toggleMenu = (button: HTMLButtonElement, next: "profiles" | "filters") => {
+  const toggleMenu = (button: HTMLButtonElement, next: Menu) => {
     if (menuRef.current?.matches(":popover-open") && menu === next) {
       menuRef.current.hidePopover();
       return;
@@ -319,7 +325,7 @@ export function GlobalModelControls({
         }}
       >
         <Ellipsis size={18} aria-hidden="true" />
-        {activeProfile != null || activeFilters.length ? (
+        {activeProfile != null || activeFilters.length || filters.efforts !== "best" ? (
           <span className={styles.activeDot} />
         ) : null}
       </button>
@@ -330,6 +336,23 @@ export function GlobalModelControls({
         role="group"
         aria-label="Profiles and filters"
       >
+        <button
+          type="button"
+          className={styles.menuToggle}
+          aria-label={`Reasoning effort: ${effortSummary(filters.efforts)}`}
+          title={effortTitle(filters.efforts)}
+          aria-expanded={menuOpen && menu === "efforts"}
+          aria-controls="global-filter-menu"
+          popoverTarget="global-filter-menu"
+          onClick={(event) => {
+            event.preventDefault();
+            toggleMenu(event.currentTarget, "efforts");
+          }}
+        >
+          <Gauge size={15} aria-hidden="true" />
+          <span>{effortSummary(filters.efforts)}</span>
+          <ChevronDown size={12} aria-hidden="true" />
+        </button>
         <div className={styles.profiles}>
           {saveOpen ? (
             <form
@@ -371,7 +394,7 @@ export function GlobalModelControls({
             <>
               <button
                 type="button"
-                className={styles.profileToggle}
+                className={styles.menuToggle}
                 aria-label="Profiles"
                 title={
                   activeProfile
@@ -431,11 +454,7 @@ export function GlobalModelControls({
           type="button"
           className={styles.iconButton}
           aria-label="Additional filters"
-          title={
-            activeFilters.length
-              ? activeFilters.join(" / ")
-              : "Effort, provider, cost, date and rank"
-          }
+          title={activeFilters.length ? activeFilters.join(" / ") : "Provider, cost, date and rank"}
           aria-expanded={menuOpen && menu === "filters"}
           aria-controls="global-filter-menu"
           popoverTarget="global-filter-menu"
@@ -518,22 +537,14 @@ export function GlobalModelControls({
               ) : null}
             </div>
           </>
+        ) : menu === "efforts" ? (
+          <EffortChecklist
+            {...efforts}
+            selected={filters.efforts}
+            onChange={(selection) => apply({ ...filters, efforts: selection })}
+          />
         ) : (
           <>
-            <div className={styles.filterOptions}>
-              <FilterChoices
-                label="Reasoning variants"
-                options={[false, true]}
-                selected={showReasoningVariants === tableVariants ? tableVariants : null}
-                format={(value) => (value ? "Expanded" : "Collapsed")}
-                onSelect={onShowReasoningVariantsChange}
-              />
-            </div>
-            <EffortChecklist
-              options={efforts}
-              selected={filters.efforts}
-              onChange={(selection) => apply({ ...filters, efforts: selection })}
-            />
             <div className={styles.filterOptions}>
               <FilterTrack
                 label="Max blended cost ($)"
@@ -607,9 +618,8 @@ function activeFilterLabels(filters: GlobalModelFilters, providerChoices: Provid
     (slug) => providerChoices.find((provider) => provider.slug === slug)?.label ?? slug,
   );
   const cost = filters["max-cost"];
-  const { days, rank, efforts } = filters;
+  const { days, rank } = filters;
   return [
-    ...(efforts == null ? [] : [`${efforts.length ? efforts.join(", ") : "No"} effort`]),
     ...providers,
     ...(cost === "all" ? [] : [`Cost ≤ $${cost.toFixed(2)}`]),
     ...(days === "all" ? [] : [days === 365 ? "1y" : `${days}d`]),
@@ -681,33 +691,45 @@ function FilterTrack<T extends number | "all">({
 }
 
 /**
- * The efforts whose variants the expanded views list, ticked with each one's count of variants in two columns filled down then across, the bulk tick choosing all or none of them.
- * Choosing every effort reports `null`, so efforts that later enter the options stay chosen.
+ * The effort choice: the best effort per model, or the efforts whose variants every view lists, each ticked with its count of variants in two columns filled down then across.
+ * Ticking every effort reports "all", so efforts that later enter the options stay listed, and unticking the last returns to the best effort per model.
  */
 function EffortChecklist({
   options,
+  bestCount,
   selected,
   onChange,
 }: {
   options: readonly { key: string; count: number }[];
-  selected: string[] | null;
-  onChange: (selection: string[] | null) => void;
+  bestCount: number;
+  selected: EffortFilter;
+  onChange: (selection: EffortFilter) => void;
 }) {
   const bulkRef = useRef<HTMLInputElement>(null);
   const keys = options.map((option) => option.key);
-  const active = new Set(selected ?? keys);
+  const active = new Set(selected === "all" ? keys : selected === "best" ? [] : selected);
   const all = keys.every((key) => active.has(key));
   const some = keys.some((key) => active.has(key));
   useEffect(() => {
     if (bulkRef.current) bulkRef.current.indeterminate = !all && some;
   }, [all, some]);
-  const choose = (chosen: string[]) => onChange(chosen.length === keys.length ? null : chosen);
+  const choose = (chosen: string[]) =>
+    onChange(chosen.length === 0 ? "best" : chosen.length === keys.length ? "all" : chosen);
   return (
     <div
       className={`${checklist.checklist} ${styles.efforts}`}
       role="group"
-      aria-label="Reasoning efforts"
+      aria-label="Reasoning effort"
     >
+      <label
+        className={`${checklist.row} ${styles.best}`}
+        title="One entry per model at its strongest effort, with results from its other efforts where that one has none"
+      >
+        <input type="checkbox" checked={selected === "best"} onChange={() => onChange("best")} />
+        <span className={checklist.mark} aria-hidden="true" />
+        <span className={checklist.label}>Best effort per model</span>
+        <span className={checklist.figure}>{bestCount}</span>
+      </label>
       <div className={`${checklist.header} ${styles.effortHeader}`}>
         <label className={checklist.bulk}>
           <input
@@ -719,7 +741,7 @@ function EffortChecklist({
           />
           <span className={checklist.mark} aria-hidden="true" />
         </label>
-        <span>Effort</span>
+        <span>Each effort</span>
         <span className={checklist.figure}>#Variants</span>
       </div>
       <div
@@ -731,7 +753,7 @@ function EffortChecklist({
             key={option.key}
             className={checklist.row}
             title={
-              option.key === DEFAULT_EFFORT
+              option.key === UNSPECIFIED_EFFORT
                 ? "Models that report no reasoning effort, at their only configuration"
                 : undefined
             }
@@ -758,36 +780,15 @@ function EffortChecklist({
   );
 }
 
-/** A `null` selection marks no choice, as when the charts and the leaderboard show different variant modes. */
-function FilterChoices<T extends string | number | boolean>({
-  label,
-  options,
-  selected,
-  format,
-  onSelect,
-}: {
-  label: string;
-  options: readonly T[];
-  selected: T | null;
-  format: (value: T) => string;
-  onSelect: (value: T) => void;
-}) {
-  return (
-    <fieldset>
-      <legend>{label}</legend>
-      <div>
-        {options.map((value) => (
-          <button
-            key={String(value)}
-            type="button"
-            className="selection-choice"
-            aria-pressed={selected === value}
-            onClick={() => onSelect(value)}
-          >
-            {format(value)}
-          </button>
-        ))}
-      </div>
-    </fieldset>
-  );
+/** The effort choice as its toggle names it: "Best effort", "All efforts", "max effort", or "3 efforts". */
+function effortSummary(efforts: EffortFilter): string {
+  if (efforts === "best") return "Best effort";
+  if (efforts === "all") return "All efforts";
+  return efforts.length === 1 ? `${efforts[0]} effort` : `${efforts.length} efforts`;
+}
+
+function effortTitle(efforts: EffortFilter): string {
+  if (efforts === "best") return "One entry per model at its best reasoning effort";
+  if (efforts === "all") return "One entry per reasoning effort";
+  return `One entry per reasoning effort: ${efforts.join(", ")}`;
 }

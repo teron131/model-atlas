@@ -8,6 +8,7 @@ import { domainShares } from "../../../shared/DomainShares";
 import { providerChartColor, providerLogo } from "../../shared/provider-theme";
 import { hashUnit } from "../../shared/sky-light";
 import { ColumnTooltip, useColumnTooltip } from "../../table/ColumnTooltip";
+import { formatOrdinal } from "../../table/format";
 import { type ColumnWeightGroup, type DashboardColumnTooltip } from "../../table/tooltips";
 import {
   type ChartBenchmark,
@@ -536,12 +537,7 @@ function domainFact(domain: DomainStandings, standing: Standing): string {
   const score = Math.round(standing.score * 100);
   return standing.rank == null
     ? `${domain.name} ${score}, unranked at ${Math.round(standing.support * 100)}% evidence support`
-    : `${domain.name} ${score}, ${ordinal(standing.rank)} of ${domain.ranked.length}`;
-}
-
-function ordinal(rank: number): string {
-  const teen = rank % 100 >= 11 && rank % 100 <= 13;
-  return `${rank}${teen ? "th" : (["th", "st", "nd", "rd"][rank % 10] ?? "th")}`;
+    : `${domain.name} ${score}, ${formatOrdinal(standing.rank)} of ${domain.ranked.length}`;
 }
 
 // A place in -1…1 across a column for the star at `position` in its domain's order: successive positions, which sit close in height, step by the golden ratio so they land far apart sideways, and a steady jitter from `key` breaks the steps' pattern so the field looks scattered.

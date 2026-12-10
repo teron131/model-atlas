@@ -1,6 +1,6 @@
-/** The dashboard's checklist: a searchable list of choices with an All row and sortable columns, which the benchmark, organization, and provider pickers render, and the sort control and ordering that the evidence tables share with it. */
+/** The dashboard's checklist: a searchable list of choices with an All row, an optional preset row, and sortable columns, which the benchmark, organization, and provider pickers render, and the sort control and ordering that the evidence tables share with it. */
 
-import { Boxes } from "lucide-react";
+import { Boxes, Star } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { filterSearchDocuments } from "./search";
@@ -17,19 +17,21 @@ type NameColumn<T> = { label: string; sort: SortDirection; text: (item: T) => st
   | { detail?: (item: T) => string | undefined }
 );
 
-/** A column of figures, sorted by `value`, missing values last, and shown as `text`. */
+/** A column of figures, sorted by `value`, missing values last, and shown as `text`; with `logo`, a column of names such as a model's lab, read from the left like the name column. */
 type ChecklistColumn<T, K extends string> = {
   key: K;
   label: string;
   sort: SortDirection;
-  value: (item: T) => number | null;
+  value: (item: T) => number | string | null;
   text: (item: T) => string;
   title?: (item: T) => string;
+  logo?: (item: T) => string;
 };
 
 /**
  * Searching and sorting change only which rows show and in what order, never what is ticked; `checked` and `onToggle` own the selection.
- * The All row ticks while `all.checked`, shows a dash while `all.mixed`, and leaves what choosing it means to `all.onSelect`.
+ * The All row ticks while `all.checked`, shows a dash while `all.mixed`, and leaves what choosing it means to `all.onSelect`; a preset row, a default selection such as the leaderboard bars' lineup, ticks while `preset.checked` and restores it through `preset.onSelect`.
+ * With `checkedFirst`, the items ticked when the list mounts lead it in the sorted order, and ticking afterwards moves nothing, so a picker that mounts the list on each opening shows its selection on top without rows jumping under the pointer.
  */
 export function Checklist<T, K extends string>({
   items,
@@ -40,6 +42,8 @@ export function Checklist<T, K extends string>({
   search,
   note,
   all,
+  preset,
+  checkedFirst = false,
   empty,
   checked,
   onToggle,
@@ -52,11 +56,16 @@ export function Checklist<T, K extends string>({
   search: { label: string; placeholder: string; context?: (item: T) => unknown };
   note?: string;
   all: { label: string; checked: boolean; mixed?: boolean; onSelect: () => void };
+  preset?: { label: string; checked: boolean; onSelect: () => void };
+  checkedFirst?: boolean;
   empty: string;
   checked: (item: T) => boolean;
   onToggle: (item: T, checked: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [leading] = useState(() =>
+    checkedFirst ? new Set(items.filter(checked).map(itemKey)) : null,
+  );
   // The name column is no figure column, so a key no column claims sorts by name.
   const [sort, sortBy] = useChecklistSort(
     (key: "name" | K) => columns.find((column) => column.key === key)?.sort ?? name.sort,
@@ -67,7 +76,7 @@ export function Checklist<T, K extends string>({
   useEffect(() => {
     if (allRef.current) allRef.current.indeterminate = all.mixed ?? false;
   }, [all.mixed]);
-  const visible = sortChecklist(
+  const sorted = sortChecklist(
     filterSearchDocuments(
       query,
       items.map((item) => ({
@@ -80,6 +89,13 @@ export function Checklist<T, K extends string>({
     sortValue,
     name.text,
   );
+  const visible =
+    leading == null
+      ? sorted
+      : [
+          ...sorted.filter((item) => leading.has(itemKey(item))),
+          ...sorted.filter((item) => !leading.has(itemKey(item))),
+        ];
   const logo = "logo" in name ? name.logo : null;
   return (
     <div className={styles.checklist}>
@@ -101,6 +117,16 @@ export function Checklist<T, K extends string>({
           <span className={styles.label}>{all.label}</span>
         </span>
       </label>
+      {preset ? (
+        <label className={`${styles.row} ${styles.all}`}>
+          <input type="checkbox" checked={preset.checked} onChange={preset.onSelect} />
+          <span className={styles.mark} aria-hidden="true" />
+          <span className={styles.name}>
+            {logo ? <Star className={styles.logo} aria-hidden="true" /> : null}
+            <span className={styles.label}>{preset.label}</span>
+          </span>
+        </label>
+      ) : null}
       <div className={styles.options} style={{ "--figures": columns.length } as CSSProperties}>
         <div className={styles.header} role="row">
           <span />
@@ -112,6 +138,7 @@ export function Checklist<T, K extends string>({
               sortKey={column.key}
               sort={sort}
               onSort={sortBy}
+              named={column.logo != null}
             />
           ))}
         </div>
@@ -134,11 +161,18 @@ export function Checklist<T, K extends string>({
                   {detail ? <span className={styles.detail}>{detail}</span> : null}
                 </span>
               </span>
-              {columns.map((column) => (
-                <span key={column.key} className={styles.figure} title={column.title?.(item)}>
-                  {column.text(item)}
-                </span>
-              ))}
+              {columns.map((column) =>
+                column.logo ? (
+                  <span key={column.key} className={styles.named} title={column.title?.(item)}>
+                    <Logo src={column.logo(item)} label={column.text(item)} />
+                    <span className={styles.label}>{column.text(item)}</span>
+                  </span>
+                ) : (
+                  <span key={column.key} className={styles.figure} title={column.title?.(item)}>
+                    {column.text(item)}
+                  </span>
+                ),
+              )}
             </label>
           );
         })}
@@ -219,15 +253,21 @@ function SortHeader<K extends string>({
   sortKey,
   sort,
   onSort,
+  named = false,
 }: {
   label: string;
   sortKey: K;
   sort: ChecklistSort<K>;
   onSort: (key: K) => void;
+  named?: boolean;
 }) {
   const direction = sort.key === sortKey ? sort.direction : "none";
   return (
-    <span className={styles.sortHeader} role="columnheader" aria-sort={direction}>
+    <span
+      className={named ? `${styles.sortHeader} ${styles.namedHeader}` : styles.sortHeader}
+      role="columnheader"
+      aria-sort={direction}
+    >
       <SortButton direction={direction} onSort={() => onSort(sortKey)}>
         {label}
       </SortButton>

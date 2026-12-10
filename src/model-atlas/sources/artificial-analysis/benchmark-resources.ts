@@ -1,5 +1,5 @@
 /**
- * Artificial Analysis benchmark scores and per-task resource measurements from public evaluation pages.
+ * Artificial Analysis benchmark scores and per-task resource measurements from each evaluation's per-model JSON, versioned by the evaluation page's title.
  *
  * Page source: https://artificialanalysis.ai/evaluations
  * Page source: https://artificialanalysis.ai/methodology/intelligence-benchmarking
@@ -25,7 +25,7 @@ import {
   cleanArtificialAnalysisModelName,
   parseArtificialAnalysisReasoningEffort,
 } from "./model-labels";
-import { getArtificialAnalysisPage } from "./page-data";
+import { artificialAnalysisPageTitle, getArtificialAnalysisEvaluationModels } from "./page-data";
 
 const METHODOLOGY_URL = "https://artificialanalysis.ai/methodology/intelligence-benchmarking";
 
@@ -33,33 +33,11 @@ const DEFAULT_CONCURRENCY = 3;
 
 const PAGE_FETCH_ATTEMPTS = 2;
 
-type JsonPath = readonly string[];
-
-type TokenPrices = {
-  input: number;
-  output: number;
-  cacheHit: number | null;
-  cacheWrite: number | null;
-};
-
-type TokenCategoryAmounts = {
-  input: number;
-  cacheHit: number;
-  cacheWrite: number;
-  answer: number;
-  reasoning: number;
-};
-
-type CostPerTask = {
-  total: number;
-} & Partial<TokenCategoryAmounts>;
-
 type ArtificialAnalysisBenchmarkResourcePage = {
   benchmark_key: string;
-  score_key?: string;
-  score_path?: JsonPath;
-  resource_key: string;
   url: string;
+  evaluation_slug: string;
+  score_field?: string;
   methodology_name: string;
   version?: string;
 };
@@ -109,10 +87,9 @@ export const ARTIFICIAL_ANALYSIS_BENCHMARK_RESOURCE_PAGES =
   ARTIFICIAL_ANALYSIS_RESOURCE_PAGE_ADAPTERS.map(
     (page): ArtificialAnalysisBenchmarkResourcePage => ({
       benchmark_key: page.benchmarkKey,
-      ...(page.scoreKey == null ? {} : { score_key: page.scoreKey }),
-      ...(page.scorePath == null ? {} : { score_path: page.scorePath }),
-      resource_key: page.resourceKey,
       url: page.url,
+      evaluation_slug: page.evaluationSlug,
+      ...(page.scoreField == null ? {} : { score_field: page.scoreField }),
       methodology_name: page.methodologyName,
       ...(page.version == null ? {} : { version: page.version }),
     }),
@@ -321,14 +298,15 @@ function leadingCount(cell: string | undefined): number | null {
   return digits == null ? null : Number(digits.replaceAll(",", ""));
 }
 
-/** Retry one complete dataset once; a preview or missing dataset is null, which keeps the whole source from advancing freshness, while a complete page on a version other than the scored one completes with no rows. */
+/** Retry one complete dataset once; a missing dataset is null, which keeps the whole source from advancing freshness, while a complete page on a version other than the scored one completes with no rows. */
 async function getCompleteBenchmarkResourceRows(
   page: RunCountedPage,
 ): Promise<ArtificialAnalysisBenchmarkResourceRow[] | null> {
   for (let attempt = 0; attempt < PAGE_FETCH_ATTEMPTS; attempt += 1) {
     try {
-      const { title, models } = await getArtificialAnalysisPage(page.url);
-      const version = artificialAnalysisEvaluationVersion(title);
+      const html = await fetchSourceText(page.url);
+      const models = await getArtificialAnalysisEvaluationModels(page.url, page.evaluation_slug);
+      const version = artificialAnalysisEvaluationVersion(artificialAnalysisPageTitle(html));
       const rows = processArtificialAnalysisBenchmarkResourceRows(models, page, version);
       if (rows.length > 0 || !scoresVersion(page, version)) {
         return rows;
@@ -362,12 +340,17 @@ function resourceRow(
     canonicalReasoningEffort(asRecord(row.effort).slug) ??
     parseArtificialAnalysisReasoningEffort(sourceModelName, fullModelName) ??
     reasoningEffortFromSlug(modelSlug, model);
-  const tokenCounts = tokenCountsRecord(row, page);
-  const score = scoreValue(row, page);
-  const costPerTask = rowCostPerTask(row, tokenCounts, page);
-  const inputTokensPerTask = perTask(tokenCount(tokenCounts, "input"), page.task_run_count);
-  const answerTokensPerTask = perTask(tokenCount(tokenCounts, "answer"), page.task_run_count);
-  const reasoningTokensPerTask = perTask(tokenCount(tokenCounts, "reasoning"), page.task_run_count);
+  const tokenCounts = asRecord(row.tokenCounts);
+  const score = asFiniteNumber(row[page.score_field ?? "score"]);
+  const inputTokensPerTask = perTask(asFiniteNumber(tokenCounts.inputTokens), page.task_run_count);
+  const answerTokensPerTask = perTask(
+    asFiniteNumber(tokenCounts.answerTokens),
+    page.task_run_count,
+  );
+  const reasoningTokensPerTask = perTask(
+    asFiniteNumber(tokenCounts.reasoningTokens),
+    page.task_run_count,
+  );
   const effectiveOutputTokensPerTask =
     answerTokensPerTask == null && reasoningTokensPerTask == null
       ? null
@@ -376,7 +359,6 @@ function resourceRow(
     inputTokensPerTask == null || effectiveOutputTokensPerTask == null
       ? null
       : inputTokensPerTask + effectiveOutputTokensPerTask;
-  const secondsPerTask = rowSecondsPerTask(row, effectiveOutputTokensPerTask);
   if (
     modelSlug == null ||
     creatorName == null ||
@@ -397,8 +379,8 @@ function resourceRow(
     reasoning_effort: reasoningEffort,
     score,
     task_run_count: page.task_run_count,
-    cost_per_task_usd: costPerTask?.total ?? null,
-    seconds_per_task: secondsPerTask,
+    cost_per_task_usd: perTask(asFiniteNumber(asRecord(row.evalCost).total), page.task_run_count),
+    seconds_per_task: asFiniteNumber(row.evalTimePerTask),
     tokens_per_task: tokensPerTask,
     input_tokens_per_task: inputTokensPerTask,
     output_tokens_per_task: effectiveOutputTokensPerTask,
@@ -427,135 +409,8 @@ function reasoningEffortFromSlug(
   return parseSlugEffort(product).reasoningEffort === effort ? null : effort;
 }
 
-function tokenCountsRecord(
-  row: Record<string, unknown>,
-  page: RunCountedPage,
-): Record<string, unknown> {
-  return asRecord(nestedValue(row, ["canonicalEvalTokenCounts", page.resource_key]));
-}
-
-function nestedValue(row: Record<string, unknown>, path: readonly string[]) {
-  let value: unknown = row;
-  for (const key of path) {
-    value = asRecord(value)[key];
-  }
-  return value;
-}
-
-function scoreValue(row: Record<string, unknown>, page: RunCountedPage): number | null {
-  return asFiniteNumber(
-    page.score_path == null
-      ? row[page.score_key ?? page.benchmark_key]
-      : nestedValue(row, page.score_path),
-  );
-}
-
-function rowCostPerTask(
-  row: Record<string, unknown>,
-  tokenCounts: Record<string, unknown>,
-  page: RunCountedPage,
-): CostPerTask | null {
-  const tokens = categoryTokenCounts(row, tokenCounts);
-  const prices = sourceTokenPrices(row);
-  if (tokens == null || prices == null) {
-    return null;
-  }
-  return costPerTaskFromTotals(categoryCosts(tokens, prices), page.task_run_count);
-}
-
-function categoryTokenCounts(
-  row: Record<string, unknown>,
-  tokenCounts: Record<string, unknown>,
-): TokenCategoryAmounts | null {
-  const input = tokenCount(tokenCounts, "input");
-  const answerTokens = tokenCount(tokenCounts, "answer");
-  const reasoningTokens = tokenCount(tokenCounts, "reasoning");
-  const cacheableInput = tokenCount(tokenCounts, "cacheableInput");
-  if (input == null || (answerTokens == null && reasoningTokens == null)) {
-    return null;
-  }
-  const answer = answerTokens ?? 0;
-  const reasoning = reasoningTokens ?? 0;
-  if (cacheableInput == null) {
-    return { input, cacheHit: 0, cacheWrite: 0, answer, reasoning };
-  }
-  const cacheHitRate = asFiniteNumber(row.cacheHitRate);
-  if (
-    cacheHitRate == null ||
-    cacheHitRate < 0 ||
-    cacheHitRate > 1 ||
-    cacheableInput < 0 ||
-    cacheableInput > input
-  ) {
-    return null;
-  }
-  const cacheHit = cacheableInput * cacheHitRate;
-  return {
-    input: 0,
-    cacheHit,
-    cacheWrite: input - cacheHit,
-    answer,
-    reasoning,
-  };
-}
-
-function tokenCount(tokenCounts: Record<string, unknown>, key: string): number | null {
-  return asFiniteNumber(tokenCounts[key]);
-}
-
-function sourceTokenPrices(row: Record<string, unknown>): TokenPrices | null {
-  const input = asFiniteNumber(row.price1mInputTokens);
-  const output = asFiniteNumber(row.price1mOutputTokens);
-  if (input == null || output == null) {
-    return null;
-  }
-  return {
-    input,
-    output,
-    cacheHit: asFiniteNumber(row.cacheHitPrice),
-    cacheWrite: asFiniteNumber(row.cacheWritePrice),
-  };
-}
-
-function costPerTaskFromTotals(categories: TokenCategoryAmounts, taskCount: number): CostPerTask {
-  const input = categories.input / taskCount;
-  const cacheHit = categories.cacheHit / taskCount;
-  const cacheWrite = categories.cacheWrite / taskCount;
-  const answer = categories.answer / taskCount;
-  const reasoning = categories.reasoning / taskCount;
-  return {
-    total: input + cacheHit + cacheWrite + answer + reasoning,
-    input,
-    cacheHit,
-    cacheWrite,
-    answer,
-    reasoning,
-  };
-}
-
-function categoryCosts(tokens: TokenCategoryAmounts, prices: TokenPrices): TokenCategoryAmounts {
-  return {
-    input: (tokens.input / 1_000_000) * prices.input,
-    cacheHit: (tokens.cacheHit / 1_000_000) * (prices.cacheHit ?? prices.input),
-    cacheWrite: (tokens.cacheWrite / 1_000_000) * (prices.cacheWrite ?? prices.input),
-    answer: (tokens.answer / 1_000_000) * prices.output,
-    reasoning: (tokens.reasoning / 1_000_000) * prices.output,
-  };
-}
-
 function perTask(value: number | null, taskCount: number): number | null {
   return value == null ? null : value / taskCount;
-}
-
-function rowSecondsPerTask(
-  row: Record<string, unknown>,
-  outputTokensPerTask: number | null,
-): number | null {
-  const outputSpeed = asFiniteNumber(row.outputSpeed);
-  if (outputTokensPerTask == null || outputSpeed == null || outputSpeed <= 0) {
-    return null;
-  }
-  return outputTokensPerTask / outputSpeed;
 }
 
 function resourceRowKeyCandidates(row: ArtificialAnalysisBenchmarkResourceRow): string[] {

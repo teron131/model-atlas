@@ -33,9 +33,9 @@ import {
 import graphStyles from "../graphs/graphs.module.css";
 import styles from "./model-sheet.module.css";
 
-const COLLAPSED = "collapsed";
-const COLLAPSED_TITLE =
-  "The leaderboard's collapsed row: the strongest variant, with other efforts' direct results filling its gaps";
+const BEST = "best";
+const BEST_TITLE =
+  "The leaderboard's best-effort row: the strongest variant, with other efforts' direct results filling its gaps";
 const CURVE_HEIGHT = 168;
 // Efforts other than the lit one sit a little smaller than its star.
 const STAR_RADIUS = 2.4;
@@ -158,7 +158,7 @@ function EffortPlot({
             ? {
                 ...(anchors.find((mark) => mark.point.effort === entryEffort(entry)) ??
                   anchors.at(-1)!),
-                label: entry.effort ?? COLLAPSED,
+                label: entry.effort ?? BEST,
               }
             : { ...anchors.at(-1)!, label: familyName(entry) },
         )
@@ -296,7 +296,7 @@ function EffortPlot({
   );
 }
 
-/** One row of effort choices per model: the collapsed choice is the leaderboard's own row; pointing anywhere in the row lights its series, and pointing at an effort lights its star. */
+/** One row of effort choices per model: the best choice is the leaderboard's own row; pointing anywhere in the row lights its series, and pointing at an effort lights its star. */
 function EffortChoices({
   entry,
   named,
@@ -331,7 +331,7 @@ function EffortChoices({
         <GraphToggle
           legend={named ? `${name} reasoning effort` : "Reasoning effort"}
           options={[
-            { key: COLLAPSED, label: "Collapsed", title: COLLAPSED_TITLE },
+            { key: BEST, label: "Best", title: BEST_TITLE },
             ...entry.variants.flatMap(({ model }) =>
               model.reasoning_effort == null
                 ? []
@@ -344,15 +344,15 @@ function EffortChoices({
                   ],
             ),
           ]}
-          selectedKey={entry.effort ?? COLLAPSED}
-          onSelect={(key) => selectModelSheetEffort(entry.slot, key === COLLAPSED ? null : key)}
+          selectedKey={entry.effort ?? BEST}
+          onSelect={(key) => selectModelSheetEffort(entry.slot, key === BEST ? null : key)}
           onPreview={(key) =>
             onPreview((current) =>
               key == null
                 ? current?.slot === entry.slot
                   ? { slot: entry.slot, effort: null }
                   : current
-                : { slot: entry.slot, effort: key === COLLAPSED ? null : key },
+                : { slot: entry.slot, effort: key === BEST ? null : key },
             )
           }
         />

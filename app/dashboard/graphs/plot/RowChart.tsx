@@ -98,7 +98,7 @@ export function RowLabel({
 }: {
   y: number;
   name: string;
-  provider: string;
+  provider: string | null;
   dimmed?: boolean;
 }) {
   const logo = providerLogo(provider);

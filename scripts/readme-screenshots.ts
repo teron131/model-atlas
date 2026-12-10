@@ -154,9 +154,11 @@ try {
   await open(SITE);
   await capture(`${ASSETS}/hero.jpg`);
 
-  // The leaderboard is shown in its Scores view, and the graphs plot every reasoning-effort variant.
-  await openSections(`${SITE}/leaderboard?view=scores&graph-variants=true`);
-  for (const id of ["leaderboard", "pareto", "timeline"]) await captureSection(id);
+  // The leaderboard is shown in its Scores view at one row per model, and the charts plot every reasoning effort.
+  await openSections(`${SITE}/leaderboard?view=scores`);
+  await captureSection("leaderboard");
+  await openSections(`${SITE}/pareto?efforts=all`);
+  for (const id of ["pareto", "timeline"]) await captureSection(id);
 
   // The table holds Spectra's place until the chart's data arrives.
   await openSections(`${SITE}/spectra`);

@@ -81,13 +81,14 @@ export function BenchmarkTooltipBody({
   );
 }
 
-const capabilities = [
+/** The two capability scores a benchmark's weight splits between, named and coloured alike wherever the split shows. */
+export const CAPABILITIES = [
   { key: "intelligence", name: "Intelligence" },
   { key: "agentic", name: "Agentic" },
 ] as const;
 
 function WeightsBlock({ weights }: { weights: NonNullable<BenchmarkTooltipFacts["weights"]> }) {
-  const pointable = usePointedShare<(typeof capabilities)[number]["key"]>();
+  const pointable = usePointedShare<(typeof CAPABILITIES)[number]["key"]>();
   return (
     <div className="benchmark-tooltip-block">
       {/* A benchmark with no direct score weight says so in words, which an empty bar would only obscure. */}
@@ -97,7 +98,7 @@ function WeightsBlock({ weights }: { weights: NonNullable<BenchmarkTooltipFacts[
         <>
           <BlockLabel label="Weights" />
           <div className="benchmark-tooltip-bar">
-            {capabilities.map(({ key }) => (
+            {CAPABILITIES.map(({ key }) => (
               <span
                 key={key}
                 data-capability={key}
@@ -107,9 +108,9 @@ function WeightsBlock({ weights }: { weights: NonNullable<BenchmarkTooltipFacts[
             ))}
           </div>
           <div className="benchmark-tooltip-bar-labels">
-            {capabilities.map(({ key, name }) => (
+            {CAPABILITIES.map(({ key, name }) => (
               <span key={key} data-capability={key} {...pointable(key)}>
-                {name} {percent(weights[key])}
+                {name} {formatWeight(weights[key])}
               </span>
             ))}
           </div>
@@ -234,6 +235,7 @@ function truncate(text: string, characters: number) {
   return text.length <= characters ? text : `${text.slice(0, Math.max(1, characters - 1))}…`;
 }
 
-function percent(weight: number) {
+/** A weight fraction as a percent to one decimal, trailing zeros dropped: 0.25 → "25%", 0.123 → "12.3%". */
+export function formatWeight(weight: number) {
   return `${Number((weight * 100).toFixed(1))}%`;
 }

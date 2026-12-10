@@ -38,7 +38,7 @@ Preservation has no time limit: the preserved row becomes the previous row for t
 
 ## Ranks
 
-Every row has a rank by :score[Intelligence], and rows with equal scores share a rank. With the table [Collapsed](#collapsed-and-expanded-rows), each base model is ranked once, at its shown variant. With the table Expanded, every reasoning effort is ranked as its own row. The API offers the same two rankings: its default lists rank base models, and its `efforts=all` option ranks every reasoning effort. The API's page for a single model lists all of that model's efforts without ranks.
+Every row has a rank by :score[Intelligence], and rows with equal scores share a rank. With [Best effort](#best-effort-and-listed-efforts), each base model is ranked once, at its shown variant. With efforts listed, every reasoning effort is ranked as its own row. The API offers the same two rankings: its default lists rank base models, and its `efforts=all` option ranks every reasoning effort. The API's page for a single model lists all of that model's efforts without ranks.
 
 ## Resource Score Availability
 
@@ -52,11 +52,11 @@ Estimated quality, estimated resources, runtime derived from output tokens, toke
 
 A variant that qualifies on quality stays in the table with an unavailable resource score left blank, and its prices and provider speed remain visible. Charts show a variant wherever its plotted values exist and never replace a missing score with zero. Every model's observations remain in the scoring reference population whether or not its scores are shown.
 
-## Collapsed and Expanded Rows
+## Best Effort and Listed Efforts
 
-The table's Variants switch shows every model in one of two modes. Collapsed shows one row per base model: the variant with the highest :score[Intelligence], with all of that variant's scores. Expanded shows a row for each variant at the reasoning efforts the dashboard's filters choose, every effort unless narrowed; the charts' variants follow the same choice, while collapsed rows always draw on every effort. A model that reports no reasoning effort has one variant, which the filters call its default effort.
+The dashboard's effort choice sets how every view shows a model's reasoning efforts. Best effort, the default, shows one row per base model: the variant with the highest :score[Intelligence], with all of that variant's scores. Listing efforts instead shows a row for each variant at those efforts, or at every effort with All efforts. The table, its bars, and the Pareto chart follow the choice. A model that reports no reasoning effort has one variant, which the choice lists as unspecified.
 
-A collapsed row's benchmark cells can show results from other efforts of the same model, in two cases. Where the shown variant has no result for a benchmark, the cell displays the result observed at the highest reasoning effort that has one. Where a benchmark's [sources are combined](sources.md#combining-sources), the cell shows the combination of each source's result at the highest effort that source reports for the model, wherever that combination exists. This is the only case where a cell overrides a result the shown variant has. Neither case changes the row's scores or whose scores are shown, but a filled-in result brings its cost, time, and tokens into the row's [relative task resources](#relative-task-resources). A collapsed row's [estimates](imputation.md#shown-on-the-leaderboard) are those of its shown variant, and a result or amount observed at another effort takes precedence over them.
+A best-effort row's benchmark cells can show results from other efforts of the same model, in two cases. Where the shown variant has no result for a benchmark, the cell displays the result observed at the highest reasoning effort that has one. Where a benchmark's [sources are combined](sources.md#combining-sources), the cell shows the combination of each source's result at the highest effort that source reports for the model, wherever that combination exists. This is the only case where a cell overrides a result the shown variant has. Neither case changes the row's scores or whose scores are shown, but a filled-in result brings its cost, time, and tokens into the row's [relative task resources](#relative-task-resources). A best-effort row's [estimates](imputation.md#shown-on-the-leaderboard) are those of its shown variant, and a result or amount observed at another effort takes precedence over them.
 
 ## Frontier Roles
 
@@ -76,6 +76,10 @@ The Pareto frontier holds the models that no other model matches or beats in bot
 ![Illustrative frontier: Pareto Balance touches the highest curve of equal :score[Intelligence] × :score[Value], and Pareto Value has the highest :score[Value] among frontier models above the median :score[Intelligence].](../assets/methodology/pareto-highlights.svg)
 
 A model that wins several roles appears once, under all of its role names joined together. When no model qualifies for a role, a Pareto role is left out, and any other role is replaced by the highest model among the top five by :score[Intelligence] that holds no role yet, labelled with its place in the top five, such as Intelligence #3. Labels omit the reasoning effort, but the scores shown are those of the selected variant.
+
+## Leaderboard Bars
+
+The leaderboard can draw its columns as bars instead of a table. Each column becomes a panel that ranks the chosen models from best to worst, and a benchmark's score shares one panel with the cost, time, and tokens it reports, each a tab. By default the panels rank a lineup of each notable lab's current models rather than every listed model, so a panel compares the models most readers follow at a size where each one is named. A lab is notable when its most-benchmarked model has results on at least a third as many benchmarks as the most-benchmarked model of any lab, since sources benchmark broadly the labs people follow. A lab's current models are those it released within 75 days of its newest model, and among them a model stays only when no model at least as new has a higher :score[Intelligence] at the same price or less, which keeps one model per price tier. A model without a release date is left out of the lineup. Any model can be added to or removed from the panels, and a model the find field locates is ranked among them.
 
 ## Pareto Chart
 
@@ -115,19 +119,19 @@ A single selected benchmark is plotted in its own units, except ALE-Bench, which
 
 ## Effort Chart
 
-The Effort chart sets a model's reasoning efforts side by side. It takes the ten base models with the highest :score[Intelligence] at their strongest variant, and any model its find field brings in, and draws one bar per variant from zero: its :score[Intelligence], its :score[Agentic], or its relative cost, time, or tokens. A model without a value for the chosen measure gives its place to the next, and the variants follow the dashboard's reasoning-effort filters.
+The Effort chart sets a model's reasoning efforts side by side. It takes the ten base models with the highest :score[Intelligence] at their strongest variant, and any model its find field brings in, and draws one bar per variant from zero: its :score[Intelligence], its :score[Agentic], or its relative cost, time, or tokens. A model without a value for the chosen measure gives its place to the next, and the variants are the efforts the dashboard lists, every effort under Best effort.
 
-The bars read the values of the table's Expanded rows. A variant's relative resources therefore summarize its own benchmarks, not a [common set](#common-evidence), so efforts measured on different benchmarks can differ partly for that reason; the [estimates included in relative task resources](imputation.md#resource-estimates-in-relative-task-resources) narrow that difference without removing it.
+The bars read the values the table shows for each listed effort. A variant's relative resources therefore summarize its own benchmarks, not a [common set](#common-evidence), so efforts measured on different benchmarks can differ partly for that reason; the [estimates included in relative task resources](imputation.md#resource-estimates-in-relative-task-resources) narrow that difference without removing it.
 
 ## Spectra Chart
 
-Spectra shows each model's standing in every [domain](../benchmarks.md#domains). A result's place on a benchmark is its position between the lowest and highest result on it among all listed models, whatever the dashboard's filters show, so the best result sits at the top whatever the benchmark's units. A model's standing in a domain is the weighted mean of its places on the domain's benchmarks, frontier and baseline alike, each weighted by the benchmark's share in that domain. The results are those the Collapsed rows show, including a result taken from another effort of the same model; estimates and aggregate indexes take no part.
+Spectra shows each model's standing in every [domain](../benchmarks.md#domains). A result's place on a benchmark is its position between the lowest and highest result on it among all listed models, whatever the dashboard's filters show, so the best result sits at the top whatever the benchmark's units. A model's standing in a domain is the weighted mean of its places on the domain's benchmarks, frontier and baseline alike, each weighted by the benchmark's share in that domain. The results are those the best-effort rows show, whatever efforts the dashboard lists, including a result taken from another effort of the same model; estimates and aggregate indexes take no part.
 
 A standing rests only on the benchmarks the model has. A model is ranked in a domain only when its results cover at least half of the domain's benchmark weight, and the three highest ranked models are named above the domain. A model below that share is still plotted, dimmer and unranked.
 
 ## Duels Chart
 
-Duels ranks models by head-to-head contests. It takes the ten base models with the highest :score[Intelligence], and any its find field brings in, as their Collapsed rows show them. Two models duel when they both have results on at least five frontier benchmarks with an Intelligence allocation, and the model with the better result on more of those benchmarks wins; equal results decide nothing. The models are ranked by duels won, with a drawn duel counting half, and :score[Intelligence] breaks ties.
+Duels ranks models by head-to-head contests. It takes the ten base models with the highest :score[Intelligence], and any its find field brings in, as their best-effort rows show them. Two models duel when they both have results on at least five frontier benchmarks with an Intelligence allocation, and the model with the better result on more of those benchmarks wins; equal results decide nothing. The models are ranked by duels won, with a drawn duel counting half, and :score[Intelligence] breaks ties.
 
 A duel counts benchmarks won, not by how much, so its order can differ from the [shared-benchmark comparison](intelligence-agentic.md#shared-benchmark-comparisons-for-intelligence) inside :score[Intelligence], which weighs the size of each gap.
 
@@ -143,3 +147,5 @@ These values are display-policy choices, not fitted claims about model behavior.
 | Resource score availability | 4 benchmarks with observed quality and resource | Requires :score[Speed] and :score[Value] to rest on measured work. |
 | Preserved row | Previous :score[Intelligence] at least 90, drop of at least 10, less evidence than before | Keeps a lost source from knocking down a leading model. |
 | Pareto Value cutoff | Above the median :score[Intelligence] | Keeps the role for capable models. |
+| Notable lab | Results on a third of the benchmarks of the most-benchmarked model | Keeps the leaderboard bars' lineup to labs that sources cover broadly. |
+| Current models | Released within 75 days of the lab's newest model | Keeps a generation's cheaper models in the lineup while dropping the ones a newer generation replaced. |

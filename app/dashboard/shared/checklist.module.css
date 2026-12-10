@@ -162,6 +162,10 @@
   justify-content: flex-end;
 }
 
+.sortHeader.namedHeader {
+  justify-content: flex-start;
+}
+
 .sortButton {
   display: inline-flex;
   min-width: 0;
@@ -319,6 +323,16 @@
   object-fit: contain;
   color: var(--muted);
   font: var(--type-label-weight) var(--type-caption-size) / 1 var(--font-mono);
+}
+
+.named {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--type-micro-size);
+  white-space: nowrap;
 }
 
 .figure {

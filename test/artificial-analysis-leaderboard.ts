@@ -19,7 +19,10 @@ import {
   cleanArtificialAnalysisModelName,
   parseArtificialAnalysisReasoningEffort,
 } from "../src/model-atlas/sources/artificial-analysis/model-labels";
-import { getArtificialAnalysisPage } from "../src/model-atlas/sources/artificial-analysis/page-data";
+import {
+  getArtificialAnalysisEvaluationModels,
+  getArtificialAnalysisPage,
+} from "../src/model-atlas/sources/artificial-analysis/page-data";
 
 function assertDeepEqual(actual: unknown, expected: unknown): void {
   const actualJson = stableJson(actual);
@@ -244,11 +247,11 @@ const aa3dUrl = "https://artificialanalysis.ai/evaluations/aa-3d";
 assertDeepEqual(
   processAa3dRows(
     [
-      { slug: "gpt-6-astra", shortName: "GPT-6 Astra (max)", aa3dElo: 1164.1 },
+      { slug: "gpt-6-astra", shortName: "GPT-6 Astra (max)", score: 1164.1 },
       {
         slug: "claude-opus-5-5",
         shortName: "Claude Opus 5.5 (max with fallback)",
-        aa3dElo: 1196.4,
+        score: 1196.4,
       },
     ],
     aa3dUrl,
@@ -443,8 +446,12 @@ const modelServer = createServer((request, response) => {
   } else if (request.url === "/data/models" && !dataUnavailable) {
     response.end(encryptedModels);
   } else if (request.url === "/evaluations/in-page") {
-    const record = { slug: "scene-max", shortName: "Scene (max)", aa3dElo: 1100 };
+    const record = { slug: "scene-max", shortName: "Scene (max)", score: 1100 };
     response.end(flight({ models: [record] }) + flight({ board: [record] }));
+  } else if (request.url === "/api/evaluations/scene/models") {
+    response.end(JSON.stringify([{ slug: "scene-max", shortName: "Scene (max)", score: 1100 }]));
+  } else if (request.url === "/api/evaluations/empty/models") {
+    response.end("[]");
   } else if (request.url === "/wrong-origin") {
     response.end(flight({ manifest: { path: "https://example.com/data/models" } }));
   } else {
@@ -481,11 +488,15 @@ try {
     0.72,
   );
   await assert.rejects(getArtificialAnalysisPage(`${origin}/wrong-origin`), /origin/);
-  assert.deepEqual(await getArtificialAnalysisPage(`${origin}/evaluations/in-page`, "aa3dElo"), {
-    title: null,
-    models: [{ slug: "scene-max", shortName: "Scene (max)", aa3dElo: 1100 }],
-  });
-  // Elsewhere in-page records are a preview, so a page without a manifest fails unless its caller names the record key.
+  assert.deepEqual(
+    await getArtificialAnalysisEvaluationModels(`${origin}/evaluations/scene-page`, "scene"),
+    [{ slug: "scene-max", shortName: "Scene (max)", score: 1100 }],
+  );
+  await assert.rejects(
+    getArtificialAnalysisEvaluationModels(`${origin}/evaluations/scene-page`, "empty"),
+    /Missing complete/,
+  );
+  // A page's own records are a preview, so a page without a manifest fails.
   await assert.rejects(
     getArtificialAnalysisPage(`${origin}/evaluations/in-page`),
     /Missing complete/,

@@ -13,6 +13,12 @@ const refreshDates = {
   short: new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
 };
 
+/** A rank in words, "st", "nd", or "rd" after a last digit of 1, 2, or 3 outside the teens, otherwise "th": 1 → "1st", 12 → "12th", 23 → "23rd". */
+export function formatOrdinal(rank: number): string {
+  const teen = rank % 100 >= 11 && rank % 100 <= 13;
+  return `${rank}${teen ? "th" : (["th", "st", "nd", "rd"][rank % 10] ?? "th")}`;
+}
+
 export const formatRefreshDate = (epochSeconds: number, length: "long" | "short" = "long") =>
   refreshDates[length].format(epochSeconds * 1000);
 

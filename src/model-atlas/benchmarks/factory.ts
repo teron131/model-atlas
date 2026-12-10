@@ -7,7 +7,6 @@ export type BenchmarkSourceFamily =
   | "vals"
   | "standalone";
 type BenchmarkSourceRole = "observation" | "resource" | "imputation" | "validation";
-type BenchmarkJsonPath = readonly [string, ...string[]];
 export type BenchmarkSourceAdapter =
   | {
       kind: "benchmark_observation";
@@ -17,11 +16,12 @@ export type BenchmarkSourceAdapter =
   | {
       kind: "artificial_analysis_resource_page";
       url: string;
+      /** The `/api/evaluations/<slug>/models` slug holding this page's records; stated outright because a page URL can carry a subset its slug does not: CritPt's `?critpt-subset=hard` page reads `critpt-v2-hard`, while `critpt-v2` is the full set. */
+      evaluationSlug: string;
       /** The evaluation's name in Artificial Analysis's methodology table, without version tokens; its questions times repeats there give the runs that per-task resources divide by. */
       methodologyName: string;
-      scoreKey?: string;
-      scorePath?: BenchmarkJsonPath;
-      resourceKey: string;
+      /** The record field holding the score where it is not `score`. */
+      scoreField?: string;
       /** Pin a series combined with another source to that source's suite version. */
       version?: string;
     };
@@ -415,9 +415,13 @@ function validateSourceAdapters(key: string, input: BenchmarkSourceInput): void 
       );
     }
     if (adapter.kind === "artificial_analysis_resource_page") {
-      if (adapter.url.trim().length === 0 || adapter.methodologyName.trim().length === 0) {
+      if (
+        adapter.url.trim().length === 0 ||
+        adapter.evaluationSlug.trim().length === 0 ||
+        adapter.methodologyName.trim().length === 0
+      ) {
         throw new Error(
-          `Artificial Analysis resource page requires a URL and methodology name for ${key}/${input.id}`,
+          `Artificial Analysis resource page requires a URL, evaluation slug, and methodology name for ${key}/${input.id}`,
         );
       }
     }

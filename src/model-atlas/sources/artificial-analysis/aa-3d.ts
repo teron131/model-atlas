@@ -14,13 +14,10 @@ import {
   cleanArtificialAnalysisModelName,
   parseArtificialAnalysisReasoningEffort,
 } from "./model-labels";
-import { getArtificialAnalysisPage } from "./page-data";
-
-/** The page publishes no dataset manifest, so its rated board comes from the page's own model records. */
-const RATING_KEY = "aa3dElo";
+import { getArtificialAnalysisEvaluationModels } from "./page-data";
 
 export async function getAa3dStats(sourceUrl: string): Promise<BenchmarkObservationPayload> {
-  const { models } = await getArtificialAnalysisPage(sourceUrl, RATING_KEY);
+  const models = await getArtificialAnalysisEvaluationModels(sourceUrl, "aa-3d");
   const data = processAa3dRows(models, sourceUrl);
   return { fetched_at_epoch_seconds: data.length === 0 ? null : nowEpochSeconds(), data };
 }
@@ -30,7 +27,7 @@ export function processAa3dRows(rows: JsonObject[], sourceUrl: string): Benchmar
     .flatMap((row) => {
       const slug = asNonEmptyString(row.slug);
       const label = asNonEmptyString(row.shortName);
-      const elo = asFiniteNumber(row[RATING_KEY]);
+      const elo = asFiniteNumber(row.score);
       return slug == null || label == null || elo == null ? [] : [{ slug, label, elo }];
     })
     .sort((left, right) => right.elo - left.elo)

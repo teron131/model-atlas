@@ -56,7 +56,7 @@ export type HeaderTooltipHandler<TKey extends string = string> = (
   list?: Element,
 ) => void;
 
-/** Times a header's card: it opens once the pointer rests on its header, at once for keyboard focus, a touch screen's tap, or while another card is showing, and on leaving stays live briefly so the pointer can move into it before it fades. */
+/** Times a header's card: it opens once the pointer rests on its header, at once for keyboard focus, a click, a touch screen's tap, or while another card is showing, and on leaving stays live briefly so the pointer can move into it before it fades. */
 export function useColumnTooltip<TKey extends string>(
   hasTooltip: (key: TKey) => boolean,
   side: CardSide = "under",
@@ -82,7 +82,7 @@ export function useColumnTooltip<TKey extends string>(
       }
       const open = () =>
         setTooltip({ key, phase: "visible", anchor: cardAnchor(header, side, list) });
-      if (isFocus || showing.current || !canHover()) {
+      if (isFocus || event.type === "click" || showing.current || !canHover()) {
         cancel(timer);
         open();
       } else {

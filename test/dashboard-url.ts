@@ -23,19 +23,19 @@ import { DashboardUrlProvider, useUrlState } from "../app/dashboard/use-url-stat
 function InitialSelections() {
   const [providers] = useUrlState("provider");
   const [query] = useUrlState("table-q");
-  const [variants] = useUrlState("graph-variants");
+  const [efforts] = useUrlState("efforts");
   const [rank] = useUrlState("rank");
-  return createElement("output", null, `${providers.join(",")}|${query}|${variants}|${rank}`);
+  return createElement("output", null, `${providers.join(",")}|${query}|${efforts}|${rank}`);
 }
 
 assert.equal(
   renderToStaticMarkup(
     createElement(DashboardUrlProvider, {
-      url: "/leaderboard?search=Grok&provider=openai,xai&graph-variants=true&rank=30",
+      url: "/leaderboard?search=Grok&provider=openai,xai&efforts=all&rank=30",
       children: createElement(InitialSelections),
     }),
   ),
-  "<output>openai,xai|Grok|true|30</output>",
+  "<output>openai,xai|Grok|all|30</output>",
   "The initial table and chart must not render with defaults before switching to URL filters",
 );
 
@@ -73,7 +73,6 @@ assert.equal(
   "A table control moves the link to the table",
 );
 assert.equal(address(patched({ view: "all" })), "/leaderboard");
-assert.equal(address(patched({ "table-variants": false })), "/leaderboard");
 assert.equal(address(patched({ rank: "all" })), "/", "A page-wide control leaves the section");
 
 const campaign = new URL("/leaderboard?campaign=test", base);
@@ -232,6 +231,34 @@ assert.equal(
   address(patched({ benchmark: ["terminal_bench", "gdp_xlsx"] })),
   "/pareto?benchmark=terminal_bench,gdp_xlsx",
 );
+assert.equal(
+  address(patched({ "table-bars": true, "table-models": ["claude-opus-5.5", "grok-4.7"] })),
+  "/leaderboard?bars&models=claude-opus-5.5,grok-4.7",
+);
+assert.equal(
+  address(patched({ "table-bars": true, "table-models": null })),
+  "/leaderboard?bars",
+  "The bars' default lineup keeps the link bare",
+);
+assert.equal(readUrlValue(at("/leaderboard?bars").params, "table-bars"), true);
+assert.equal(
+  address(patched({ "table-bars": true, "table-group": "frontier" })),
+  "/leaderboard?bars&group=frontier",
+);
+const barsHidden = patched({
+  "table-group": "frontier",
+  "table-models": ["grok-4.7"],
+  "leaderboard-find": ["claude-opus-5.5"],
+});
+assert.equal(address(barsHidden), "/leaderboard", "The table's link leaves the bars' controls off");
+assert.deepEqual(
+  readUrlValue(barsHidden.params, "table-models"),
+  ["grok-4.7"],
+  "The bars' controls wait in the state for the bars' return",
+);
+assert.equal(readUrlValue(new URLSearchParams(""), "table-models"), null);
+assert.equal(readUrlValue(patched({ "table-models": "all" }).params, "table-models"), "all");
+assert.deepEqual(readUrlValue(patched({ "table-models": [] }).params, "table-models"), []);
 assert.equal(address(patched({ q: "claude, gpt" })), "/?q=claude,+gpt");
 assert.equal(
   readUrlValue(at("/?q=claude,+gpt").params, "q"),
@@ -247,24 +274,22 @@ assert.equal(saved?.params.toString(), spectra.params.toString());
 assert.equal(savedDashboardState(null), null);
 assert.equal(savedDashboardState({ dashboard: { search: "", section: "nowhere" } }), null);
 
-const effortLink = patched({ "table-variants": true, efforts: ["max"] });
-assert.equal(address(effortLink), "/leaderboard?variants=true&efforts=max");
+const effortLink = patched({ efforts: ["max"] });
+assert.equal(address(effortLink), "/?efforts=max");
 assert.deepEqual(readUrlValue(effortLink.params, "efforts"), ["max"]);
-assert.equal(readUrlValue(empty.params, "efforts"), null);
+assert.equal(readUrlValue(empty.params, "efforts"), "best");
 assert.equal(
   address(patched({ efforts: ["high", "xhigh"] }, duels)),
   "/duels?find=gemini-3.7-flash&efforts=high,xhigh",
   "The effort choice is page-wide, so every section's link carries it",
 );
-assert.deepEqual(
-  readUrlValue(patched({ efforts: [] }, effortLink).params, "efforts"),
-  [],
-  "An emptied effort basket keeps no variants rather than every one",
-);
-assert.deepEqual(
-  readUrlValue(patched({ "table-variants": false }, effortLink).params, "efforts"),
-  ["max"],
-  "The effort choice is page-wide, so collapsing the table keeps it for the charts and the next expansion",
+assert.equal(address(patched({ efforts: "best" }, effortLink)), "/", "Best effort is the default");
+assert.equal(address(patched({ efforts: "all" })), "/?efforts=all");
+assert.equal(readUrlValue(patched({ efforts: "all" }).params, "efforts"), "all");
+assert.equal(
+  readUrlValue(at("/?efforts=best").params, "efforts"),
+  "best",
+  "A link naming the best effort reads as the default rather than an effort no variant has",
 );
 
 const withDefaults = new URL(
@@ -279,7 +304,6 @@ assert.equal(
   address(patched({ performance: "intelligence" }, readDashboardUrl(withDefaults)), withDefaults),
   "/pareto?campaign=test",
 );
-assert.equal(address(patched({ "graph-variants": false })), "/?graph-variants=false");
 assert.equal(address(patched({ "table-q": "cost", q: "GPT*" })), "/leaderboard?search=cost&q=GPT*");
 
 console.log("Dashboard URL contract checks passed.");

@@ -535,9 +535,8 @@ export const BENCHMARK_EXTENDED_SOURCES = {
         adapters: [
           {
             kind: "artificial_analysis_resource_page",
-            scoreKey: "analystAgent",
-            resourceKey: "analystAgent",
             url: "https://artificialanalysis.ai/evaluations/aa-analyst-agent",
+            evaluationSlug: "aa-analyst-agent",
             methodologyName: "AA-AnalystAgent",
           },
         ],
@@ -563,9 +562,8 @@ export const BENCHMARK_EXTENDED_SOURCES = {
         adapters: [
           {
             kind: "artificial_analysis_resource_page",
-            scoreKey: "briefcaseElo",
-            resourceKey: "briefcase",
             url: "https://artificialanalysis.ai/evaluations/aa-briefcase",
+            evaluationSlug: "aa-briefcase",
             methodologyName: "AA-Briefcase",
           },
         ],
@@ -581,9 +579,8 @@ export const BENCHMARK_EXTENDED_SOURCES = {
         adapters: [
           {
             kind: "artificial_analysis_resource_page",
-            scoreKey: "code2videoElo",
-            resourceKey: "code2video",
             url: "https://artificialanalysis.ai/evaluations/code2video-aa",
+            evaluationSlug: "code2video-aa",
             methodologyName: "Code2Video-AA",
           },
         ],
@@ -599,9 +596,9 @@ export const BENCHMARK_EXTENDED_SOURCES = {
         adapters: [
           {
             kind: "artificial_analysis_resource_page",
-            scoreKey: "critptAgenticHard",
-            resourceKey: "critptAgenticHard",
             url: "https://artificialanalysis.ai/evaluations/critpt-v2?critpt-subset=hard",
+            // The page's `?critpt-subset=hard` view loads the hard subset from its own endpoint; `critpt-v2` is the full set.
+            evaluationSlug: "critpt-v2-hard",
             methodologyName: "CritPt (Hard Subset)",
           },
         ],
@@ -627,9 +624,8 @@ export const BENCHMARK_EXTENDED_SOURCES = {
         adapters: [
           {
             kind: "artificial_analysis_resource_page",
-            scoreKey: "gdpval",
-            resourceKey: "gdpval",
             url: "https://artificialanalysis.ai/evaluations/gdpval-aa",
+            evaluationSlug: "gdpval-aa",
             methodologyName: "GDPval-AA",
           },
         ],
@@ -645,9 +641,8 @@ export const BENCHMARK_EXTENDED_SOURCES = {
         adapters: [
           {
             kind: "artificial_analysis_resource_page",
-            scoreKey: "hleDiamond",
-            resourceKey: "hleDiamond",
             url: "https://artificialanalysis.ai/evaluations/hle-diamond",
+            evaluationSlug: "hle-diamond",
             methodologyName: "HLE-Diamond",
           },
         ],
@@ -663,9 +658,8 @@ export const BENCHMARK_EXTENDED_SOURCES = {
         adapters: [
           {
             kind: "artificial_analysis_resource_page",
-            scoreKey: "mlcrOverall",
-            resourceKey: "mlcr",
             url: "https://artificialanalysis.ai/evaluations/mlcr-aa",
+            evaluationSlug: "mlcr-aa",
             methodologyName: "MLCR-AA",
           },
         ],
@@ -681,10 +675,10 @@ export const BENCHMARK_EXTENDED_SOURCES = {
         adapters: [
           {
             kind: "artificial_analysis_resource_page",
-            scorePath: ["omniscienceBreakdown", "accuracy"],
-            resourceKey: "omniscience",
             url: "https://artificialanalysis.ai/evaluations/omniscience",
+            evaluationSlug: "omniscience",
             methodologyName: "AA-Omniscience",
+            scoreField: "accuracy",
           },
         ],
       },
@@ -710,9 +704,8 @@ export const BENCHMARK_EXTENDED_SOURCES = {
           {
             kind: "artificial_analysis_resource_page",
             url: "https://artificialanalysis.ai/evaluations/terminalbench-4-1",
+            evaluationSlug: "terminalbench-4-1",
             methodologyName: "Terminal-Bench",
-            scoreKey: "terminalBench41",
-            resourceKey: "terminalBench41",
             // Combining with the official board assumes its tasks, so this page supplies rows only while it reports the official board's version.
             version: "4.1",
           },
@@ -748,9 +741,8 @@ export const BENCHMARK_EXTENDED_SOURCES = {
         adapters: [
           {
             kind: "artificial_analysis_resource_page",
-            scoreKey: "terminalBenchScience",
-            resourceKey: "terminalBenchScience",
             url: "https://artificialanalysis.ai/evaluations/terminal-bench-science",
+            evaluationSlug: "terminal-bench-science",
             methodologyName: "Terminal-Bench-Science",
             version: "0.1",
           },

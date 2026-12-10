@@ -28,42 +28,35 @@ function assertApprox(actual: number | null | undefined, expected: number): void
   }
 }
 
-function currentResourceTelemetry({
-  resourceKey,
-  taskCount,
+function resourceTelemetry({
   input,
   answer,
   reasoning,
   totalCost,
   secondsPerTask,
 }: {
-  resourceKey: string;
-  taskCount: number;
   input: number;
   answer: number;
   reasoning: number;
   totalCost: number;
   secondsPerTask: number;
 }) {
-  const output = answer + reasoning;
   return {
-    canonicalEvalTokenCounts: {
-      [resourceKey]: { input, answer, reasoning, cacheableInput: null },
+    tokenCounts: {
+      inputTokens: input,
+      answerTokens: answer,
+      reasoningTokens: reasoning,
+      outputTokens: answer + reasoning,
     },
-    price1mInputTokens: 0,
-    price1mOutputTokens: (totalCost * 1_000_000) / output,
-    cacheHitPrice: null,
-    cacheWritePrice: null,
-    cacheHitRate: null,
-    outputSpeed: output / taskCount / secondsPerTask,
+    evalCost: { total: totalCost },
+    evalTimePerTask: secondsPerTask,
   };
 }
 
 const hlePage = {
   benchmark_key: "hle",
-  score_key: "hle",
-  resource_key: "hle",
   url: "https://artificialanalysis.ai/evaluations/humanitys-last-exam",
+  evaluation_slug: "hle-diamond",
   task_run_count: 2,
 };
 assertDeepEqual(
@@ -86,7 +79,7 @@ const scienceRows = [
     slug: "example-model",
     name: "Example Model",
     creator: { name: "OpenAI", slug: "openai" },
-    terminalBenchScience: 0.5,
+    score: 0.5,
   },
 ];
 assertDeepEqual(
@@ -113,7 +106,8 @@ assertDeepEqual(
         slug: "example-model",
         name: "Example Model",
         creator: { name: "OpenAI", slug: "openai" },
-        omniscienceBreakdown: { accuracy: 0.61 },
+        accuracy: 0.61,
+        score: 12,
       },
     ],
     omnisciencePage,
@@ -141,10 +135,8 @@ const hleRows = processArtificialAnalysisBenchmarkResourceRows(
         name: "Anthropic",
         slug: "anthropic",
       },
-      hle: 0.42,
-      ...currentResourceTelemetry({
-        resourceKey: "hle",
-        taskCount: 2,
+      score: 0.42,
+      ...resourceTelemetry({
         input: 20,
         answer: 30,
         reasoning: 50,
@@ -159,9 +151,7 @@ const hleRows = processArtificialAnalysisBenchmarkResourceRows(
         name: "Test",
         slug: "test",
       },
-      ...currentResourceTelemetry({
-        resourceKey: "hle",
-        taskCount: 2,
+      ...resourceTelemetry({
         input: 20,
         answer: 80,
         reasoning: 0,
@@ -207,77 +197,53 @@ assertDeepEqual(
   null,
 );
 
-const [cachedInputRow] = processArtificialAnalysisBenchmarkResourceRows(
-  [
-    {
-      shortName: "Cache Model",
-      slug: "cache-model",
-      creator: { name: "Test", slug: "test" },
-      hle: 0.5,
-      canonicalEvalTokenCounts: {
-        hle: { input: 100, answer: 20, reasoning: 30, cacheableInput: 40 },
-      },
-      price1mInputTokens: 10,
-      price1mOutputTokens: 50,
-      cacheHitPrice: 1,
-      cacheWritePrice: 12,
-      cacheHitRate: 0.5,
-      outputSpeed: 25,
-    },
-  ],
-  hlePage,
-  null,
-);
-assertApprox(cachedInputRow?.cost_per_task_usd, 0.00174);
-
 const partialResources = processArtificialAnalysisBenchmarkResourceRows(
   [
     {
-      name: "Missing Speed",
-      slug: "missing-speed",
+      name: "Missing Time",
+      slug: "missing-time",
       creator: { name: "Test", slug: "test" },
-      hle: 0.5,
-      canonicalEvalTokenCounts: { hle: { input: 100, answer: 20, reasoning: 30 } },
-      price1mInputTokens: 10,
-      price1mOutputTokens: 50,
+      score: 0.5,
+      tokenCounts: { inputTokens: 100, answerTokens: 20, reasoningTokens: 30 },
+      evalCost: { total: 5 },
     },
     {
-      name: "Missing Price",
-      slug: "missing-price",
+      name: "Missing Cost",
+      slug: "missing-cost",
       creator: { name: "Test", slug: "test" },
-      hle: 0.4,
-      canonicalEvalTokenCounts: { hle: { input: 100, answer: 20, reasoning: 30 } },
-      outputSpeed: 25,
+      score: 0.4,
+      tokenCounts: { inputTokens: 100, answerTokens: 20, reasoningTokens: 30 },
+      evalTimePerTask: 7,
     },
   ],
   hlePage,
   null,
 );
-const withoutSpeed = partialResources.find((row) => row.model === "Missing Speed")!;
-assertApprox(withoutSpeed.cost_per_task_usd, 0.00175);
-assertDeepEqual(withoutSpeed.seconds_per_task, null);
-assertDeepEqual(withoutSpeed.output_tokens_per_task, 25);
-const withoutPrice = partialResources.find((row) => row.model === "Missing Price")!;
-assertDeepEqual(withoutPrice.cost_per_task_usd, null);
-assertDeepEqual(withoutPrice.seconds_per_task, 1);
-assertDeepEqual(withoutPrice.output_tokens_per_task, 25);
+const withoutTime = partialResources.find((row) => row.model === "Missing Time")!;
+assertDeepEqual(withoutTime.cost_per_task_usd, 2.5);
+assertDeepEqual(withoutTime.seconds_per_task, null);
+assertDeepEqual(withoutTime.output_tokens_per_task, 25);
+const withoutCost = partialResources.find((row) => row.model === "Missing Cost")!;
+assertDeepEqual(withoutCost.cost_per_task_usd, null);
+assertDeepEqual(withoutCost.seconds_per_task, 7);
+assertDeepEqual(withoutCost.output_tokens_per_task, 25);
 const [withoutOutput] = processArtificialAnalysisBenchmarkResourceRows(
   [
     {
       name: "Unknown Output",
       slug: "unknown-output",
       creator: { name: "Test", slug: "test" },
-      hle: 0.5,
-      canonicalEvalTokenCounts: { hle: { input: 100 } },
-      price1mInputTokens: 10,
-      price1mOutputTokens: 50,
+      score: 0.5,
+      tokenCounts: { inputTokens: 100 },
+      evalCost: { total: 5 },
     },
   ],
   hlePage,
   null,
 );
-assertDeepEqual(withoutOutput?.cost_per_task_usd, null);
+assertDeepEqual(withoutOutput?.cost_per_task_usd, 2.5);
 assertDeepEqual(withoutOutput?.output_tokens_per_task, null);
+assertDeepEqual(withoutOutput?.tokens_per_task, null);
 assertDeepEqual(withoutOutput?.input_tokens_per_task, 50);
 
 assertDeepEqual(
@@ -290,13 +256,8 @@ assertDeepEqual(
           name: "Anthropic",
           slug: "anthropic",
         },
-        briefcaseElo: 1500,
-        briefcaseBreakdown: {
-          totalToolMs: 4000,
-        },
-        ...currentResourceTelemetry({
-          resourceKey: "briefcase",
-          taskCount: 2,
+        score: 1500,
+        ...resourceTelemetry({
           input: 20,
           answer: 30,
           reasoning: 50,
@@ -320,10 +281,8 @@ const effortRows = processArtificialAnalysisBenchmarkResourceRows(
         name: "OpenAI",
         slug: "openai",
       },
-      hle: 0.1,
-      ...currentResourceTelemetry({
-        resourceKey: "hle",
-        taskCount: 2,
+      score: 0.1,
+      ...resourceTelemetry({
         input: 8,
         answer: 12,
         reasoning: 0,
@@ -338,10 +297,8 @@ const effortRows = processArtificialAnalysisBenchmarkResourceRows(
         name: "OpenAI",
         slug: "openai",
       },
-      hle: 0.4,
-      ...currentResourceTelemetry({
-        resourceKey: "hle",
-        taskCount: 2,
+      score: 0.4,
+      ...resourceTelemetry({
         input: 20,
         answer: 30,
         reasoning: 0,
@@ -356,10 +313,8 @@ const effortRows = processArtificialAnalysisBenchmarkResourceRows(
         name: "OpenAI",
         slug: "openai",
       },
-      hle: 0.3,
-      ...currentResourceTelemetry({
-        resourceKey: "hle",
-        taskCount: 2,
+      score: 0.3,
+      ...resourceTelemetry({
         input: 80,
         answer: 120,
         reasoning: 0,
@@ -374,10 +329,8 @@ const effortRows = processArtificialAnalysisBenchmarkResourceRows(
         name: "OpenAI",
         slug: "openai",
       },
-      hle: 0.35,
-      ...currentResourceTelemetry({
-        resourceKey: "hle",
-        taskCount: 2,
+      score: 0.35,
+      ...resourceTelemetry({
         input: 100,
         answer: 140,
         reasoning: 0,
@@ -392,10 +345,8 @@ const effortRows = processArtificialAnalysisBenchmarkResourceRows(
         name: "Alibaba",
         slug: "alibaba",
       },
-      hle: 0.25,
-      ...currentResourceTelemetry({
-        resourceKey: "hle",
-        taskCount: 2,
+      score: 0.25,
+      ...resourceTelemetry({
         input: 100,
         answer: 140,
         reasoning: 0,
@@ -506,9 +457,8 @@ try {
     methodologyUrl: `http://127.0.0.1:${address.port}/methodology`,
     pages: Array.from({ length: 6 }, (_, index) => ({
       benchmark_key: `test_${index}`,
-      score_key: `test_${index}`,
-      resource_key: `test_${index}`,
       url: `http://127.0.0.1:${address.port}/${index}`,
+      evaluation_slug: `test-${index}`,
       methodology_name: "CritPt (Hard Subset)",
     })),
   });
@@ -532,14 +482,26 @@ const pinnedServer = createServer((request, response) => {
   if (request.url === "/methodology") {
     response.end(methodologyHtml);
   } else if (request.url === "/page") {
+    response.end("<title>CritPt v1.0 Benchmark | Artificial Analysis</title>");
+  } else if (request.url === "/api/evaluations/full/models") {
     response.end(
-      `<title>CritPt v1.0 Benchmark | Artificial Analysis</title><script>self.__next_f.push([1,${JSON.stringify(JSON.stringify({ manifest: { path: "/data" } }))}])</script>`,
+      JSON.stringify([
+        { slug: "example-model", name: "Example Model", creator: { name: "OpenAI" }, score: 0.9 },
+      ]),
     );
-  } else if (request.url === "/data") {
+  } else if (request.url === "/api/evaluations/hard/models") {
     response.end(
-      JSON.stringify({
-        models: [{ slug: "example-model", name: "Example Model", creator: { name: "OpenAI" } }],
-      }),
+      JSON.stringify([
+        {
+          slug: "example-model",
+          name: "Example Model",
+          creator: { name: "OpenAI" },
+          score: 0.4,
+          tokenCounts: { inputTokens: 400, answerTokens: 200, reasoningTokens: 400 },
+          evalCost: { total: 200 },
+          evalTimePerTask: 30,
+        },
+      ]),
     );
   } else {
     response.writeHead(404);
@@ -556,9 +518,8 @@ try {
     pages: [
       {
         benchmark_key: "critpt",
-        score_key: "critpt",
-        resource_key: "critpt",
         url: `${origin}/page`,
+        evaluation_slug: "full",
         methodology_name: "CritPt (Hard Subset)",
         version: "2.0",
       },
@@ -566,6 +527,29 @@ try {
   });
   if (pinnedPayload.fetched_at_epoch_seconds == null) throw new Error("Expected a fresh source");
   assertDeepEqual(pinnedPayload.data, []);
+
+  // Rows come from the page's own evaluation slug, never the page URL's.
+  const slugPayload = await getArtificialAnalysisBenchmarkResourceStats({
+    methodologyUrl: `${origin}/methodology`,
+    pages: [
+      {
+        benchmark_key: "critpt",
+        url: `${origin}/page`,
+        evaluation_slug: "hard",
+        methodology_name: "CritPt (Hard Subset)",
+      },
+    ],
+  });
+  assertDeepEqual(
+    slugPayload.data.map((row) => [
+      row.score,
+      row.cost_per_task_usd,
+      row.seconds_per_task,
+      row.tokens_per_task,
+      row.benchmark_version,
+    ]),
+    [[0.4, 1, 30, 5, "1.0"]],
+  );
 } finally {
   await new Promise<void>((resolve) => {
     pinnedServer.close(() => resolve());

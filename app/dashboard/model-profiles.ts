@@ -7,6 +7,7 @@ import type { ModelAtlasModel } from "../../src/model-atlas/stats/types";
 import { modelCount } from "./shared/model-display";
 import {
   type CostFilter,
+  filterByEfforts,
   filterByGlobalModelFilters,
   type GlobalModelFilters,
 } from "./shared/model-filters";
@@ -127,7 +128,7 @@ export function matchingProfileModelCount(
 ): number {
   return modelCount(
     filterByGlobalModelFilters(
-      modelsForVariantDisplay(models, true),
+      filterByEfforts(modelsForVariantDisplay(models, true), (model) => model, filters.efforts),
       (model) => model,
       filters,
       fetchedAt,
@@ -158,14 +159,16 @@ export function readModelProfiles(storage: Pick<Storage, "getItem">): ModelProfi
       throw new Error("Saved profiles could not be read.");
     const values = { ...(filters as Record<string, unknown>) };
     values["max-cost"] = LEGACY_COST_FILTERS.get(values["max-cost"]) ?? values["max-cost"];
-    // A profile saved without an effort choice draws on every effort.
-    values.efforts ??= null;
+    // Profiles saved beside a separate variants switch hold no effort choice, `null` for every effort, or an effort list that may be empty; each opens on the best effort per model, the view the switch started in, unless it names efforts.
+    if (values.efforts == null || (Array.isArray(values.efforts) && values.efforts.length === 0))
+      values.efforts = "best";
     if (
       typeof values.q !== "string" ||
       !Array.isArray(values.provider) ||
       !values.provider.every((p) => typeof p === "string") ||
       !(
-        values.efforts === null ||
+        values.efforts === "best" ||
+        values.efforts === "all" ||
         (Array.isArray(values.efforts) && values.efforts.every((e) => typeof e === "string"))
       )
     )
@@ -222,9 +225,9 @@ export function sameProfileFilters(left: GlobalModelFilters, right: GlobalModelF
     left["max-cost"] === right["max-cost"] &&
     left.rank === right.rank &&
     left.days === right.days &&
-    (left.efforts == null || right.efforts == null
-      ? left.efforts === right.efforts
-      : sameChoices(left.efforts, right.efforts))
+    (Array.isArray(left.efforts) && Array.isArray(right.efforts)
+      ? sameChoices(left.efforts, right.efforts)
+      : left.efforts === right.efforts)
   );
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-/** The table toolbar owns column presets, the table search with the labels and benchmarks it suggests and the labels it names, and how rows display (their limit, and one row per model or per reasoning effort); the table search narrows the rows the global filters admit. */
+/** The table toolbar owns column presets, the table search with the labels and benchmarks it suggests and the labels it names, and how rows display (their limit, and the table or its bars); the table search narrows the rows the global filters admit. */
 
 import { Columns3, Search } from "lucide-react";
 import { Fragment, useMemo, useRef } from "react";

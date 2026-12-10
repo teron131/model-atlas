@@ -57,7 +57,6 @@ type ParetoPanelProps = {
   variantModels: ModelAtlasModel[];
   referenceModels: ModelAtlasModel[];
   showVariants: boolean;
-  onShowVariantsChange: (show: boolean) => void;
 };
 
 export const ParetoPanel = memo(function ParetoPanel({
@@ -66,7 +65,6 @@ export const ParetoPanel = memo(function ParetoPanel({
   variantModels,
   referenceModels,
   showVariants,
-  onShowVariantsChange,
 }: ParetoPanelProps) {
   const [performance, setPerformance] = useUrlState("performance");
   const [benchmarkKeys] = useUrlState("benchmark");
@@ -324,8 +322,6 @@ export const ParetoPanel = memo(function ParetoPanel({
             onSelect={setAxisKey}
           />
         }
-        showVariants={showVariants}
-        onShowVariantsChange={onShowVariantsChange}
       />
       {/* The caption and evidence read on the page; an exported image is the figure alone. */}
       <div className={styles.figureCaption} data-capture-exclude>

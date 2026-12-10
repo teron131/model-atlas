@@ -31,15 +31,28 @@ export function DomainShareBar({ domains }: { domains: readonly DomainShare[] })
           />
         ))}
       </div>
-      <ul className="column-weights-legend">
-        {domains.map(({ domain, name, share }) => (
-          <li key={domain} data-domain={domain} {...pointable(domain)}>
-            <DomainChip domain={domain} />
-            <span>{name}</span>
-            <span>{share}%</span>
-          </li>
-        ))}
-      </ul>
+      <DomainShareLegend domains={domains} pointable={pointable} />
     </div>
+  );
+}
+
+/** Each domain share named with its icon and percent; `pointable` pairs an entry with its segment in a share bar. */
+export function DomainShareLegend({
+  domains,
+  pointable,
+}: {
+  domains: readonly DomainShare[];
+  pointable?: ReturnType<typeof usePointedShare<BenchmarkDomain>>;
+}) {
+  return (
+    <ul className="column-weights-legend">
+      {domains.map(({ domain, name, share }) => (
+        <li key={domain} data-domain={domain} {...pointable?.(domain)}>
+          <DomainChip domain={domain} />
+          <span>{name}</span>
+          <span>{share}%</span>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -1,4 +1,4 @@
-/** Dashboard-wide model filters (search, provider, cost, release recency, a limit to the strongest by Intelligence, and the reasoning efforts expanded views list), their option lists and defaults, and the provider and effort choices the filter offers with the models each would admit. */
+/** Dashboard-wide model filters (search, provider, cost, release recency, a limit to the strongest by Intelligence, and the reasoning efforts every view lists), their option lists and defaults, and the provider and effort choices the filter offers with the models each would admit. */
 
 import {
   canonicalModelKey,
@@ -26,6 +26,8 @@ export const costFilterOptions: readonly CostFilter[] = [0.02, 0.05, 0.1, 0.25, 
 export type ModelRankFilter = (typeof modelRankFilterOptions)[number];
 export type RecencyFilter = (typeof recencyFilterOptions)[number];
 export type CostFilter = "all" | number;
+/** Which reasoning efforts every view lists: "best", one entry per model, its strongest effort standing for the rest; "all", one per effort; or one per effort among those listed, named as `variantEffort` names them, never none. */
+export type EffortFilter = "best" | "all" | string[];
 export type ProviderOption = {
   slug: string;
   label: string;
@@ -38,12 +40,11 @@ export type GlobalModelFilters = {
   "max-cost": CostFilter;
   rank: ModelRankFilter;
   days: RecencyFilter;
-  /** The efforts, as `variantEffort` names them, whose variants the expanded table and the charts' variant lists keep; `null` keeps every effort and `[]` none. Collapsed rows, one per model, ignore it, so `filterByEfforts` applies it to variant lists alone. */
-  efforts: string[] | null;
+  efforts: EffortFilter;
 };
 
-/** What the effort filter calls a variant without an effort label: the model's only, default configuration. */
-export const DEFAULT_EFFORT = "default";
+/** What the effort filter calls a variant without an effort label, the model's only configuration; "default" would read as the effort choice's default, Best effort. */
+export const UNSPECIFIED_EFFORT = "unspecified";
 
 export const DEFAULT_MODEL_RANK_FILTER: ModelRankFilter = "all";
 // Older models are mostly superseded and crowd the sky and charts, while a 90-day window would also drop models still among the leaders.
@@ -149,7 +150,7 @@ export function providerOptions(models: ModelAtlasModel[]): ProviderOption[] {
 }
 
 /**
- * How many model families of each provider, keyed by provider slug, the search, cost, and release recency filters admit.
+ * How many model families of each provider, keyed by provider slug, the search, cost, release recency, and effort filters admit.
  * The provider choice and the rank limit are left out: the counts guide the one, and the other caps the combined list rather than any provider's share of it.
  */
 export function providerModelCounts(
@@ -159,7 +160,7 @@ export function providerModelCounts(
 ): Map<string, number> {
   const families = new Map<string, Set<string>>();
   const admitted = filterByGlobalModelFilters(
-    modelsForVariantDisplay(models, true),
+    filterByEfforts(modelsForVariantDisplay(models, true), (model) => model, filters.efforts),
     (model) => model,
     { ...filters, provider: [], rank: "all" },
     observedAtEpochSeconds,
@@ -173,12 +174,12 @@ export function providerModelCounts(
   return new Map([...families].map(([slug, keys]) => [slug, keys.size]));
 }
 
-/** A variant's effort as the effort filter names it: its canonical effort, or `DEFAULT_EFFORT` where it has none. */
+/** A variant's effort as the effort filter names it: its canonical effort, or `UNSPECIFIED_EFFORT` where it has none. */
 function variantEffort(effort: string | null): string {
-  return canonicalReasoningEffort(effort) ?? DEFAULT_EFFORT;
+  return canonicalReasoningEffort(effort) ?? UNSPECIFIED_EFFORT;
 }
 
-/** Every effort among the snapshot's shown variants, `DEFAULT_EFFORT` first and then the strongest first, which the effort filter offers. */
+/** Every effort among the snapshot's shown variants, `UNSPECIFIED_EFFORT` first and then the strongest first, which the effort filter offers. */
 export function effortOptions(models: readonly ModelAtlasModel[]): string[] {
   const efforts = new Set(
     models
@@ -187,7 +188,7 @@ export function effortOptions(models: readonly ModelAtlasModel[]): string[] {
   );
   return [...efforts].sort(
     (left, right) =>
-      Number(right === DEFAULT_EFFORT) - Number(left === DEFAULT_EFFORT) ||
+      Number(right === UNSPECIFIED_EFFORT) - Number(left === UNSPECIFIED_EFFORT) ||
       reasoningEffortRank(right) - reasoningEffortRank(left) ||
       left.localeCompare(right),
   );
@@ -216,13 +217,18 @@ export function effortVariantCounts(
   return counts;
 }
 
-/** The reasoning variants among `items` at a chosen effort, every one when `efforts` is null; only for variant lists, since a collapsed row carries no effort of its own. */
+/** Whether `efforts` lists each effort as its own entry rather than one per model. */
+export function listsEfforts(efforts: EffortFilter): boolean {
+  return efforts !== "best";
+}
+
+/** The reasoning variants among `items` at a listed effort; every item under "best" or "all", since a best-effort row stands for every effort and "all" keeps each. */
 export function filterByEfforts<T>(
   items: readonly T[],
   getModel: (item: T) => ModelAtlasModel,
-  efforts: readonly string[] | null,
+  efforts: EffortFilter,
 ): T[] {
-  if (efforts == null) return [...items];
+  if (!Array.isArray(efforts)) return [...items];
   const chosen = new Set(efforts);
   return items.filter((item) => chosen.has(variantEffort(getModel(item).reasoning_effort)));
 }

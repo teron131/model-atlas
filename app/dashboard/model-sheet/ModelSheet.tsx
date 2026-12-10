@@ -348,7 +348,7 @@ function SheetIdentity({
     entry.effort != null
       ? `\u00a0· ${entry.effort} effort`
       : entry.variants.length > 1
-        ? "\u00a0· Collapsed"
+        ? "\u00a0· Best effort"
         : "";
   return (
     <div className={styles.identity}>

@@ -317,6 +317,23 @@ export type TableColumnRun = {
   benchmarks: number;
 };
 
+/** The benchmark a benchmark or task column belongs to, as the table sets them side by side; undefined for any other column. */
+export function columnBenchmark(key: TableColumnKey): BenchmarkKey | undefined {
+  return benchmarkByColumnKey.get(key);
+}
+
+const columnKeysByBenchmark = new Map(
+  benchmarkColumnGroups.map(({ benchmark, columns }) => [
+    benchmark,
+    columns.map((column): TableColumnKey => column.key),
+  ]),
+);
+
+/** A benchmark's score column, then the resources per task it reports, in the table's order. */
+export function benchmarkColumnKeys(benchmark: BenchmarkKey): readonly TableColumnKey[] {
+  return columnKeysByBenchmark.get(benchmark) ?? [];
+}
+
 /** Each column group's name, as the group rail and the model sheet's benchmark sections show it. */
 export const TABLE_COLUMN_GROUP_LABELS: Record<TableColumnRun["group"], string> = {
   scores: "Scores",

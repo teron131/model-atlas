@@ -1,4 +1,4 @@
-/* Styles for the table's row-limit control and Variants switch. */
+/* Styles for the table's row-limit control and the table or bars glyphs. */
 
 /* Table display choices stay on one compact line; the model search remains the primary control. */
 .controls {
@@ -46,15 +46,99 @@
 .controls :disabled {
   opacity: 0.45;
 }
-/* The switch keeps the chart toggle's look at the limit's height, a little apart from it. */
-.controls .variants {
-  min-height: 36px;
-  margin-left: 6px;
+/* The table and its bars as two bare glyphs, the shown one's stars lit as the selection star and its lines brightened, the other quiet. */
+.views {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 10px;
+}
+.views button {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: color-mix(in srgb, var(--muted) 72%, transparent);
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+.views button:hover,
+.views button[aria-pressed="true"] {
+  color: var(--ink);
+}
+.views button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.glyph {
+  width: 18px;
+  height: 18px;
+  overflow: visible;
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.glyph stop {
+  stop-color: currentColor;
+  transition: stop-opacity 0.2s ease;
+}
+.glyph .far {
+  stop-opacity: 0.32;
+}
+.glyph .near {
+  stop-opacity: 0.7;
+}
+.views [aria-pressed="true"] .near {
+  stop-opacity: 1;
+}
+.glyph .star {
+  fill: currentColor;
+  opacity: 0.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    fill 0.2s ease,
+    filter 0.2s ease;
+}
+.views [aria-pressed="true"] .star {
+  fill: var(--selection-star);
+  opacity: 1;
+  filter: drop-shadow(0 0 1.5px color-mix(in srgb, var(--selection-star) 90%, transparent))
+    drop-shadow(0 0 4px rgb(143 107 255 / 0.55));
+}
+/* On a switch the shown view's stars ignite in rank order, a brief flare settling to their lit size. */
+.views[data-switched] [aria-pressed="true"] .star {
+  animation: ignite 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+@keyframes ignite {
+  0% {
+    opacity: 0.3;
+    transform: scale(0.4);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.45);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .views[data-switched] [aria-pressed="true"] .star {
+    animation: none;
+  }
 }
 @media (max-width: 760px) {
-  .limit,
-  .controls .variants {
+  .limit {
     min-height: 44px;
+  }
+  .views button {
+    width: 44px;
+    height: 44px;
   }
 }
 

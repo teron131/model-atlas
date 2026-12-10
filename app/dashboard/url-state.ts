@@ -20,12 +20,14 @@ import {
   costFilterOptions,
   DEFAULT_MODEL_RANK_FILTER,
   DEFAULT_RECENCY_FILTER,
+  type EffortFilter,
   type GlobalModelFilters,
   type ModelRankFilter,
   modelRankFilterOptions,
   type RecencyFilter,
   recencyFilterOptions,
 } from "./shared/model-filters";
+import { TABLE_COLUMN_GROUP_LABELS, type TableColumnRun } from "./table/column-registry";
 import { TABLE_COLUMN_PRESETS, type TableColumnPreset } from "./table/column-views";
 import { sorters, type SortState } from "./table/sort";
 
@@ -33,6 +35,7 @@ const EFFORT_MEASURES = ["intelligence", "agentic", "cost", "time", "tokens"] as
 const COMPARE_ARRANGEMENTS = ["table", "lead", "label"] as const;
 // The sections whose chart has find pills, each kept as "<section>-find" and named `find` on the section's address: `/duels?find=gemini-3.7-flash` holds the Duels find pill kept as "duels-find".
 const FIND_SECTIONS = [
+  "leaderboard",
   "spectra",
   "duels",
   "pareto",
@@ -49,10 +52,14 @@ export type DashboardUrlState = {
   "max-cost": CostFilter;
   rank: ModelRankFilter;
   days: RecencyFilter;
-  efforts: string[] | null;
+  efforts: EffortFilter;
   "table-q": string;
-  "table-variants": boolean;
-  "graph-variants": boolean;
+  /** Draws the leaderboard's columns as bar panels in place of the table. */
+  "table-bars": boolean;
+  /** The models the bars show, each as a link names it, `claude-opus-5.5`: their automatic lineup when `null`, every model when "all". */
+  "table-models": string[] | "all" | null;
+  /** The column group the bars show, the first one the visible columns hold when `null`. */
+  "table-group": TableColumnRun["group"] | null;
   "timeline-period": "all" | "year";
   "timeline-provider": string[] | null;
   performance: PerformanceMetric;
@@ -77,7 +84,6 @@ export type DashboardUrlState = {
 
 export type DashboardUrlKey = keyof DashboardUrlState;
 export type DashboardUrlPatch = Partial<DashboardUrlState>;
-export const GRAPH_VARIANTS_COOKIE = "model-atlas-graph-variants";
 
 /** Where a link opens: a region, or a stacked region's chart, named by its path, `/duels`; the page's top has none. */
 export type DashboardSection = ResearchRegionId | RegionChartKey<StackedRegionId>;
@@ -98,7 +104,9 @@ const SECTION_KEYS: Record<DashboardSection, Readonly<Record<string, DashboardUr
     view: "view",
     sort: "sort",
     search: "table-q",
-    variants: "table-variants",
+    bars: "table-bars",
+    models: "table-models",
+    group: "table-group",
   },
   spectra: {},
   duels: {},
@@ -114,7 +122,6 @@ const PAGE_KEYS = [
   "rank",
   "days",
   "efforts",
-  "graph-variants",
   "model",
   "effort",
   "compare",
@@ -127,8 +134,12 @@ const LIST_KEYS = new Set<DashboardUrlKey>([
   "timeline-provider",
   "efforts",
   "benchmark",
+  "table-models",
   ...FIND_SECTIONS.map((section) => `${section}-find` as const),
 ]);
+// The bars' own controls, which the address carries only while the bars show: the table has no use for them, though the state keeps them for the bars' return.
+const BARS_KEYS = new Set<DashboardUrlKey>(["table-models", "table-group", "leaderboard-find"]);
+const COLUMN_GROUPS = Object.keys(TABLE_COLUMN_GROUP_LABELS) as TableColumnRun["group"][];
 const KEY_SECTIONS = new Map<DashboardUrlKey, DashboardSection>(
   [...SECTION_REGIONS.keys()].flatMap((section) =>
     sectionNames(section).map(([, key]) => [key, section] as const),
@@ -157,7 +168,11 @@ const EFFORT_PATTERN = /^[a-z]+$/;
 type UrlCodec<T> = { read(values: string[]): T; write?(value: T): string[] };
 
 const textCodec: UrlCodec<string> = { read: ([value]) => value ?? "" };
-const flagCodec: UrlCodec<boolean> = { read: ([value]) => value === "true" };
+// A flag is on when its name stands in the address at all, written bare: `?bars`.
+const flagCodec: UrlCodec<boolean> = {
+  read: ([value]) => value != null,
+  write: (value) => (value ? [""] : []),
+};
 const modelCodec: UrlCodec<string | null> = { read: ([value]) => value?.trim() || null };
 const effortCodec: UrlCodec<string | null> = {
   read: ([value]) => (value != null && EFFORT_PATTERN.test(value) ? value : null),
@@ -189,13 +204,31 @@ const CODECS: { [K in DashboardUrlKey]: UrlCodec<DashboardUrlState[K]> } = {
     read: ([value]) => numericChoice(value, modelRankFilterOptions, DEFAULT_MODEL_RANK_FILTER),
   },
   days: { read: ([value]) => numericChoice(value, recencyFilterOptions, DEFAULT_RECENCY_FILTER) },
+  // The best effort per model, the default, leaves the key absent and is read from an absent value, "best", or one naming no effort; every effort is written "all".
   efforts: {
-    read: (values) =>
-      values.length > 0 ? [...new Set(values.filter((item) => EFFORT_PATTERN.test(item)))] : null,
+    read: (values) => {
+      if (values.includes("all")) return "all";
+      const efforts = [
+        ...new Set(values.filter((item) => item !== "best" && EFFORT_PATTERN.test(item))),
+      ];
+      return efforts.length > 0 ? efforts : "best";
+    },
+    write: (value) => (value === "best" ? [] : value === "all" ? ["all"] : value),
   },
   "table-q": textCodec,
-  "table-variants": flagCodec,
-  "graph-variants": flagCodec,
+  "table-bars": flagCodec,
+  "table-group": {
+    read: ([value]) => COLUMN_GROUPS.find((group) => group === value) ?? null,
+  },
+  // The lineup, `null`, leaves the key absent and is read from an absent or empty value; every model is written "all" and no model "none".
+  "table-models": {
+    read: (values) => {
+      const ids = [...new Set(values.map((item) => item.trim()))].filter(Boolean);
+      return ids.includes("all") ? "all" : ids.includes("none") ? [] : ids.length > 0 ? ids : null;
+    },
+    write: (value) =>
+      value == null ? [] : value === "all" ? ["all"] : value.length === 0 ? ["none"] : value,
+  },
   "timeline-period": { read: ([value]) => choice(value, ["all", "year"], "all") },
   "timeline-provider": {
     read: (values) =>
@@ -219,6 +252,7 @@ const CODECS: { [K in DashboardUrlKey]: UrlCodec<DashboardUrlState[K]> } = {
   "compare-effort": effortCodec,
   "compare-by": { read: ([value]) => choice(value, COMPARE_ARRANGEMENTS, "table") },
   "effort-measure": { read: ([value]) => choice(value, EFFORT_MEASURES, "cost") },
+  "leaderboard-find": findCodec,
   "spectra-find": findCodec,
   "duels-find": findCodec,
   "pareto-find": findCodec,
@@ -273,8 +307,7 @@ export function patchDashboardState(
   for (const key of keys) writeUrlValue(params, key, patch[key]);
   const defaults = new URLSearchParams();
   for (const key of dashboardKeys) {
-    // An explicit graph-variant value can override the saved cookie preference.
-    if (key === "graph-variants" || !params.has(key)) continue;
+    if (!params.has(key)) continue;
     if (JSON.stringify(readUrlValue(params, key)) === JSON.stringify(readUrlValue(defaults, key)))
       params.delete(key);
   }
@@ -305,7 +338,9 @@ export function readDashboardUrl(url: URL): DashboardState {
 export function dashboardUrl({ params, section }: DashboardState, base: URL): URL {
   const url = new URL(section == null ? "/" : `/${section}`, base);
   const search = new URLSearchParams();
+  const barsShown = readUrlValue(params, "table-bars");
   for (const [name, key] of addressNames(section)) {
+    if (BARS_KEYS.has(key) && !barsShown) continue;
     const values = params.getAll(key);
     if (LIST_KEYS.has(key) && values.length > 0) search.append(name, values.join(","));
     else for (const value of values) search.append(name, value);
@@ -348,6 +383,11 @@ export function modelLinkId(id: string): string {
   return id.slice(id.indexOf("/") + 1);
 }
 
+/** A model as a link names it: by its link id, or by name for a model without an id. */
+export function modelLinkName(model: { id: string | null; name: string | null }): string | null {
+  return model.id == null ? model.name : modelLinkId(model.id);
+}
+
 // A section's own names, each with the control it holds, a find section's `find` last.
 function sectionNames(section: DashboardSection): [string, DashboardUrlKey][] {
   const names: [string, DashboardUrlKey][] = Object.entries(SECTION_KEYS[section]);
@@ -364,11 +404,12 @@ function addressNames(section: DashboardSection | null): [string, DashboardUrlKe
   ];
 }
 
-// Ids, names, and lists keep their slashes, colons, brackets, and commas, which a query value may carry as they are: "find=google%2Fgemini-4-argon%2Cmuse-wonder-full" → "find=google/gemini-4-argon,muse-wonder-full".
+// Ids, names, and lists keep their slashes, colons, brackets, and commas, which a query value may carry as they are, and a name with an empty value stands bare, since only a separator's `=` meets a following `&` or the end once values are encoded: "bars=&find=google%2Fgemini-4-argon%2Cmuse-wonder-full" → "bars&find=google/gemini-4-argon,muse-wonder-full".
 function readableSearch(params: URLSearchParams): string {
   const search = params
     .toString()
-    .replace(/%2F|%3A|%28|%29|%2C/g, (escaped) => decodeURIComponent(escaped));
+    .replace(/%2F|%3A|%28|%29|%2C/g, (escaped) => decodeURIComponent(escaped))
+    .replace(/=(?=&|$)/g, "");
   return search === "" ? "" : `?${search}`;
 }
 

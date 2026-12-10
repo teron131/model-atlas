@@ -2,15 +2,7 @@
 
 /** Client dashboard composition: the hero sky, the research rail, the Leaderboard, Pareto, and Timeline regions in index order, and the model sheet over them. */
 
-import {
-  type ComponentProps,
-  useCallback,
-  useDeferredValue,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentProps, useDeferredValue, useMemo } from "react";
 
 import { modelsForVariantDisplay } from "../../src/model-atlas/stats/model-variants";
 import type { ModelAtlasModel, ModelAtlasPayload } from "../../src/model-atlas/stats/types";
@@ -30,25 +22,16 @@ import {
   filterByEfforts,
   filterByGlobalModelFilters,
   type GlobalModelFilters,
+  listsEfforts,
   providerOptions,
 } from "./shared/model-filters";
 import { signaturePopulation } from "./signature/models";
 import { ModelSignature } from "./signature/ModelSignature";
-import { GRAPH_VARIANTS_COOKIE } from "./url-state";
-import { updateDashboardUrl, useUrlState } from "./use-url-state";
+import { useUrlState } from "./use-url-state";
 
 import graphStyles from "./graphs/graphs.module.css";
 
-const REASONING_VARIANT_STORAGE_KEY = "model-atlas:expand-reasoning-variants";
-
-export function Dashboard({
-  initialShowReasoningVariants = false,
-}: {
-  initialShowReasoningVariants?: boolean;
-}) {
-  const [showReasoningVariants, setShowReasoningVariants] = useReasoningVariantDisplay(
-    initialShowReasoningVariants,
-  );
+export function Dashboard() {
   const [q] = useUrlState("q");
   const [provider] = useUrlState("provider");
   const [maxCost] = useUrlState("max-cost");
@@ -60,9 +43,10 @@ export function Dashboard({
     [q, provider, maxCost, rank, days, efforts],
   );
   const { payload, errorMessage } = useLivePayload();
+  const showReasoningVariants = listsEfforts(efforts);
 
   const referenceModels = useMemo(() => payload?.models ?? [], [payload]);
-  // Expanded stars keep the chosen efforts' variants, while collapsed ones stand for every effort.
+  // Listed efforts keep their own variants, while the best effort per model stands for every effort.
   const displayPayload = useMemo(() => {
     if (payload == null) {
       return null;
@@ -72,10 +56,7 @@ export function Dashboard({
       showReasoningVariants,
       payload.benchmark_observations,
     );
-    return {
-      ...payload,
-      models: showReasoningVariants ? filterByEfforts(models, (model) => model, efforts) : models,
-    };
+    return { ...payload, models: filterByEfforts(models, (model) => model, efforts) };
   }, [payload, showReasoningVariants, efforts]);
   const providerChoices = useMemo(() => providerOptions(referenceModels), [referenceModels]);
   const isInitialLoading = payload == null && errorMessage == null;
@@ -107,8 +88,6 @@ export function Dashboard({
               models={referenceModels}
               fetchedAt={payload.fetched_at_epoch_seconds}
               providerChoices={providerChoices}
-              showReasoningVariants={showReasoningVariants}
-              onShowReasoningVariantsChange={(show) => setShowReasoningVariants(show, true)}
             />
           </ResearchRail>
         ) : errorMessage != null ? (
@@ -129,7 +108,6 @@ export function Dashboard({
             variantModels={regions.variantModels}
             referenceModels={regions.referenceModels}
             showVariants={showReasoningVariants}
-            onShowVariantsChange={setShowReasoningVariants}
           />
         ) : null}
         {regions.payload != null ? <TimelinePanel currentModels={regions.referenceModels} /> : null}
@@ -137,46 +115,6 @@ export function Dashboard({
       <ModelSheet payload={payload} />
     </main>
   );
-}
-
-/** Mirror the saved browser preference into a cookie so refreshed server-rendered points use the same mode. */
-function useReasoningVariantDisplay(initialShowReasoningVariants: boolean) {
-  const hydratedModeRef = useRef(false);
-  const [showReasoningVariants, setShowReasoningVariants] = useState(initialShowReasoningVariants);
-
-  useLayoutEffect(() => {
-    if (!hydratedModeRef.current) {
-      hydratedModeRef.current = true;
-      try {
-        const saved = window.localStorage.getItem(REASONING_VARIANT_STORAGE_KEY);
-        if (saved != null) {
-          const expanded = saved === "true";
-          setShowReasoningVariants(expanded);
-          writeVariantsCookie(expanded);
-        }
-      } catch {}
-      return;
-    }
-    try {
-      window.localStorage.setItem(REASONING_VARIANT_STORAGE_KEY, String(showReasoningVariants));
-    } catch {}
-    writeVariantsCookie(showReasoningVariants);
-  }, [showReasoningVariants]);
-
-  const [urlVariants] = useUrlState("graph-variants", showReasoningVariants);
-  const setVariants = useCallback((expanded: boolean, includeTable = false) => {
-    setShowReasoningVariants(expanded);
-    updateDashboardUrl(
-      includeTable
-        ? { "graph-variants": expanded, "table-variants": expanded }
-        : { "graph-variants": expanded },
-    );
-  }, []);
-  return [urlVariants, setVariants] as const;
-}
-
-function writeVariantsCookie(expanded: boolean) {
-  document.cookie = `${GRAPH_VARIANTS_COOKIE}=${expanded ? "1" : "0"}; Path=/; Max-Age=31536000; SameSite=Lax`;
 }
 
 /**

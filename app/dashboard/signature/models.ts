@@ -23,7 +23,7 @@ export type SignaturePopulation = {
   referenceModels: ModelAtlasModel[];
 };
 
-/** Expanded variants are drawn as filtered, while a collapsed row stands for every variant of its family, so the sky picks each family's strongest variant itself. */
+/** Listed efforts' variants are drawn as filtered, while a best-effort row stands for every variant of its family, so the sky picks each family's strongest variant itself. */
 export function signaturePopulation({
   shownModels,
   referenceModels,
