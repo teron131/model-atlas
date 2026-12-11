@@ -113,47 +113,82 @@ export function DisplayControls({
   );
 }
 
-// Both views draw the same three stars, in rows for the table and atop falling bars for the bar panels, so the pair weighs the same and the shown one lights as the selection star.
-const GLYPH_STARS = {
-  table: [
-    { x: 3.5, y: 4.5 },
-    { x: 3.5, y: 9 },
-    { x: 3.5, y: 13.5 },
-  ],
-  bars: [
-    { x: 4, y: 4 },
-    { x: 9, y: 8 },
-    { x: 14, y: 11.5 },
+// The table is a framed grid, a header over two rows and its model column ruled off, each row's star in that column; the bars are three ranked lines, each lit toward the star at its end, as the Bars view's rows are. The shown view's stars light as the selection star.
+const TABLE = {
+  left: 1,
+  right: 17,
+  top: 1.5,
+  bottom: 16.5,
+  header: 5.5,
+  divider: 7.5,
+  rows: [8.25, 13.75],
+};
+const BARS = {
+  start: 1.5,
+  gap: 2.4,
+  lines: [
+    { y: 4.5, star: 15.5 },
+    { y: 9, star: 12 },
+    { y: 13.5, star: 8.5 },
   ],
 };
 
-/** A view's glyph: each star leads a line brightening toward it, a table row or a star's trail. */
 function ViewGlyph({ view }: { view: "table" | "bars" }) {
   const id = useId();
-  const ends =
-    view === "table" ? { x1: 16.5, y1: 0, x2: 6, y2: 0 } : { x1: 0, y1: 16.5, x2: 0, y2: 4 };
-  return (
-    <svg className={styles.glyph} viewBox="0 0 18 18" aria-hidden="true">
-      <linearGradient id={id} gradientUnits="userSpaceOnUse" {...ends}>
-        <stop offset={0} className={styles.far} />
-        <stop offset={1} className={styles.near} />
-      </linearGradient>
-      {GLYPH_STARS[view].map(({ x, y }, index) => (
-        <g key={index}>
-          {view === "table" ? (
-            <line stroke={`url(#${id})`} x1={6.5} x2={16} y1={y} y2={y} />
-          ) : (
-            <line stroke={`url(#${id})`} x1={x} x2={x} y1={y + 2.4} y2={16} />
-          )}
+  if (view === "table") {
+    const { left, right, top, bottom, header, divider, rows } = TABLE;
+    const split = (rows[0]! + rows[1]!) / 2;
+    return (
+      <svg className={styles.glyph} viewBox="0 0 18 18" aria-hidden="true">
+        <Fade id={id} from={right} to={left} />
+        <g className={styles.grid} stroke={`url(#${id})`}>
+          <rect x={left} y={top} width={right - left} height={bottom - top} rx={2} />
+          <line x1={left} x2={right} y1={header} y2={header} />
+          <line x1={left} x2={right} y1={split} y2={split} />
+          <line x1={divider} x2={divider} y1={top} y2={bottom} />
+        </g>
+        {rows.map((y, index) => (
           <circle
+            key={y}
             className={styles.star}
-            cx={x}
+            cx={(left + divider) / 2}
             cy={y}
-            r={1.6}
+            r={1.5}
             style={{ "--i": index } as CSSProperties}
           />
-        </g>
-      ))}
+        ))}
+      </svg>
+    );
+  }
+  return (
+    <svg className={styles.glyph} viewBox="0 0 18 18" aria-hidden="true">
+      {BARS.lines.map(({ y, star }, index) => {
+        const line = `${id}-${index}`;
+        return (
+          <g key={y}>
+            {/* Each line brightens toward its own star, so its gradient spans that line alone. */}
+            <Fade id={line} from={BARS.start} to={star - BARS.gap} />
+            <line stroke={`url(#${line})`} x1={BARS.start} x2={star - BARS.gap} y1={y} y2={y} />
+            <circle
+              className={styles.star}
+              cx={star}
+              cy={y}
+              r={1.6}
+              style={{ "--i": index } as CSSProperties}
+            />
+          </g>
+        );
+      })}
     </svg>
+  );
+}
+
+/** A gradient along x from faint at `from` to bright at `to`, so a glyph's lines light toward its stars. */
+function Fade({ id, from, to }: { id: string; from: number; to: number }) {
+  return (
+    <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={from} x2={to} y1={0} y2={0}>
+      <stop offset={0} className={styles.far} />
+      <stop offset={1} className={styles.near} />
+    </linearGradient>
   );
 }

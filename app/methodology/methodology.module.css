@@ -2,7 +2,7 @@
 
 /* The documentation frame is sized for the navigation beside one reading column and centred; it never changes when navigation is toggled, so hidden navigation hands its space to the text. Header, title, and plane share the frame, and every extra pixel of width is sky. */
 .page {
-  --document-tab-height: 48px;
+  --document-bar-height: 48px;
   --document-navigation-width: clamp(180px, 18vw, 230px);
   --document-column-gap: clamp(20px, 3vw, 40px);
   /* Prose, tables, and figures fill one column and share its right edge. */
@@ -204,12 +204,12 @@
   stroke-width: 2;
 }
 
-/* One opaque research plane fills the frame and holds the document strip, navigation, and text, lit along its top edge like the dashboard planes. */
+/* One opaque research plane fills the frame and holds the navigation bar, navigation, and text, lit along its top edge like the dashboard planes. */
 .documentLayout {
   padding: 0 var(--research-inset) 32px;
   display: grid;
   grid-template-areas:
-    "documents"
+    "bar"
     "article";
   grid-template-columns: minmax(0, 1fr);
   row-gap: 12px;
@@ -219,7 +219,7 @@
 
 .documentLayoutWithNavigation {
   grid-template-areas:
-    "documents documents"
+    "bar bar"
     "navigation article";
   grid-template-columns:
     var(--document-navigation-width)
@@ -232,33 +232,85 @@
   top: 0;
   z-index: 50;
   isolation: isolate;
-  grid-area: documents;
+  grid-area: bar;
   display: flex;
   min-width: 0;
-  /* Span the plane's inner gutters so text never shows beside the strip once it sticks. */
+  /* Span the plane's inner gutters so text never shows beside the bar once it sticks. */
   margin-inline: calc(-1 * var(--research-inset));
   padding-inline: var(--research-inset);
   border-bottom: 1px solid var(--line-strong);
   background: var(--paper);
 }
 
-/* The navigation toggle is an icon alone, its glyph on the text's left edge, so the strip starts where the content does. */
+/* The whole bar is the navigation toggle: its icon on the text's left edge, then the current page. */
 .contentsToggle {
-  justify-items: start;
-  width: auto;
-  height: auto;
-  min-height: calc(var(--document-tab-height) - 2px);
-  padding: 0 14px 0 0;
-  border-right: 1px solid var(--line);
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: calc(var(--document-bar-height) - 2px);
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.18s ease;
 }
 
+.contentsToggle:hover,
+.contentsToggle:focus-visible,
 .contentsToggle[aria-expanded="true"] {
   color: var(--ink);
+  outline: 0;
 }
 
-/* The current document is lit by the dashboard's selection star rather than an ink rule. */
-.documentNav a {
-  --selection-star-bottom: 5px;
+.contentsToggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+
+.contentsToggle > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: 14px;
+  stroke-width: 1.9;
+}
+
+/* The bar names the current page, after its document and a ›, as a plain label: it only toggles the navigation, so nothing in it reads as a chosen switch. */
+.crumb {
+  display: flex;
+  align-self: stretch;
+  min-width: 0;
+  gap: 8px;
+  padding: 0 14px;
+  border-left: 1px solid var(--line);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  letter-spacing: var(--type-label-tracking);
+  line-height: calc(var(--document-bar-height) - 2px);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* On a narrow phone the document's name gives way before the page's own. */
+.crumb > span {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crumb > span:last-child {
+  flex-shrink: 1;
+}
+
+.crumb > span[aria-hidden="true"] {
+  flex: none;
+  color: var(--faint);
 }
 
 .outline {
@@ -277,67 +329,10 @@
   text-transform: uppercase;
 }
 
-.documentNav ul,
 .outline ol {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-/* The document strip keeps one row at every width; its active route remains visible within that strip. */
-.documentNav ul {
-  display: flex;
-  min-width: 0;
-  flex: 1;
-  gap: 0;
-}
-
-.documentNav li {
-  flex: 0 0 auto;
-}
-
-.documentNav a {
-  display: flex;
-  min-width: max-content;
-  min-height: 46px;
-  align-items: center;
-  padding: 0 14px;
-  border-left: 1px solid var(--line);
-  color: var(--muted);
-  text-decoration: none;
-  transition: color 0.18s ease;
-}
-
-.documentNav li:first-child a {
-  border-left: 0;
-}
-
-.documentNav a:hover,
-.documentNav a:focus-visible {
-  color: var(--ink);
-  outline: 0;
-}
-
-.documentNav a:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -3px;
-}
-
-.documentNav a[aria-current="page"] {
-  color: var(--ink);
-}
-
-.documentNav span {
-  font-family: var(--font-mono);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
-  letter-spacing: var(--type-label-tracking);
-  line-height: 1.2;
-  text-transform: uppercase;
-}
-
-.documentNav small {
-  display: none;
 }
 
 /* The outline is the dashboard rail's flight path turned vertical: a track, a waypoint beside each section, the path already read lit in horizon light, and one star travelling with the scroll. */
@@ -446,7 +441,7 @@
 
 .article {
   --type-heading-weight: 600;
-  --section-sticky-top: var(--document-tab-height);
+  --section-sticky-top: var(--document-bar-height);
   grid-area: article;
   width: 100%;
   min-width: 0;
@@ -990,9 +985,9 @@
 .documentNavigation {
   grid-area: navigation;
   position: sticky;
-  top: calc(var(--document-tab-height) + 16px);
+  top: calc(var(--document-bar-height) + 16px);
   z-index: 1;
-  max-height: calc(100dvh - var(--document-tab-height) - 32px);
+  max-height: calc(100dvh - var(--document-bar-height) - 32px);
   overflow-y: auto;
   padding-left: 8px;
   scrollbar-width: thin;
@@ -1009,7 +1004,7 @@
   }
 }
 
-/* Narrow screens keep the full document strip, scrolling sideways, and shown navigation stacks above the text instead of beside it; the current document keeps only its star's tight glow so the scroll box never clips a bloom. */
+/* Shown navigation stacks above the text on narrow screens instead of sitting beside it. */
 @media (max-width: 719px) {
   .page {
     --document-frame: calc(var(--reading-column) + 2 * var(--research-inset) + 2px);
@@ -1017,7 +1012,7 @@
 
   .documentLayoutWithNavigation {
     grid-template-areas:
-      "documents"
+      "bar"
       "navigation"
       "article";
     grid-template-columns: minmax(0, 1fr);
@@ -1029,17 +1024,7 @@
     overflow: visible;
     padding: 4px 0 20px;
     border-bottom: 1px solid var(--line);
-  }
-
-  /* Compact the document catalogue while keeping an expanded group's children together. */
-  .documentSwitcher > ul {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: 18px;
-  }
-
-  .documentSwitcher > ul > li:has(> ul:not([hidden])) {
-    grid-column: 1 / -1;
+    scroll-margin-top: var(--document-bar-height);
   }
 
   /* A phone title sits over a 22px section heading and often wraps, so it scales from 28px up to the frame's size at this width. */
@@ -1086,14 +1071,6 @@
 
   .article :global(.katex-display > .katex) {
     font-size: calc(1.04em * 0.9);
-  }
-
-  .documentNav a {
-    --selection-star-bottom: 8px;
-  }
-
-  .documentNav a[aria-current="page"]::before {
-    box-shadow: var(--selection-glow);
   }
 }
 

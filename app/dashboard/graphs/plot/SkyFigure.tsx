@@ -9,6 +9,7 @@ import { type CSSProperties, type ReactNode, useLayoutEffect, useRef } from "rea
 
 import { useDragPan } from "../../shared/use-drag-pan";
 import type { useChartLayout } from "../use-chart-layout";
+import { pickHandlers, type PickName, type PickStar } from "./Interaction";
 import { CHART_WIDTH, type PlotBounds } from "./Primitives";
 import type { SkyPlotScene, SkyPlotStar } from "./sky-renderer";
 import { SkyPlot } from "./SkyPlot";
@@ -31,6 +32,7 @@ export function SkyFigure({
   underlay,
   role = "img",
   reveal,
+  pick,
   onLeave,
   children,
 }: {
@@ -59,6 +61,13 @@ export function SkyFigure({
   role?: "img" | "group";
   /** An x in the plot's coordinates that a plot wider than its host scrolls into view, centred, whenever it changes and lies outside the view; a reader's own scroll stands until then. */
   reveal?: number;
+  /** The marks the pointer picks among, as Pareto picks: `onPoint` follows a mouse, and `onPick` takes a click or tap, `null` in empty sky. */
+  pick?: {
+    stars: readonly PickStar[];
+    names: readonly PickName[];
+    onPoint: (key: string | null) => void;
+    onPick: (key: string | null) => void;
+  };
   onLeave: () => void;
   children: ReactNode;
 }) {
@@ -120,6 +129,7 @@ export function SkyFigure({
               viewBox={`0 0 ${width} ${height}`}
               role={role}
               aria-label={label}
+              {...(pick == null ? {} : pickHandlers({ plot: bounds, ...pick }))}
               onPointerLeave={onLeave}
             >
               {children}

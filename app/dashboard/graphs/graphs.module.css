@@ -849,12 +849,12 @@ svg:has(.cursorProjection) .axisLabel {
   opacity: 0.65;
 }
 
-/* A picked star's name and leader, and those of the efforts lit with it, take the colour its pointer guides and readings take, so each lit name is followed to its own star. */
-:is(.reasoningVariantPointSelected, .reasoningVariantPointActive) .pointLabel {
+/* A picked star's name and leader, and those of the efforts lit with it, take the colour its pointer guides and readings take, so each lit name is followed to its own star; the Timeline's active star's name is a `litName`. */
+:is(.reasoningVariantPointSelected, .reasoningVariantPointActive, .litName) .pointLabel {
   fill: var(--projection-color, var(--chart-point-label));
 }
 
-:is(.reasoningVariantPointSelected, .reasoningVariantPointActive) .pointLabelLine {
+:is(.reasoningVariantPointSelected, .reasoningVariantPointActive, .litName) .pointLabelLine {
   stroke: var(--projection-color, var(--chart-point-label));
   stroke-width: 1px;
   opacity: 1;

@@ -81,6 +81,10 @@
   stroke-width: 1.5;
   stroke-linecap: round;
 }
+/* The table's grid rules are finer than the bars' lines, so its cells stay open at 18px. */
+.glyph .grid {
+  stroke-width: 1.2;
+}
 .glyph stop {
   stop-color: currentColor;
   transition: stop-opacity 0.2s ease;

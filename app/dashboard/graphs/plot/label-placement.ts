@@ -20,19 +20,6 @@ const LABEL_PADDING = 3;
 const SEARCH_WIDTH = 96;
 const LEADER_CLEARANCE = 5;
 const TEXT_CONFLICT_COST = 1_000_000_000;
-// The pointed name sits this close to its star, near enough that it needs no leader.
-const POINTED_GAP = 2;
-// The sides of its star the pointed name tries in turn: the right first, away from the pointer's guides, which run left and down from the star.
-const POINTED_SIDES = [
-  [1, 0],
-  [1, -1],
-  [1, 1],
-  [0, -1],
-  [-1, -1],
-  [-1, 1],
-  [0, 1],
-  [-1, 0],
-] as const;
 
 type Box = { left: number; right: number; top: number; bottom: number };
 type Segment = { x1: number; y1: number; x2: number; y2: number };
@@ -44,16 +31,20 @@ export type PointLabelPlacement = {
   textAnchor: "start" | "middle" | "end";
   line?: Segment;
 };
+/** A chart name as placed and measured; either is missing until the name is placed or its text measured. */
+export type PlacedLabel = { key: string; placement?: PointLabelPlacement; size?: PointLabelSize };
+
 type Label = {
   key: string;
   label: string;
   cx: number;
   cy: number;
   radius: number;
+  /** A name of higher priority is placed first and gives way last. */
   priority?: number;
+  /** In `placeInSky`, a name left out where the sky near its star has no room, instead of dropping beneath the horizon. */
+  mayGiveWay?: boolean;
   size?: PointLabelSize;
-  /** Set only on the pointed star's name: the pointer's guides from its star to the axes. The name sits right beside its star, never on a leader, on the first of `POINTED_SIDES` that keeps off these guides, the plot's other lines, and reserved boxes, and other names give way to it. Where every side meets a reserved box, it takes the first that keeps off the lines, covering a fixed caption only while its star is pointed. */
-  pointerGuides?: Segment[];
 };
 type PointObstacle = { key?: string; cx: number; cy: number; radius: number; weight?: number };
 /** `box` is the text with its padding, which stars, reserved text, and leaders keep out of; `spacing` is the text with half the name clearance on each side, so two names conflict when their spacings meet. */
@@ -106,11 +97,15 @@ const LEADER_INSET = 6;
 // A leader passing through another name, or within this margin of it, costs as much as this much more leader, since a reader follows it to the wrong name.
 const LEADER_MARGIN = 3;
 const LEADER_CONFLICT_COST = 70;
+// A name nearer another named star than its own costs as much as this much more leader, since a reader takes it for that star's name whatever its leader says; it outweighs the step beneath the horizon, so a name drops beside its own star rather than hang by another's.
+const MISREAD_COST = 120;
+// A name that may give way does so where its free sky lies further than this from its star, since a leader across that much sky no longer reads as tying the name to its star.
+const SKY_REACH = 36;
 
 /**
- * Placements for the names a phone sets around a frontier, which names every star of the frontier and any star picked or found: each in the open sky above the horizon drawn by `segments` wherever it finds room near its star.
+ * Placements for the names a phone sets around a frontier, which names the frontier's stars and any star picked or found: each in the open sky above the horizon drawn by `segments` wherever it finds room near its star.
  * Along a frontier that rises to the right, each name starts just above and before its star, or lower than that nowhere the horizon reaches; one that comes within `clearance` of a name already placed or of `reserved` text moves below it, sliding left as far as the horizon needs, or above it, and a name away from its star reaches back on a leader. A frontier that rises to the left is placed as the mirror image of one that rises to the right.
- * Where the sky has no free spot near its star, a name drops just beneath the horizon, beside and below its star, under any name already there; of these spots it takes the one with the shortest leader that keeps clear of other names.
+ * Where the sky has no free spot near its star, a name drops just beneath the horizon, beside and below its star, under any name already there, while one that `mayGiveWay` is left out of the placements, as it is wherever its free sky lies beyond `SKY_REACH`; of these spots it takes the one with the shortest leader that keeps clear of other names, preferring one nearer its own star than any other star named here.
  * A leader meets its name at the middle of its nearer end when the star lies more beside the name than below or above it, and otherwise at the point along its facing edge that runs into the fewest other names.
  */
 export function placeInSky({
@@ -189,26 +184,35 @@ export function placeInSky({
     );
     return { label, size, height, boxAt, floor, start };
   });
-  // Names are placed from both ends of the frontier inward, so the newest models and the oldest take the sky beside their stars and the crowded middle gives way: starts a b c d e are placed in the order a e b d c.
+  // Names are placed by priority, highest first, so the names a chart must keep take the sky beside their stars before any that may give way; names of equal priority go from both ends of the frontier inward, so the newest models and the oldest come first and the crowded middle gives way: starts a b c d e are placed in the order a e b d c.
   const byStart = names.sort(
     (a, b) => a.start - b.start || a.label.cy - b.label.cy || b.label.cx - a.label.cx,
   );
-  const order = byStart.map(
-    (_, index) => byStart[index % 2 === 0 ? index / 2 : byStart.length - 1 - (index - 1) / 2]!,
-  );
+  const order = byStart
+    .map((_, index) => byStart[index % 2 === 0 ? index / 2 : byStart.length - 1 - (index - 1) / 2]!)
+    .sort((a, b) => (b.label.priority ?? 0) - (a.label.priority ?? 0));
   type Name = (typeof names)[number];
   type Spot = { box: Box; handicap: number; leader: Segment | null };
   const runsInto = (leader: Segment, box: Box) =>
     segmentHitsBox(leader, paddedBox(box, LEADER_MARGIN));
-  // The cheapest spot for a name among the other names of `layout`.
-  const place = (name: Name, layout: ReadonlyMap<Name, Spot>): Spot => {
+  const misreadCost = ({ label }: Name, box: Box) =>
+    labels.some(
+      (other) =>
+        other !== label &&
+        distanceToBox(other.cx, other.cy, box) - other.radius <
+          distanceToBox(label.cx, label.cy, box) - label.radius,
+    )
+      ? MISREAD_COST
+      : 0;
+  // The cheapest spot for a name among the other names of `layout`, or `null` where it gives way.
+  const place = (name: Name, layout: ReadonlyMap<Name, Spot>): Spot | null => {
     const others = [...layout].flatMap(([other, spot]) => (other === name ? [] : [spot]));
     const placed = [...reserved, ...others.map(({ box }) => box)];
     const leaders = others.flatMap(({ leader }) => (leader ? [leader] : []));
     const met = (box: Box) => placed.filter((other) => boxesMeet(spacing(box), spacing(other)));
     const { cx, cy, radius } = name.label;
     // Beneath the horizon a name starts beside and below its star, where a rising horizon leaves the most room, and moves down past names already there.
-    const underHorizon = () => {
+    const beneathHorizon = () => {
       const left = Math.min(cx + radius + SKY_GAP, bounds.right - name.size.width);
       const right = left + name.size.width;
       const spanAt = (top: number) => ({ left, right, top, bottom: top + name.height });
@@ -241,6 +245,10 @@ export function placeInSky({
       return [clamp(cx, low, high), low, high, (low + high) / 2]
         .map((x2) => ({ x1: cx, y1: cy, x2, y2 }))
         .reduce((best, leader) => (leaderCost(leader) < leaderCost(best) ? leader : best));
+    };
+    const reach = (box: Box) => {
+      const leader = leaderTo(box);
+      return leader ? Math.hypot(leader.x2 - cx, leader.y2 - cy) : 0;
     };
     // The leader's cost, or the gap to a name close enough to need none, plus the price of every placed leader the name covers.
     const cost = (box: Box) => {
@@ -278,17 +286,23 @@ export function placeInSky({
       }
       bottom = Math.min(...blockers.map((other) => other.top)) - clearance.y - NUDGE;
     }
-    const { box, handicap } = [
+    const options = [
       ...[below, above].flatMap((bottom) =>
         bottom == null ? [] : [{ box: name.boxAt(bottom), handicap: 0 }],
       ),
-      { box: underHorizon(), handicap: UNDER_HORIZON_HANDICAP },
-    ].reduce((best, option) =>
+      ...(name.label.mayGiveWay
+        ? []
+        : [{ box: beneathHorizon(), handicap: UNDER_HORIZON_HANDICAP }]),
+    ]
+      .filter(({ box }) => !name.label.mayGiveWay || reach(box) <= SKY_REACH)
+      .map(({ box, handicap }) => ({ box, handicap: handicap + misreadCost(name, box) }));
+    if (options.length === 0) return null;
+    const { box, handicap } = options.reduce((best, option) =>
       cost(option.box) + option.handicap < cost(best.box) + best.handicap ? option : best,
     );
     return { box, handicap, leader: leaderTo(box) };
   };
-  // A whole layout's cost: each name's leader length, or its gap to a star close enough to need none, its handicap, and the price of every name or reserved text each leader runs into.
+  // A whole layout's cost: each name's leader length, or its gap to a star close enough to need none, its handicap for crossing the horizon or sitting nearer another named star, and the price of every name or reserved text each leader runs into.
   const layoutCost = (layout: ReadonlyMap<Name, Spot>) =>
     [...layout].reduce(
       (sum, [name, { box, handicap, leader }]) =>
@@ -304,12 +318,22 @@ export function placeInSky({
           : distanceToBox(name.label.cx, name.label.cy, box)),
       0,
     );
-  const first = new Map<Name, Spot>();
-  for (const name of order) first.set(name, place(name, first));
-  // A second pass places every name again among all the others, so a name placed early also steers its leader clear of names placed after it; the cheaper whole layout stands.
-  const second = new Map(first);
-  for (const name of order) second.set(name, place(name, second));
-  const layout = layoutCost(second) < layoutCost(first) ? second : first;
+  const placeAll = (layout: Map<Name, Spot>) => {
+    for (const name of order) {
+      const spot = place(name, layout);
+      if (spot) layout.set(name, spot);
+      else layout.delete(name);
+    }
+    return layout;
+  };
+  const first = placeAll(new Map());
+  // A second pass places every name again among all the others, so a name placed early also steers its leader clear of names placed after it; the layout that names more stars stands, the cheaper of two that name as many.
+  const second = placeAll(new Map(first));
+  const layout =
+    second.size > first.size ||
+    (second.size === first.size && layoutCost(second) < layoutCost(first))
+      ? second
+      : first;
   return new Map(
     [...layout].map(([{ label, size }, { box, leader }]) => {
       const { cx, cy, radius } = label;
@@ -417,10 +441,8 @@ function labelCandidates(
   const padding = LABEL_PADDING;
   const candidates: Candidate[] = [];
   const blocked: Candidate[] = [];
-  // The pointed name's first side clear of every line and its own star, taken when no side also clears the reserved boxes.
-  let pointedFallback: Candidate | undefined;
-  for (const [dx, dy] of label.pointerGuides ? POINTED_SIDES : directions) {
-    for (const gap of label.pointerGuides ? [POINTED_GAP] : gaps) {
+  for (const [dx, dy] of directions) {
+    for (const gap of gaps) {
       const distance = label.radius + gap + padding;
       const left = clamp(
         label.cx + dx * distance - (dx < 0 ? size.width : dx === 0 ? size.width / 2 : 0),
@@ -454,7 +476,7 @@ function labelCandidates(
             box.bottom > reserved.top) ||
           segmentHitsBox(connector, reserved),
       );
-      if (crossesReserved && candidates.length > 0 && !label.pointerGuides) continue;
+      if (crossesReserved && candidates.length > 0) continue;
       const line = clearance > 10 ? connector : undefined;
       let cost = clearance * 0.5 + clearance * clearance * 0.025;
       for (const point of obstacles) {
@@ -472,12 +494,8 @@ function labelCandidates(
         }
       }
       // A line through a name strikes it out as surely as another name over it, while a leader may cross one at a price.
-      let crossesLine = false;
-      for (const segment of [...segments, ...(label.pointerGuides ?? [])]) {
-        if (segmentHitsBox(segment, box)) {
-          cost += TEXT_CONFLICT_COST;
-          crossesLine = true;
-        }
+      for (const segment of segments) {
+        if (segmentHitsBox(segment, box)) cost += TEXT_CONFLICT_COST;
         if (segmentsCross(connector, segment)) cost += 1_000;
       }
       const candidate: Candidate = {
@@ -490,17 +508,10 @@ function labelCandidates(
         line,
         cost,
       };
-      // A side the plot's edge pushes the name along still counts, unless that slides it over its own star.
-      const coversStar = distanceToBox(label.cx, label.cy, box) < label.radius + 2;
-      if (label.pointerGuides && !crossesLine && !coversStar) {
-        if (!crossesReserved) return [candidate];
-        pointedFallback ??= candidate;
-      }
       if (crossesReserved) blocked.push({ ...candidate, cost: cost + TEXT_CONFLICT_COST });
       else candidates.push(candidate);
     }
   }
-  if (pointedFallback) return [pointedFallback];
   return candidates.length > 0 ? candidates : blocked;
 }
 
@@ -694,11 +705,18 @@ export function labelBox(
   return { left: x, right: x + width, top: y, bottom: y + height };
 }
 
+/** The boxes the placed and measured `labels` cover, each grown by `padding`. */
+export function labelBoxes(
+  labels: readonly PlacedLabel[],
+  padding: number,
+): (Box & { key: string })[] {
+  return labels.flatMap(({ key, placement, size }) =>
+    placement && size ? [{ key, ...labelBox(placement, size, padding) }] : [],
+  );
+}
+
 /** Keys of the labels to leave out, in priority order: each placed label whose text comes within the name clearance of an earlier kept label's text gives way. */
-export function crowdedOutLabels(
-  labels: readonly { key: string; placement?: PointLabelPlacement; size?: PointLabelSize }[],
-  compact: boolean,
-): Set<string> {
+export function crowdedOutLabels(labels: readonly PlacedLabel[], compact: boolean): Set<string> {
   const clearance = NAME_CLEARANCE[compact ? "compact" : "wide"];
   const kept: Box[] = [];
   const crowded = new Set<string>();

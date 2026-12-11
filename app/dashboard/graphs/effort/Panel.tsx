@@ -1,10 +1,10 @@
 "use client";
 
-/** Effort: the strongest models' reasoning efforts, and those of any model the find field brings in, as bars rising from zero on one shared scale, for a score or the leaderboard's Cost×, Time×, or Tokens×; each effort keeps one solid shade of its lab's colour, from faint at low to full at max, and every bar carries its value upright above it and its effort's letter beneath. */
+/** Effort: the strongest models' reasoning efforts, and those of any model the find field brings in, as star bars from zero on one shared scale, for a score or the leaderboard's Cost×, Time×, or Tokens×: each model is a group of rows, its efforts from max at the top to low, each the row charts' trail lit toward the star at its value in its lab's colour, with its effort's name at its left and its value past the star. Beside the plot stands each model's name, or on a phone a line over its rows, so every model fits one vertical scroll. */
 
 import { group } from "d3-array";
 import { scaleLinear, scaleSqrt } from "d3-scale";
-import { type CSSProperties, memo, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 
 import { formatRatioTick, formatResourceRatio } from "../../../shared/resource-ratio-display";
 import { UNSPECIFIED_EFFORT } from "../../shared/model-filters";
@@ -31,15 +31,10 @@ import { ChartReadout, type ReadoutEntry } from "../ChartReadout";
 import { FigureRegion } from "../FigureRegion";
 import { formatTooltipScore } from "../format";
 import { GraphToggle } from "../GraphToggle";
-import { usePick } from "../plot/Interaction";
-import {
-  CHART_WIDTH,
-  type Margin,
-  monoWidth,
-  plotBoundsFor,
-  shadeFill,
-  ShadeLegend,
-} from "../plot/Primitives";
+import { starGuide, usePick, XAxisGuides } from "../plot/Interaction";
+import { CHART_WIDTH, monoWidth, plotBoundsFor, StarMark, XAxisTicks } from "../plot/Primitives";
+import { clippedName, QUIET, RowLabel, rowNameBox, Trail, valueBox } from "../plot/RowChart";
+import { MUTED_STAR_GLOW, type SkyPlotStar } from "../plot/sky-renderer";
 import { SkyFigure } from "../plot/SkyFigure";
 import { useChartLayout } from "../use-chart-layout";
 
@@ -90,37 +85,21 @@ const TOKENS: Metric = {
 };
 const METRICS = [INTELLIGENCE, AGENTIC, COST, TIME, TOKENS];
 
-const HEIGHT = 474;
-// The bottom margin holds each bar's effort letter, then its model's logo and two-line name, and the left one the axis labels, the median's "MED 1×" among them.
-const MARGIN: Margin = { top: 12, right: 12, bottom: 76, left: 72 };
-// A value stands upright this far above its bar, and the tallest bar stops far enough under the plot's top for the longest value and its halo, five characters such as `0.54×` or `100.0`.
-const VALUE_GAP = 6;
+// Each effort is a row `pitch` tall with its star on the row's centre line; groups stand `groupGap` apart, and on a phone a group's rows sit under its name's line, `label` tall; with no group the plot keeps `leastBody` for its message.
+const ROWS = { pitch: 11, label: 18, groupGap: 12, leastBody: 48 };
+// Beside the plot a model's logo and name take a column this wide, the name clipped to about `characters` of the row name's characters; the effort names stand between it and the plot, ending `EFFORT_GAP` short of it, and on a phone, where the name sits over its rows, they alone take the left margin.
+const NAME = { column: 172, characters: 19 };
+const EFFORT_GAP = 6;
+// The top margin holds the median's name and the bottom one the axis, as the other row charts set theirs.
+const MARGIN = { top: 18, right: 8, bottom: 30 };
+// A value reads this far past its star, clear of the star's glow, and the longest line stops short of the plot's right edge by room for the longest value and its halo, five characters such as `0.54×` or `100.0`.
+const VALUE_GAP = 10;
 const VALUE_ROOM = VALUE_GAP + monoWidth("0.54×", "caption") + 2;
-// A model's band never gets narrower than this, room for its name's longer line and five bars; a narrower host scrolls the plot sideways instead.
-const MODEL_ROOM = 96;
-const BAR = { most: 14, gap: 3 };
-// A ratio axis steps 1, 2, 5 through each decade from 1× up, with 0.5× its only step beneath, since the square root packs smaller steps against zero; two tick labels keep this much height between them.
+// A ratio axis steps 1, 2, 5 through each decade from 1× up, with 0.5× its only step beneath, since the square root packs smaller steps against zero; two tick labels keep this much room between them.
 const RATIO_STEPS = [0.5, ...[1, 10, 100].flatMap((decade) => [decade, 2 * decade, 5 * decade])];
-const TICK_ROOM = 20;
+const TICK_ROOM = 32;
 // A ratio of 1× is the benchmark median the leaderboard's ratios measure from, where Pareto draws its dashed guide too.
 const MEDIAN_RATIO = 1;
-// Each effort's letter beneath its bar; an unspecified effort carries none, and neither does an effort outside this list, which the readout still names.
-const EFFORT_LETTERS: Record<string, string> = {
-  none: "N",
-  minimal: "Mn",
-  low: "L",
-  medium: "M",
-  high: "H",
-  xhigh: "X",
-  max: "Mx",
-};
-// A paper outline around a reading, so a guide or grid line behind it never runs through its digits.
-const HALO = {
-  stroke: "var(--paper)",
-  strokeWidth: 4,
-  strokeLinejoin: "round",
-  paintOrder: "stroke",
-} as const satisfies CSSProperties;
 
 export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData }) {
   const [measure, setMeasure] = useUrlState("effort-measure");
@@ -153,43 +132,67 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
     found.has(family[0]!.family),
   );
   const families = [...strongestFamilies, ...foundFamilies].sort(
-    (a, b) => peak(a, metric) - peak(b, metric),
+    (a, b) => peak(b, metric) - peak(a, metric),
   );
-  const width = Math.max(layout.width, MARGIN.left + MARGIN.right + families.length * MODEL_ROOM);
-  const bounds = plotBoundsFor(width, HEIGHT, MARGIN);
-  const { y, ticks } = measureAxis(
+  const { compact, width } = layout;
+  const stacked = stack(families, compact ? ROWS.label : 0);
+  const efforts =
+    Math.max(
+      0,
+      ...families.flat().map((variant) => monoWidth(effortLabel(variant.effort), "micro")),
+    ) + EFFORT_GAP;
+  const bounds = plotBoundsFor(width, stacked.height, {
+    ...MARGIN,
+    left: compact ? efforts : NAME.column + efforts,
+  });
+  // A phone sets a model's name on its own line, where it fits whole; beside the rows it is cut to the name column.
+  const shownName = (name: string) => (compact ? name : clippedName(name, NAME.characters));
+  // The far end never passes the near one, as on a plot drawn narrower than its name column.
+  const { scale, ticks } = measureAxis(
     metric,
     families.flatMap((family) => family.map((variant) => metric.read(variant)!)),
-    [bounds.bottom, bounds.top + VALUE_ROOM],
+    [bounds.left, Math.max(bounds.left, bounds.right - VALUE_ROOM)],
   );
-  const band = (bounds.right - bounds.left) / Math.max(1, families.length);
-  const columns = families.map((family, index) => {
-    const centre = bounds.left + index * band + band / 2;
-    const barWidth = Math.min(BAR.most, (band - 24) / family.length - BAR.gap);
-    const start = centre - (family.length * (barWidth + BAR.gap) - BAR.gap) / 2;
-    const bars = family.map((variant, column) => ({
-      variant,
-      x: start + column * (barWidth + BAR.gap),
-      width: barWidth,
-      top: y(metric.read(variant)!),
-      value: formatValue(metric, metric.read(variant)!),
-    }));
-    return { id: family[0]!.family, model: family[0]!, family, centre, bars };
+  // A family runs from its lowest effort to its highest, so its rows take it reversed, max at the top; a model's name centres on its line over its rows on a phone, else on its first row.
+  const groups = families.map((family, index) => {
+    const top = stacked.tops[index]!;
+    return {
+      id: family[0]!.family,
+      model: family[0]!,
+      family,
+      label: compact ? top - ROWS.label / 2 : top + ROWS.pitch / 2,
+      bars: [...family].reverse().map((variant, row) => ({
+        variant,
+        y: top + row * ROWS.pitch + ROWS.pitch / 2,
+        end: scale(metric.read(variant)!),
+        value: formatValue(metric, metric.read(variant)!),
+      })),
+    };
   });
-  const bars = columns.flatMap((column) => column.bars);
-  // The bar under the pointer, else the one a click holds.
+  type Bar = (typeof groups)[number]["bars"][number];
+  const bars = groups.flatMap((each) => each.bars);
+  // The bar the pointer picks, else the one a click holds.
   const pointed = bars.find((bar) => bar.variant.key === (hovered ?? picked));
-  // The pointed bar's guide and its reading take its lab's colour, as the Pareto pointer's guides do.
-  const projection =
-    pointed == null
-      ? undefined
-      : ({ "--projection-color": providerChartColor(pointed.variant.provider) } as CSSProperties);
-  // At rest the readout spans the model found last, else the one with the highest value, the one the plot ends on; a plot that scrolls keeps it in view.
+  // The pointed bar reads its value on the axis, as every row chart's pointer does.
+  const guides = pointed == null ? [] : [starGuide(pointed.end, pointed.y, pointed.value)];
+  // At rest the readout spans the model found last, else the one with the highest value, the one the plot starts with.
   const foundLast = lastLocated(find.located);
   const restingId = foundLast == null ? undefined : familyByRow.get(foundLast);
-  const resting = columns.find((column) => column.id === restingId) ?? columns.at(-1);
-  // With nothing pointed, a query in the find field quiets the models it does not name, as in Duels; a pointed bar quiets every other bar and value instead.
+  const resting = groups.find((each) => each.id === restingId) ?? groups[0];
+  // With nothing pointed, a query in the find field quiets the models it does not name, as in Duels; a pointed bar quiets every other bar, value, and effort, and every other model's name, as Pareto dims every name but the pointed one.
   const outsideFind = (id: string) => pointed == null && matches != null && !matches.has(id);
+  const quiet = (id: string, bar: Bar) => outsideFind(id) || (pointed != null && bar !== pointed);
+  const stars: SkyPlotStar[] = groups.flatMap(({ id, bars: modelBars }) =>
+    modelBars.map((bar) => ({
+      key: bar.variant.key,
+      x: bar.end,
+      y: bar.y,
+      color: providerChartColor(bar.variant.provider),
+      role: "star",
+      glow: quiet(id, bar) ? MUTED_STAR_GLOW : 1,
+    })),
+  );
+  const rule = (at: number) => ({ x1: at, x2: at, y1: bounds.top, y2: bounds.bottom });
   const foundPhrase = foundModelsPhrase(foundFamilies.length);
 
   return (
@@ -214,8 +217,6 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
           />
         </>
       }
-      // The legend sits beneath the plot rather than in it, so a plot that scrolls never takes it out of view.
-      foot={<ShadeLegend />}
       caption={
         <p>
           {`Compare each reasoning effort's ${metric.label} for the ${strongestFamilies.length} strongest models${foundPhrase == null ? "" : `, ${foundPhrase}`}, ordered by their highest value.`}
@@ -237,40 +238,60 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
       />
       <SkyFigure
         layout={layout}
-        width={width}
-        pinned={{
-          width: MARGIN.left,
-          marks: ticks.map(({ tick, label, median }) => (
-            <text
-              key={tick}
-              className={median ? graphs.medianLabel : graphs.axisLabel}
-              x={bounds.left - 12}
-              y={y(tick) + 4}
-              textAnchor="end"
-            >
-              {label}
-            </text>
-          )),
-        }}
-        height={HEIGHT}
+        textEdges="both"
+        height={stacked.height}
         bounds={bounds}
         sky={false}
-        stars={[]}
-        flare={null}
+        stars={stars}
+        flare={pointed?.variant.key ?? null}
         label={`${metric.label} by reasoning effort for ${families.length} models`}
-        reveal={resting?.centre}
+        pick={{
+          stars,
+          // A bar's effort picks its star, and a model's name its first.
+          names: groups.flatMap(({ model, label, bars: modelBars }) => [
+            { key: modelBars[0]!.variant.key, ...rowNameBox(label, shownName(model.name)) },
+            ...modelBars.map((bar) => ({
+              key: bar.variant.key,
+              left: bounds.left - EFFORT_GAP - monoWidth(effortLabel(bar.variant.effort), "micro"),
+              right: bounds.left - EFFORT_GAP,
+              top: bar.y - ROWS.pitch / 2,
+              bottom: bar.y + ROWS.pitch / 2,
+            })),
+          ]),
+          onPoint: setHovered,
+          onPick: setPicked,
+        }}
         onLeave={() => setHovered(null)}
+        underlay={
+          <>
+            {ticks.map(({ tick, median }) =>
+              median ? (
+                <line
+                  key={tick}
+                  className={graphs.medianAxis}
+                  {...rule(scale(tick))}
+                  strokeDasharray="3 4"
+                />
+              ) : (
+                <line key={tick} className={graphs.rowRule} {...rule(scale(tick))} />
+              ),
+            )}
+            {groups.flatMap(({ id, bars: modelBars }) =>
+              modelBars.map((bar) => (
+                <g key={bar.variant.key} opacity={quiet(id, bar) ? QUIET.mark : 1}>
+                  <Trail
+                    from={bounds.left}
+                    to={bar.end}
+                    y={bar.y}
+                    color={providerChartColor(bar.variant.provider)}
+                    kind="bar"
+                  />
+                </g>
+              )),
+            )}
+          </>
+        }
       >
-        {/* Pressing anywhere on the plot, between models too, pans it sideways when it scrolls; pointing between models lets the hovered bar go, and a click there lets the held one go. */}
-        <rect
-          className={graphs.cursorCapture}
-          x={0}
-          y={0}
-          width={width}
-          height={HEIGHT}
-          data-pans
-          onPointerMove={() => setHovered(null)}
-        />
         {families.length === 0 ? (
           <text
             className={graphs.axisLabel}
@@ -283,160 +304,137 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
               : `No model the dashboard's filters admit reports ${metric.label}.`}
           </text>
         ) : null}
+        {/* The scale reads along the foot and the median names its line at the top, as Pareto reads its axis and its vertical median. */}
+        <XAxisTicks
+          ticks={ticks.map(({ tick }) => tick)}
+          xPoint={scale}
+          y={bounds.bottom}
+          format={(value) => ticks.find(({ tick }) => tick === value)!.label}
+          readings={guides.map(({ reading }) => reading)}
+          keyPrefix="effort"
+        />
         {ticks.map(({ tick, median }) =>
           median ? (
-            <line
-              key={tick}
-              className={graphs.medianAxis}
-              x1={bounds.left}
-              x2={bounds.right}
-              y1={y(tick)}
-              y2={y(tick)}
-              strokeDasharray="3 4"
-              aria-label="1× benchmark-median resource use"
-            />
-          ) : (
-            <line
-              key={tick}
-              className={graphs.rowRule}
-              x1={bounds.left}
-              x2={bounds.right}
-              y1={y(tick)}
-              y2={y(tick)}
-            />
-          ),
-        )}
-        {columns.map(({ id, model, centre, bars: modelBars }) => {
-          const color = providerChartColor(model.provider);
-          const logo = providerLogo(model.provider);
-          const [line1, line2] = splitName(model.name);
-          return (
-            <g key={id}>
-              {modelBars.map((bar) => (
-                <rect
-                  key={bar.variant.key}
-                  x={bar.x}
-                  y={bar.top}
-                  width={bar.width}
-                  height={Math.max(0, bounds.bottom - bar.top)}
-                  style={{
-                    fill:
-                      outsideFind(id) || (pointed != null && bar !== pointed)
-                        ? quieted(shadeFill(color, bar.variant.effort))
-                        : shadeFill(color, bar.variant.effort),
-                  }}
-                />
-              ))}
-              {modelBars.map((bar) => (
-                <rect
-                  key={bar.variant.key}
-                  className={graphs.hit}
-                  data-pans
-                  data-keeps-pick
-                  x={bar.x - BAR.gap / 2}
-                  y={bounds.top}
-                  width={bar.width + BAR.gap}
-                  height={bounds.bottom - bounds.top}
-                  onPointerMove={() => setHovered(bar.variant.key)}
-                  onClick={() => setPicked(bar.variant.key)}
-                />
-              ))}
-              <g opacity={outsideFind(id) ? 0.4 : 1}>
-                {modelBars.map((bar) => (
-                  <text
-                    key={bar.variant.key}
-                    className={graphs.plotNote}
-                    x={bar.x + bar.width / 2}
-                    y={bounds.bottom + 14}
-                    textAnchor="middle"
-                  >
-                    {bar.variant.effort == null ? null : EFFORT_LETTERS[bar.variant.effort]}
-                  </text>
-                ))}
-                {logo ? (
-                  <image href={logo} x={centre - 7} y={bounds.bottom + 24} width={14} height={14} />
-                ) : null}
-                <text
-                  className={graphs.rowName}
-                  x={centre}
-                  y={bounds.bottom + 54}
-                  textAnchor="middle"
-                >
-                  <tspan x={centre}>{line1}</tspan>
-                  {line2 ? (
-                    <tspan x={centre} dy="1.25em">
-                      {line2}
-                    </tspan>
-                  ) : null}
-                </text>
-              </g>
-            </g>
-          );
-        })}
-        {/* The pointed bar's guide runs across the whole plot in front of every bar, and the readings stand in front of it on their halos, so it never runs through their digits. */}
-        {pointed == null ? null : (
-          <g className={graphs.cursorProjection} style={projection}>
-            <line x1={bounds.left} x2={bounds.right} y1={pointed.top} y2={pointed.top} />
-          </g>
-        )}
-        {/* Upright, so every value fits over its own bar however close its neighbours stand; the pointed one takes its guide's colour. */}
-        {columns.flatMap(({ id, bars: modelBars }) =>
-          modelBars.map((bar) => (
             <text
-              key={bar.variant.key}
-              className={bar === pointed ? graphs.cursorProjectionLabel : graphs.plotValue}
-              transform={`translate(${bar.x + bar.width / 2} ${bar.top - VALUE_GAP}) rotate(-90)`}
-              dy="0.35em"
-              fillOpacity={
-                (pointed != null && bar !== pointed) || outsideFind(id) ? 0.4 : undefined
-              }
-              pointerEvents="none"
-              style={bar === pointed ? { ...projection, ...HALO } : HALO}
+              key={tick}
+              className={graphs.medianLabel}
+              x={scale(tick)}
+              y={bounds.top - 6}
+              textAnchor="middle"
             >
-              {bar.value}
+              MED
             </text>
-          )),
+          ) : null,
         )}
+        {groups.map(({ id, model, label, bars: modelBars }) => (
+          <g key={id}>
+            {modelBars.map((bar) => (
+              <g key={bar.variant.key} opacity={quiet(id, bar) ? QUIET.mark : undefined}>
+                <StarMark cx={bar.end} cy={bar.y} provider={bar.variant.provider} />
+              </g>
+            ))}
+            {modelBars.map((bar) => (
+              <text
+                key={bar.variant.key}
+                className={graphs.plotNote}
+                x={bounds.left - EFFORT_GAP}
+                y={bar.y}
+                dy="0.35em"
+                textAnchor="end"
+                opacity={quiet(id, bar) ? QUIET.text : undefined}
+              >
+                {effortLabel(bar.variant.effort)}
+              </text>
+            ))}
+            {/* On a phone the grid runs through the name's line, so its outline parts them. */}
+            <g className={graphs.partedText}>
+              <RowLabel
+                y={label}
+                name={shownName(model.name)}
+                provider={model.provider}
+                dimmed={outsideFind(id) || (pointed != null && !modelBars.includes(pointed))}
+              />
+            </g>
+          </g>
+        ))}
+        {/* As on Pareto, the guide passes behind the lit value and runs on through the dimmed ones. */}
+        {pointed == null ? null : (
+          <XAxisGuides
+            color={providerChartColor(pointed.variant.provider)}
+            bottom={bounds.bottom}
+            stars={stars}
+            boxes={[valueBox(pointed.end + VALUE_GAP, pointed.y, pointed.value)]}
+            guides={guides}
+          />
+        )}
+        {/* A paper outline parts each value from the guide and grid lines behind it. */}
+        <g className={graphs.partedText}>
+          {groups.flatMap(({ id, bars: modelBars }) =>
+            modelBars.map((bar) => (
+              <text
+                key={bar.variant.key}
+                className={graphs.plotValue}
+                x={bar.end + VALUE_GAP}
+                y={bar.y}
+                dy="0.35em"
+                fillOpacity={quiet(id, bar) ? QUIET.text : undefined}
+                pointerEvents="none"
+              >
+                {bar.value}
+              </text>
+            )),
+          )}
+        </g>
       </SkyFigure>
     </FigureRegion>
   );
 });
 
-// Every other bar's shade mixed further into the paper while one is pointed, so it recedes and still stays solid over the grid.
-function quieted(fill: string): string {
-  return `color-mix(in oklab, ${fill} 40%, var(--paper))`;
+/** Each group's first row's top, under its name's line `head` tall where it has one, and the plot's height to hold them all. */
+function stack(families: readonly ChartVariant[][], head: number) {
+  const tops: number[] = [];
+  let next = MARGIN.top;
+  for (const family of families) {
+    tops.push(next + head);
+    next += head + family.length * ROWS.pitch + ROWS.groupGap;
+  }
+  return { tops, height: Math.max(next, MARGIN.top + ROWS.leastBody) + MARGIN.bottom };
 }
 
-/** The measure's scale over `range`, bottom then top, every bar rising from zero. A score's is linear. A ratio's follows the square root, so heights still order and compare from zero while a cheap model's efforts stay readable beside one many times costlier: 4× stands twice as tall as 1×. */
+/** The measure's scale over `range`, left to right, every line running from zero, with the median's tick flagged, since its line and name stand apart from the grid. A score's scale is linear. A ratio's follows the square root, so lengths still order and compare from zero while a cheap model's efforts stay readable beside one many times costlier: 4× runs twice as long as 1×. */
 function measureAxis(metric: Metric, values: number[], range: [number, number]) {
   if (metric.kind === "ratio") {
     const peak = Math.max(1, ...values);
-    // The scale ends on the first step at or past the highest value, so a line frames the tallest bar as 100 frames a score.
-    const y = scaleSqrt()
+    // The scale ends on the first step at or past the highest value, so a line frames the longest bar as 100 frames a score.
+    const scale = scaleSqrt()
       .domain([0, RATIO_STEPS.find((step) => step >= peak) ?? peak])
       .range(range);
-    // Zero and each step inside the domain, bottom up, skipping any whose label would crowd the one beneath; the median always stands, displacing the step under it instead, since its dashed line needs its name.
+    // Zero and each step inside the domain, outward, skipping any whose label would crowd the one before; the median always stands, displacing the step before it instead, since its dashed line needs its name.
     const ticks = [0, ...RATIO_STEPS]
-      .filter((tick) => tick <= y.domain()[1]!)
+      .filter((tick) => tick <= scale.domain()[1]!)
       .reduce<number[]>((kept, tick) => {
-        if (kept.length === 0 || y(kept.at(-1)!) - y(tick) >= TICK_ROOM) return [...kept, tick];
+        if (kept.length === 0 || scale(tick) - scale(kept.at(-1)!) >= TICK_ROOM)
+          return [...kept, tick];
         return tick === MEDIAN_RATIO && kept.length > 1 ? [...kept.slice(0, -1), tick] : kept;
       }, []);
     return {
-      y,
-      ticks: ticks.map((tick) =>
-        tick === MEDIAN_RATIO
-          ? { tick, label: `MED ${formatRatioTick(tick)}`, median: true }
-          : { tick, label: formatRatioTick(tick), median: false },
-      ),
+      scale,
+      ticks: ticks.map((tick) => ({
+        tick,
+        label: formatRatioTick(tick),
+        median: tick === MEDIAN_RATIO,
+      })),
     };
   }
-  const y = scaleLinear()
+  const scale = scaleLinear()
     .domain([0, Math.max(1, ...values)])
     .range(range)
     .nice();
-  const label = y.tickFormat(5, "~f");
-  return { y, ticks: y.ticks(5).map((tick) => ({ tick, label: label(tick), median: false })) };
+  const label = scale.tickFormat(5, "~f");
+  return {
+    scale,
+    ticks: scale.ticks(5).map((tick) => ({ tick, label: label(tick), median: false })),
+  };
 }
 
 function strongest(family: readonly ChartVariant[]): number {
@@ -461,18 +459,18 @@ function variantEntry(variant: ChartVariant): ReadoutEntry {
   };
 }
 
-/** A model from its lowest effort to its highest: the Intelligence it reaches and the measure shown at each end, or its Cost× while the measure is Intelligence. */
+/** A model from its highest effort to its lowest, as its rows run: the Intelligence and the measure shown at each end, or its Cost× while the measure is Intelligence. */
 function spanEntry(family: readonly ChartVariant[], metric: Metric): ReadoutEntry {
-  const low = family[0]!;
   const high = family.at(-1)!;
+  const low = family[0]!;
   return {
-    name: low.name,
-    logo: providerLogo(low.provider),
+    name: high.name,
+    logo: providerLogo(high.provider),
     facts: [
-      `${effortName(low.effort)} to ${effortName(high.effort)} effort`,
+      `${effortName(high.effort)} to ${effortName(low.effort)} effort`,
       ...[INTELLIGENCE, metric === INTELLIGENCE ? COST : metric].flatMap((each) => {
-        const from = each.read(low);
-        const to = each.read(high);
+        const from = each.read(high);
+        const to = each.read(low);
         return from == null || to == null
           ? []
           : [`${each.word} ${formatValue(each, from)} → ${formatValue(each, to)}`];
@@ -485,20 +483,9 @@ function formatValue(metric: Metric, value: number): string {
   return metric.kind === "ratio" ? formatResourceRatio(value) : formatTooltipScore(value);
 }
 
-/** A model name in at most two lines, broken at the space nearest its middle that keeps a version number with the word before it, else after the hyphen nearest its middle: `Gemini 4 Neon` → `Gemini 4`, `Neon`; `MiniMax-M3.1-Flash` → `MiniMax-`, `M3.1-Flash`. */
-function splitName(name: string): [string, string | null] {
-  if (name.length <= 12) return [name, null];
-  const middle = name.length / 2;
-  const nearest = (cuts: number[]) =>
-    cuts.reduce<number | null>(
-      (held, cut) =>
-        held == null || Math.abs(cut - middle) < Math.abs(held - middle) ? cut : held,
-      null,
-    );
-  const space = nearest([...name.matchAll(/ (?!\d)/g)].map((match) => match.index));
-  if (space != null) return [name.slice(0, space), name.slice(space + 1)];
-  const hyphen = nearest([...name.matchAll(/-/g)].map((match) => match.index + 1));
-  return hyphen == null ? [name, null] : [name.slice(0, hyphen), name.slice(hyphen)];
+// An effort's name at the left of its row, capitalized, `xhigh` as `Xhigh`; an unspecified effort carries none.
+function effortLabel(effort: string | null): string {
+  return effort == null ? "" : effort[0]!.toUpperCase() + effort.slice(1);
 }
 
 /** An effort as the leaderboard names it, `UNSPECIFIED_EFFORT` for an unlabelled variant. */

@@ -3,7 +3,16 @@
 /** The Timeline panel owns the view's state and interactions (lab filter, find field, time window, pick and pointer, replay) and renders what `scene.ts` derives from them, with Labs, Lookback, and the evidence disclosure beneath; it loads only the published chart points, leaving full evidence to `TimelineEvidence`. */
 
 import dynamic from "next/dynamic";
-import { type CSSProperties, memo, useCallback, useEffect, useId, useMemo, useState } from "react";
+import {
+  type CSSProperties,
+  memo,
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+} from "react";
 
 import { clamp01 } from "../../../../src/model-atlas/math-utils";
 import type { ModelAtlasModel } from "../../../../src/model-atlas/stats/types";
@@ -16,8 +25,14 @@ import type { SearchDocument } from "../../shared/search";
 import { useUrlState } from "../../use-url-state";
 import { ChartFind, chartFindMatches, type ChartFindState, useChartFind } from "../ChartFind";
 import { ChartReadout, type ReadoutEntry } from "../ChartReadout";
-import { CursorProjectionLayer } from "../plot/Interaction";
-import { placeBesideStars } from "../plot/label-placement";
+import {
+  CursorProjectionLayer,
+  pickAt,
+  pickNames,
+  pointerPosition,
+  projectionColor,
+} from "../plot/Interaction";
+import { labelBoxes, placeBesideStars } from "../plot/label-placement";
 import {
   CHART_WIDTH,
   FrontierHorizon,
@@ -47,11 +62,12 @@ import { TimelineLookback } from "./Lookback";
 import { OrganizationSelect } from "./OrganizationSelect";
 import { easeOut, followReplayPlan, useReplay } from "./replay";
 import {
+  addedNameCallouts,
+  addedNames,
+  addedNamesKey,
   constellationStroke,
   frontierNameCallouts,
   frontierNamesKey,
-  labNameCallouts,
-  labNamesKey,
   placeFrontierNames,
   timelineScene,
 } from "./scene";
@@ -189,7 +205,8 @@ export const TimelinePanel = memo(function TimelinePanel({
   // A lab's leading model can lie outside the window, so a pick is found in the whole population.
   const picked = population.find((point) => point.id === selected);
   const pickLabRow = useCallback(
-    (model: TimelinePoint) => setSelected(picked?.id === model.id ? null : model.id),
+    (model: TimelinePoint | null) =>
+      setSelected(model == null || picked?.id === model.id ? null : model.id),
     [picked?.id],
   );
   // The field searches every lab and date.
@@ -238,6 +255,7 @@ export const TimelinePanel = memo(function TimelinePanel({
     frontier,
     frontierIds,
     chosen,
+    active,
     height,
     margin,
     windowView,
@@ -252,6 +270,7 @@ export const TimelinePanel = memo(function TimelinePanel({
     plotBounds,
     drawn,
     labelled,
+    pointed,
     labNamed,
     yTicks,
     ticks,
@@ -263,16 +282,15 @@ export const TimelinePanel = memo(function TimelinePanel({
   } = scene;
   // The readout names the star under the pointer, or else the picked model, or else the frontier's newest record.
   const shown = preview ?? chosen;
-  // Pareto's pointer guides drop from the pointed or picked star, never from the readout's resting record, and only while that star is on the plot.
-  const guided = preview ?? picked;
+  // Pareto's pointer guides drop from the active star, never from the readout's resting record, and only while that star is on the plot.
   const projection =
-    guided == null || !visible.includes(guided)
+    active == null || !visible.includes(active)
       ? null
       : {
-          x: xPoint(guided),
-          y: y(guided.score),
-          xValue: Date.parse(guided.releaseDate),
-          yValue: guided.score,
+          x: xPoint(active),
+          y: y(active.score),
+          xValue: Date.parse(active.releaseDate),
+          yValue: active.score,
         };
   const shownModel =
     shown == null
@@ -325,27 +343,10 @@ export const TimelinePanel = memo(function TimelinePanel({
     }
     if (located.length === 1) setSelected(located[0]!.id);
   };
-  const nearestPoint = (event: {
-    clientX: number;
-    clientY: number;
-    currentTarget: SVGSVGElement;
-  }) => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const px = ((event.clientX - rect.left) * width) / rect.width;
-    const py = ((event.clientY - rect.top) * height) / rect.height;
-    let nearest: TimelinePoint | null = null;
-    let distance = ((14 * width) / rect.width) ** 2;
-    for (const point of visible) {
-      const d = (xPoint(point) - px) ** 2 + (y(point.score) - py) ** 2;
-      if (d < distance) {
-        distance = d;
-        nearest = point;
-      }
-    }
-    return nearest;
-  };
   const { svgRef, labelSizes } = useLabelSizes(
-    [...labelled, ...labNamed].map((point) => timelinePointLabel(point, compact)).join("\0"),
+    [...labelled, ...pointed, ...labNamed]
+      .map((point) => timelinePointLabel(point, compact))
+      .join("\0"),
     compact,
   );
   const layoutKey = frontierNamesKey(scene, labelSizes);
@@ -355,21 +356,31 @@ export const TimelinePanel = memo(function TimelinePanel({
   );
   const frontierNames = frontierNameCallouts(scene, labelSizes, labelPlacements);
   const { callouts, crowded } = frontierNames;
-  const labLayoutKey = labNamesKey(scene, labelSizes, frontierNames);
-  const labPlacements = useMemo(
-    () => placeBesideStars(labLayoutKey, compact),
-    [labLayoutKey, compact],
-  );
-  const { labCallouts, labCrowded } = labNameCallouts(
+  const added = addedNames(scene, frontierNames);
+  const addedKey = addedNamesKey(scene, labelSizes, added, frontierNames);
+  const addedPlacements = useMemo(() => placeBesideStars(addedKey, compact), [addedKey, compact]);
+  const { addedCallouts, addedCrowded } = addedNameCallouts(
     scene,
     labelSizes,
-    labPlacements,
+    added,
+    addedPlacements,
     frontierNames,
   );
+  const hidden = (key: string) => crowded.has(key) || addedCrowded.has(key);
   const shownCallouts = [
-    ...callouts.filter(({ key }) => !crowded.has(key)),
-    ...labCallouts.filter(({ key }) => !labCrowded.has(key)),
+    ...callouts.filter(({ key }) => !hidden(key)),
+    ...addedCallouts.filter(({ key }) => !addedCrowded.has(key)),
   ];
+  // The pointer picks as Pareto's does: a shown name picks its own star, elsewhere the nearest star within reach, and open sky nothing.
+  const starAt = (event: ReactPointerEvent<SVGSVGElement>) => {
+    const key = pickAt(
+      pointerPosition(event),
+      plotBounds,
+      visible.map((point) => ({ key: point.id, x: xPoint(point), y: y(point.score) })),
+      pickNames(shownCallouts),
+    );
+    return visible.find((point) => point.id === key) ?? null;
+  };
   // Stars sit at their release day and score, and the camera places them through these four variables, so a frame that only moves the camera re-renders no star.
   const cameraStyle = {
     "--tx": `${x(new Date(fullStart))}px`,
@@ -379,6 +390,14 @@ export const TimelinePanel = memo(function TimelinePanel({
   } as CSSProperties;
   const guideMask = useId();
   const leaderMask = useId();
+  // The active star's name takes its guides' colour, as on Pareto.
+  const litName = (point: TimelinePoint) =>
+    point.id === active?.id
+      ? { className: styles.litName, style: projectionColor(providerChartColor(point.provider)) }
+      : {};
+  const litIds = new Set(
+    [...labelled, ...added].filter((point) => !dimmed(point)).map(({ id }) => id),
+  );
   const cameraClip = useId();
   // Ticks are labelled at the resolution they are spaced at, so no two read the same.
   const tickSpacing = (ticks[1] ?? Infinity) - (ticks[0] ?? 0);
@@ -475,15 +494,15 @@ export const TimelinePanel = memo(function TimelinePanel({
                   aria-label="Timeline: Intelligence Index by release date"
                   onPointerMove={(event) => {
                     if (event.pointerType === "touch") return;
-                    const point = nearestPoint(event);
+                    const point = starAt(event);
                     if (point?.id === preview?.id) return;
                     setPreview(point);
                   }}
                   onPointerLeave={() => setPreview(null)}
-                  // Pressing a star, or within reach of one, picks it; pressing open sky lets the pick go.
+                  // Pressing a star or its name, or within reach of a star, picks it; pressing open sky lets the pick go.
                   onPointerDown={(event) => {
                     if (event.button !== 0) return;
-                    const point = nearestPoint(event);
+                    const point = starAt(event);
                     if (event.pointerType === "touch") setPreview(point);
                     setSelected(point?.id ?? null);
                   }}
@@ -537,17 +556,18 @@ export const TimelinePanel = memo(function TimelinePanel({
                     title="Intelligence Index"
                     compact={compact}
                   />
-                  {/* The guides pass behind model names, as the lab line does. */}
-                  <g mask={`url(#${guideMask})`}>
-                    <CursorProjectionLayer
-                      projection={projection}
-                      bounds={plotBounds}
-                      stars={sky.stars}
-                      xLabel={projection == null ? "" : DATE_FORMAT.format(projection.xValue)}
-                      yLabel={projection == null ? "" : projection.yValue.toFixed(1)}
-                      color={guided == null ? undefined : providerChartColor(guided.provider)}
-                    />
-                  </g>
+                  <CursorProjectionLayer
+                    projection={projection}
+                    bounds={plotBounds}
+                    stars={sky.stars}
+                    boxes={labelBoxes(
+                      shownCallouts.filter(({ key }) => litIds.has(key)),
+                      0,
+                    )}
+                    xLabel={projection == null ? "" : DATE_FORMAT.format(projection.xValue)}
+                    yLabel={projection == null ? "" : projection.yValue.toFixed(1)}
+                    color={active == null ? undefined : providerChartColor(active.provider)}
+                  />
                   {frame == null ? null : (
                     <>
                       <defs>
@@ -679,7 +699,7 @@ export const TimelinePanel = memo(function TimelinePanel({
                       const cx = xPoint(point);
                       const age = frame?.age(point.id);
                       // A crowded-out name still renders unseen, so its text stays measured for when room opens.
-                      if (crowded.has(point.id)) {
+                      if (hidden(point.id)) {
                         return (
                           <g key={point.id} opacity={0} aria-hidden="true">
                             <TextPointLabel
@@ -696,7 +716,8 @@ export const TimelinePanel = memo(function TimelinePanel({
                       return (
                         <g
                           key={point.id}
-                          // In a replay a label fades in once its model arrives, out as its star leaves the plot, and out as the camera settles, when the placed labels take over; while a lab is pointed at, the other labs' names recede with their stars.
+                          {...litName(point)}
+                          // In a replay a label fades in once its model arrives, out as its star leaves the plot, and out as the camera settles, when the placed labels take over; while a star or a lab is pointed at, the other names recede with their stars.
                           opacity={
                             frame == null || age == null
                               ? dimmed(point)
@@ -721,9 +742,15 @@ export const TimelinePanel = memo(function TimelinePanel({
                         </g>
                       );
                     })}
-                    {labNamed.map((point) => (
+                    {added.map((point) => (
                       // A crowded-out name still renders unseen, so its text stays measured for when room opens.
-                      <g key={point.id} opacity={labCrowded.has(point.id) ? 0 : 1}>
+                      <g
+                        key={`added-${point.id}`}
+                        {...litName(point)}
+                        opacity={
+                          addedCrowded.has(point.id) ? 0 : dimmed(point) ? DIMMED_NAME_OPACITY : 1
+                        }
+                      >
                         <TextPointLabel
                           label={timelinePointLabel(point, compact)}
                           cx={xPoint(point)}
@@ -732,7 +759,7 @@ export const TimelinePanel = memo(function TimelinePanel({
                           height={height}
                           margin={margin}
                           xOffset={markRadius(point) + 8}
-                          placement={labPlacements.get(point.id)}
+                          placement={addedPlacements.get(point.id)}
                           leaderMask={leaderMask}
                         />
                       </g>

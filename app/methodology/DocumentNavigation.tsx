@@ -1,6 +1,6 @@
 "use client";
 
-/** Inline document switcher and section tree, shown beside the text on wide screens and above it on phones. */
+/** The documentation's one page navigation: the document tree and the on-page outline, shown beside the text on wide screens and above it on phones. */
 
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -18,7 +18,12 @@ import { ScoreText } from "./ScoreText";
 
 import styles from "./methodology.module.css";
 
-/** Open the active document's group on entry while preserving manual group toggles on the current page. */
+// Every group starts open, so each page is one tap away.
+const GROUPS: DocumentSlug[] = DOCUMENTS.flatMap((item) =>
+  DOCUMENTS.some((child) => child.parent === item.slug) ? [item.slug] : [],
+);
+
+/** A group the reader collapses stays collapsed until they enter one of its pages. */
 export function DocumentNavigation({
   activeDocument,
   outline,
@@ -29,7 +34,7 @@ export function DocumentNavigation({
   titles: Record<DocumentSlug, string>;
 }) {
   const activeGroup = documentGroup(activeDocument);
-  const [expanded, setExpanded] = useState<DocumentSlug[]>([activeGroup]);
+  const [expanded, setExpanded] = useState(GROUPS);
 
   useEffect(() => {
     setExpanded((current) => (current.includes(activeGroup) ? current : [...current, activeGroup]));

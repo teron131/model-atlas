@@ -261,3 +261,82 @@ for (const { key } of skyStars) {
   assert.equal(left.x, mirror(right.x + skySize.width), `${key} must mirror across the plot`);
   assert.equal(left.y, right.y, `${key} must keep its height when mirrored`);
 }
+
+// A name never sits nearer another named star than its own: where a steep frontier meets the plot's edge and the sky beside a star has no room, its name drops beside its own star rather than hang over its neighbour's.
+const edge = { left: 40, right: 350, top: 160, bottom: 500 };
+const edgeStars = [
+  { key: "edge", label: "Hy4 flash", cx: 66, cy: 423 },
+  { key: "neighbour", label: "Muse Ember 1.1", cx: 82, cy: 365 },
+  { key: "far", label: "GPT-6.2 Sol", cx: 198, cy: 273 },
+].map((star) => ({
+  ...star,
+  radius: 3,
+  size: { width: star.label.length * 6.6, ascent: 8, descent: 3 },
+}));
+const edgeRim = [
+  { x: 40, y: 442 },
+  ...edgeStars.map(({ cx, cy }) => ({ x: cx, y: cy })),
+  { x: 350, y: 240 },
+];
+const edgePlacements = placeInSky({
+  labels: edgeStars,
+  bounds: edge,
+  segments: edgeRim.slice(1).map((end, index) => ({
+    x1: edgeRim[index]!.x,
+    y1: edgeRim[index]!.y,
+    x2: end.x,
+    y2: end.y,
+  })),
+  rises: "right",
+  clearance,
+});
+const gapTo = (
+  x: number,
+  y: number,
+  box: { left: number; right: number; top: number; bottom: number },
+) => Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
+for (const star of edgeStars) {
+  const { x, y } = edgePlacements.get(star.key)!;
+  const box = {
+    left: x,
+    right: x + star.size.width,
+    top: y - star.size.ascent,
+    bottom: y + star.size.descent,
+  };
+  for (const other of edgeStars)
+    assert.ok(
+      gapTo(star.cx, star.cy, box) <= gapTo(other.cx, other.cy, box),
+      `${star.label} must sit nearer its own star than ${other.label}'s`,
+    );
+}
+
+// A name that may give way and finds no room in the sky near its star is left out, lowest priority first, while one that may not drops beneath the horizon.
+const stacked = ["kept", "second", "dropped"].map((key, index) => ({
+  key,
+  label: key,
+  cx: 150 + index * 2,
+  cy: 40,
+  radius: 2,
+  priority: 3 - index,
+  size: skySize,
+}));
+const stackedRequest = {
+  bounds: sky,
+  segments: [{ x1: 0, y1: 42, x2: 300, y2: 42 }],
+  rises: "right" as const,
+  clearance,
+};
+const yielding = placeInSky({
+  ...stackedRequest,
+  labels: stacked.map((label) => ({ ...label, mayGiveWay: true })),
+});
+assert.deepEqual(
+  [...yielding.keys()].sort(),
+  ["kept", "second"],
+  "The lowest-priority name gives way",
+);
+assert.equal(
+  placeInSky({ ...stackedRequest, labels: stacked }).size,
+  stacked.length,
+  "A name that may not give way keeps its place",
+);

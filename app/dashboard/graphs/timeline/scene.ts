@@ -6,7 +6,7 @@ import { providerChartColor } from "../../shared/provider-theme";
 import type { ChartFindState } from "../ChartFind";
 import {
   crowdedOutLabels,
-  labelBox,
+  labelBoxes,
   NAME_CLEARANCE,
   placeBesideStars,
   placeInSky,
@@ -35,7 +35,7 @@ type LabelSizes = Record<string, PointLabelSize>;
 type LabelPlacements = Map<string, PointLabelPlacement>;
 
 /**
- * Everything the chart draws except where its names go, which waits on their measured sizes: `frontierNamesKey`, `frontierNameCallouts`, `labNamesKey`, then `labNameCallouts`, each callout step after the placements of the key before it.
+ * Everything the chart draws except where its names go, which waits on their measured sizes: `frontierNamesKey`, `frontierNameCallouts`, `addedNames`, `addedNamesKey`, then `addedNameCallouts`, each callout step after the placements of the key before it.
  * `start` and `end` bound the window in epoch milliseconds, `range` is the window as shares of the population's span, and `reached` is the replay's reveal date or else `end`.
  */
 export function timelineScene({
@@ -115,10 +115,14 @@ export function timelineScene({
   const markRadius = (point: TimelinePoint) => (frontierIds.has(point.id) ? 2.8 : 2.4);
   const pointRadius = (point: TimelinePoint) =>
     (picked?.id === point.id ? 3.6 : markRadius(point)) * (1.4 - 0.4 * arrived(point));
-  // A Labs row keeps its lab lit while the other labs dim; while the field holds a query, only the stars it matches stay lit; the star under the pointer never dims. A replay fades each model in.
+  // The star under the pointer, else the picked one: as on Pareto, its guides drop from it and its name is lit.
+  const active = preview ?? picked ?? null;
+  // A Labs row keeps its lab lit while the other labs dim; otherwise the active star dims every other, as on Pareto, and while the field holds a query only the stars it matches stay lit. A replay fades each model in.
   const dimmed = (point: TimelinePoint) =>
-    point.id !== preview?.id &&
-    (rowLab != null ? rowLab !== point.provider : matches != null && !matches.has(point.id));
+    point.id !== active?.id &&
+    (rowLab != null
+      ? rowLab !== point.provider
+      : active != null || (matches != null && !matches.has(point.id)));
   const matched = (point: TimelinePoint) => rowLab == null && matches?.has(point.id) === true;
   const pointOpacity = (point: TimelinePoint) =>
     (dimmed(point) ? MUTED_STAR_GLOW : 1) * arrived(point);
@@ -137,21 +141,31 @@ export function timelineScene({
           const cx = xPoint(point);
           return cx >= plotBounds.left - 8 && cx <= plotBounds.right + 8;
         });
-  // The settled chart names its frontier curve, as Pareto names its frontier, and always the picked model, the located ones in their pills' order, GPT-4, and its leaders, which take priority over the curve's newest models and then its oldest, so a crowded stretch, as on a phone, keeps those names first; a replay names the curve models its camera frames.
-  const labelled =
+  // The settled chart names its frontier curve, as Pareto names its frontier, and always the located models in their pills' order, GPT-4, and its leaders, which take priority over the curve's newest models and then its oldest, so a crowded stretch, as on a phone, keeps those names first; a replay names the curve models its camera frames.
+  const kept =
+    frame != null
+      ? []
+      : distinct([
+          ...[...located.keys()].flatMap((id) => drawn.filter((point) => point.id === id)),
+          ...(gpt4 ? [gpt4] : []),
+          ...highlights,
+        ]);
+  const named =
     frame != null
       ? curve.filter((point) => drawn.includes(point))
-      : [
-          ...new Map(
-            [
-              ...(picked && drawn.includes(picked) ? [picked] : []),
-              ...[...located.keys()].flatMap((id) => drawn.filter((point) => point.id === id)),
-              ...(gpt4 ? [gpt4] : []),
-              ...highlights,
-              ...[...curve].reverse(),
-            ].map((point) => [point.id, point]),
-          ).values(),
-        ];
+      : distinct([...kept, ...[...curve].reverse()]);
+  // Two stars never share a name: a phone's names drop their release months, so GPT-4's dated versions would all read "GPT-4", and the first listed keeps it.
+  const labelled = named.filter(
+    (point, index) =>
+      named.findIndex(
+        (other) => timelinePointLabel(other, compact) === timelinePointLabel(point, compact),
+      ) === index,
+  );
+  // The active and picked models, which the settled chart always names, as `addedNames` sets out.
+  const pointed =
+    frame != null
+      ? []
+      : [active, picked].flatMap((point) => (point && drawn.includes(point) ? [point] : []));
   // The focused lab's records within reach, which its strokes join; only its newest is named, where its line ends, since naming every record crowds the field.
   const labStars = labRecords.filter((point) => {
     const date = Date.parse(point.releaseDate);
@@ -232,6 +246,7 @@ export function timelineScene({
     frontier,
     frontierIds,
     chosen,
+    active,
     height,
     margin,
     windowView,
@@ -245,7 +260,9 @@ export function timelineScene({
     pointOpacity,
     plotBounds,
     drawn,
+    kept,
     labelled,
+    pointed,
     labNamed,
     yTicks,
     ticks,
@@ -261,9 +278,14 @@ export function timelineScene({
   };
 }
 
+function distinct(points: readonly TimelinePoint[]) {
+  return [...new Map(points.map((point) => [point.id, point])).values()];
+}
+
 /** The settled frontier names' placement problem as a string, so placements are searched again only when it changes; `null` while nothing is to be placed. */
 export function frontierNamesKey(scene: TimelineScene, labelSizes: LabelSizes) {
-  const { labelled, settled, xPoint, y, markRadius, obstacles, plotBounds, rim, trail } = scene;
+  const { labelled, kept, settled, xPoint, y, markRadius, obstacles, plotBounds, rim, trail } =
+    scene;
   // The frontier's names also keep clear of its rim and trail.
   return !settled
     ? null
@@ -275,7 +297,10 @@ export function frontierNamesKey(scene: TimelineScene, labelSizes: LabelSizes) {
           cy: y(point.score),
           radius: markRadius(point),
           size: labelSizes[timelinePointLabel(point, scene.compact)],
-          priority: labelled.length - index,
+          // A phone places the names it always keeps first and lets the rest of the curve give way, keeping its field clear; wider plots rank every name, crowding out the lowest first.
+          ...(scene.compact && index >= kept.length
+            ? { mayGiveWay: true }
+            : { priority: labelled.length - index }),
         })),
         obstacles,
         bounds: labelBounds(plotBounds),
@@ -284,7 +309,7 @@ export function frontierNamesKey(scene: TimelineScene, labelSizes: LabelSizes) {
       });
 }
 
-/** Placements for the frontier names that `frontierNamesKey` states: a phone names every curve model, in the sky above the rim and trail wherever there is room, on a leader where it cannot sit close; wider plots set names beside their stars. */
+/** Placements for the frontier names that `frontierNamesKey` states: a phone names curve models in the sky above the rim and trail, on a leader where a name cannot sit close, and where the sky near a star is full, drops a name it always keeps just under the rim and leaves out the rest; wider plots set names beside their stars. */
 export function placeFrontierNames(layoutKey: string | null, compact: boolean) {
   if (layoutKey == null) return new Map<string, PointLabelPlacement>();
   if (!compact) return placeBesideStars(layoutKey, false);
@@ -298,7 +323,7 @@ export function placeFrontierNames(layoutKey: string | null, compact: boolean) {
   });
 }
 
-/** The frontier names as placed, and which of them are crowded out: on a phone, where every curve model is named, none is. */
+/** The frontier names as placed, and which of them are crowded out: on a phone, those the settled placement left out. */
 export function frontierNameCallouts(
   scene: TimelineScene,
   labelSizes: LabelSizes,
@@ -311,28 +336,40 @@ export function frontierNameCallouts(
   }));
   return {
     callouts,
-    crowded: scene.compact ? new Set<string>() : crowdedOutLabels(callouts, false),
+    crowded: !scene.compact
+      ? crowdedOutLabels(callouts, false)
+      : new Set(
+          scene.settled ? callouts.flatMap(({ key, placement }) => (placement ? [] : [key])) : [],
+        ),
   };
 }
 
 type FrontierNames = ReturnType<typeof frontierNameCallouts>;
 
-/** The focused lab's name's placement problem around the frontier names left standing, as `frontierNamesKey` states the frontier's; `null` while there is no name to place. */
-export function labNamesKey(
+/** The names placed around the frontier names left standing, which keep their places as the pointer moves: the pointed models those leave unnamed, then the focused lab's newest record. */
+export function addedNames(scene: TimelineScene, { crowded }: FrontierNames) {
+  return distinct([
+    ...scene.pointed.filter((point) => !scene.labelled.includes(point) || crowded.has(point.id)),
+    ...scene.labNamed,
+  ]);
+}
+
+/** The added names' placement problem around the frontier names left standing, as `frontierNamesKey` states the frontier's; `null` while there is no name to place. */
+export function addedNamesKey(
   scene: TimelineScene,
   labelSizes: LabelSizes,
+  added: readonly TimelinePoint[],
   { callouts, crowded }: FrontierNames,
 ) {
-  const { labNamed, settled, xPoint, y, markRadius, obstacles, plotBounds, labSegments } = scene;
-  // The focused lab's name is placed around the names already standing, which keep their places as the pointer moves, and gives way where it does not fit.
-  const keptNameBoxes = callouts.flatMap(({ key, placement, size }) => {
-    if (crowded.has(key) || placement == null || size == null) return [];
-    return [labelBox(placement, size, 2)];
-  });
-  return labNamed.length === 0 || !settled
+  const { settled, xPoint, y, markRadius, obstacles, plotBounds, labSegments } = scene;
+  const standingBoxes = labelBoxes(
+    callouts.filter(({ key }) => !crowded.has(key)),
+    2,
+  );
+  return added.length === 0 || !settled
     ? null
     : JSON.stringify({
-        labels: labNamed.map((point) => ({
+        labels: added.map((point) => ({
           key: point.id,
           label: timelinePointLabel(point, scene.compact),
           cx: xPoint(point),
@@ -342,28 +379,34 @@ export function labNamesKey(
         })),
         obstacles,
         bounds: labelBounds(plotBounds),
-        reservedBoxes: keptNameBoxes,
+        reservedBoxes: standingBoxes,
         segments: labSegments,
       });
 }
 
-/** The focused lab's name as placed, and which names, frontier ones standing included, are crowded out once it joins them. */
-export function labNameCallouts(
+/** The added names as placed, and which names, standing frontier ones included, are crowded out once they join: a pointed model's name stands whatever it covers, as Pareto's lit names do, while the lab's name gives way to the standing ones. */
+export function addedNameCallouts(
   scene: TimelineScene,
   labelSizes: LabelSizes,
-  labPlacements: LabelPlacements,
+  added: readonly TimelinePoint[],
+  addedPlacements: LabelPlacements,
   { callouts, crowded }: FrontierNames,
 ) {
-  const labCallouts = scene.labNamed.map((point) => ({
+  const addedCallouts = added.map((point) => ({
     key: point.id,
-    placement: labPlacements.get(point.id),
+    placement: addedPlacements.get(point.id),
     size: labelSizes[timelinePointLabel(point, scene.compact)],
   }));
-  const labCrowded = crowdedOutLabels(
-    [...callouts.filter(({ key }) => !crowded.has(key)), ...labCallouts],
+  const isPointed = ({ key }: { key: string }) => scene.pointed.some(({ id }) => id === key);
+  const addedCrowded = crowdedOutLabels(
+    [
+      ...addedCallouts.filter(isPointed),
+      ...callouts.filter(({ key }) => !crowded.has(key)),
+      ...addedCallouts.filter((callout) => !isPointed(callout)),
+    ],
     scene.compact,
   );
-  return { labCallouts, labCrowded };
+  return { addedCallouts, addedCrowded };
 }
 
 // A focused lab's records carry rays at full light, so its strokes stop at a frontier star's body.

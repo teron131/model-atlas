@@ -27,6 +27,7 @@ import {
 } from "./table/column-views";
 import { ColumnTooltip, useColumnTooltip } from "./table/ColumnTooltip";
 import { useDisplayLimit } from "./table/DisplayControls";
+import { formatRefreshDate } from "./table/format";
 import { leaderboardRows } from "./table/leaderboard-rows";
 import { LeaderboardBars } from "./table/LeaderboardBars";
 import { LeaderboardControls } from "./table/LeaderboardControls";
@@ -273,6 +274,7 @@ export function DashboardLeaderboard({
           />
         )}
         <p className="table-legend">
+          {observedAt == null ? null : `Snapshot ${formatRefreshDate(observedAt, "timed")} UTC. `}
           <em>Italic</em>
           {
             " values are estimated by adjusting the model's value at another effort for how other models, its lab, its lab's nearby releases, and its other benchmarks change between efforts, weighted by evidence."

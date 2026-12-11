@@ -1,21 +1,13 @@
 "use client";
 
-/** Documentation shell: the document title on the sky, then one research plane holding the document strip, navigation, and text. */
+/** Documentation shell: the document title on the sky, then one research plane holding the navigation bar, the navigation it opens, and the text. */
 
 import { ArrowUp, ListTree } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 
 import { ModelAtlasHeader } from "../shared/ModelAtlasHeader";
-import { NavigationLink } from "../shared/NavigationLink";
-import { useHorizontalChoice } from "../shared/use-horizontal-choice";
 import { DocumentNavigation } from "./DocumentNavigation";
-import {
-  documentGroup,
-  documentHref,
-  DOCUMENTS,
-  type DocumentSlug,
-  type TableOfContentsItem,
-} from "./documents";
+import { documentGroup, type DocumentSlug, type TableOfContentsItem } from "./documents";
 import { ScoreText } from "./ScoreText";
 
 import styles from "./methodology.module.css";
@@ -25,7 +17,7 @@ const NAVIGATION_STORAGE_KEY = "model-atlas-document-navigation-open";
 const STACKED_NAVIGATION_QUERY = "(max-width: 719px)";
 
 /**
- * The documentation has two modes, navigation shown or hidden, switched by the Navigation button at every width.
+ * The documentation has two modes, navigation shown or hidden, switched at every width by the bar above the text, which names the current page.
  * Shown navigation sits beside the text on wide screens and above it on phones; it never overlays the page.
  */
 export function DocumentShell({
@@ -40,28 +32,38 @@ export function DocumentShell({
   titles: Record<DocumentSlug, string>;
 }) {
   const activeGroup = documentGroup(activeDocument);
-  const stripRef = useHorizontalChoice<HTMLUListElement>(activeDocument);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const [navigationOpen, setNavigationOpen] = useState(false);
-  // Only the reader's own toggles are remembered, so a phone's default never hides navigation on a wide screen.
+  // Only a wide screen's toggles are remembered, so a phone's choice never hides navigation beside the text.
   const toggleNavigation = () => {
     const next = !navigationOpen;
     setNavigationOpen(next);
+    if (window.matchMedia(STACKED_NAVIGATION_QUERY).matches) return;
     try {
       window.localStorage.setItem(NAVIGATION_STORAGE_KEY, String(next));
     } catch {}
   };
 
-  // Navigation starts shown beside the text and hidden on phones, where it would push the text below the fold, unless the reader chose otherwise.
+  // Phones start every page with navigation hidden, since above the text it would push the text below the fold, so choosing a page there closes it; wide screens show it unless the reader hid it.
   useLayoutEffect(() => {
+    if (window.matchMedia(STACKED_NAVIGATION_QUERY).matches) {
+      setNavigationOpen(false);
+      return;
+    }
     let stored: string | null = null;
     try {
       stored = window.localStorage.getItem(NAVIGATION_STORAGE_KEY);
     } catch {}
-    setNavigationOpen(
-      stored == null ? !window.matchMedia(STACKED_NAVIGATION_QUERY).matches : stored !== "false",
-    );
-  }, []);
+    setNavigationOpen(stored !== "false");
+  }, [activeDocument]);
+
+  // Opened from a phone's bar deep in a page, the stacked navigation lands above the window, so it is brought into view.
+  useEffect(() => {
+    const navigation = document.getElementById("document-navigation");
+    if (navigationOpen && navigation != null && navigation.getBoundingClientRect().top < 0) {
+      navigation.scrollIntoView({ block: "start" });
+    }
+  }, [navigationOpen]);
 
   // Wherever the plane fills the window the button covers the ends of text lines, so it shows only while the reader scrolls back up past the first screen.
   useEffect(() => {
@@ -92,35 +94,34 @@ export function DocumentShell({
           navigationOpen ? styles.documentLayoutWithNavigation : ""
         }`}
       >
-        <nav className={styles.documentNav} aria-label="Documentation">
+        <div className={styles.documentNav}>
           <button
             type="button"
-            className={`${styles.navigationIconButton} ${styles.contentsToggle}`}
-            aria-label={navigationOpen ? "Hide navigation" : "Show navigation"}
+            className={styles.contentsToggle}
             title={navigationOpen ? "Hide navigation" : "Show navigation"}
             aria-controls="document-navigation"
             aria-expanded={navigationOpen}
             onClick={toggleNavigation}
           >
             <ListTree aria-hidden="true" />
-          </button>
-          <ul ref={stripRef} className="horizontal-choice-strip">
-            {DOCUMENTS.filter((item) => item.parent === null).map((item) => (
-              <li key={item.slug}>
-                <NavigationLink
-                  className="selection-choice"
-                  href={documentHref(item.slug)}
-                  aria-current={item.slug === activeGroup ? "page" : undefined}
-                >
+            <span className="visually-hidden">
+              {navigationOpen ? "Hide navigation: " : "Show navigation: "}
+            </span>
+            <span className={styles.crumb}>
+              {activeGroup === activeDocument ? null : (
+                <>
                   <span>
-                    <ScoreText>{titles[item.slug]}</ScoreText>
+                    <ScoreText>{titles[activeGroup]}</ScoreText>
                   </span>
-                  <small>{item.description}</small>
-                </NavigationLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
+                  <span aria-hidden="true">›</span>
+                </>
+              )}
+              <span>
+                <ScoreText>{titles[activeDocument]}</ScoreText>
+              </span>
+            </span>
+          </button>
+        </div>
 
         {children}
         {navigationOpen ? (

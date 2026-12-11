@@ -1,21 +1,14 @@
 "use client";
 
-/** Labs, beneath the Timeline, set on the row grid it shares with Lookback: the leading labs ranked by their strongest supported model released by the window's end, each row the lab's strongest models as stars on one Intelligence Index scale, the leader named at its star. Rows also steer the Timeline: the pointer points at a row's nearest star, which drops a dashed guide reading its index on the axis and is named with its score, while the chart draws its lab and its readout follows; pressing picks that model, and a focused row points at its leader. */
+/** Labs, beneath the Timeline, set on the row grid it shares with Lookback: the leading labs ranked by their strongest supported model released by the window's end, each row the lab's strongest models as stars on one Intelligence Index scale, the leader named at its star. Rows also steer the Timeline: the pointer picks a star as Pareto does, which drops a dashed guide reading its index on the axis and is named with its score, while the chart draws its lab and its readout follows; pressing picks that model, and a focused row points at its leader. */
 
 import { scaleLinear } from "d3-scale";
-import { memo, type MouseEvent, useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 
 import { providerChartColor, providerDisplayName } from "../../shared/provider-theme";
-import { pointerPosition, XAxisGuides } from "../plot/Interaction";
-import {
-  type AxisReadingAt,
-  CHART_WIDTH,
-  monoWidth,
-  plotBoundsFor,
-  StarMark,
-  XAxisTicks,
-} from "../plot/Primitives";
-import { noteBox, rowChartRows, RowLabel, rowTextBoxes, Trail } from "../plot/RowChart";
+import { starGuide, XAxisGuides } from "../plot/Interaction";
+import { CHART_WIDTH, monoWidth, plotBoundsFor, StarMark, XAxisTicks } from "../plot/Primitives";
+import { noteBox, QUIET, rowChartRows, RowLabel, rowTextBoxes, Trail } from "../plot/RowChart";
 import { MUTED_STAR_GLOW, type SkyPlotStar } from "../plot/sky-renderer";
 import { SkyFigure } from "../plot/SkyFigure";
 import { useChartLayout } from "../use-chart-layout";
@@ -44,7 +37,8 @@ export const TimelineLabs = memo(function TimelineLabs({
   focusLab: string | null;
   pickedId: string | null;
   onPoint: (model: TimelinePoint | null) => void;
-  onPick: (model: TimelinePoint) => void;
+  /** A click or tap on a star or its row's text picks its model; one in empty sky gives `null`. */
+  onPick: (model: TimelinePoint | null) => void;
 }) {
   const layout = useChartLayout(CHART_WIDTH);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -64,6 +58,7 @@ export const TimelineLabs = memo(function TimelineLabs({
     .range([bounds.left + 16, Math.max(bounds.left + 17, bounds.right - 16)]);
   const ticks = x.ticks(4);
   const quiet = (provider: string) => focusLab != null && focusLab !== provider;
+  const byId = new Map(labRows.flatMap(({ models }) => models.map((model) => [model.id, model])));
   // The star under the pointer, else the leader of a row the keyboard focuses, else the Timeline's pick while a row lists it, so a tap on a phone holds its guide.
   const focusedLeader = focusedRow == null ? undefined : labRows[focusedRow]?.leader;
   const pointedId = hovered ?? focusedLeader?.id ?? pickedId;
@@ -71,21 +66,13 @@ export const TimelineLabs = memo(function TimelineLabs({
     .flatMap(({ models }, row) => models.map((model) => ({ model, row })))
     .find(({ model }) => model.id === pointedId);
   // The pointed model's index, read on the axis under its star.
-  const reading: AxisReadingAt | null =
+  const guide =
     pointed == null
       ? null
-      : { x: x(pointed.model.score), text: pointed.model.score.toFixed(1), anchor: "middle" };
+      : starGuide(x(pointed.model.score), markY(pointed.row), pointed.model.score.toFixed(1));
   const point = (model: TimelinePoint | null) => {
     setHovered(model?.id ?? null);
     onPoint(model);
-  };
-  // Across the plot a row points at its star nearest the pointer; over its name or index, at its leader.
-  const modelAt = (event: MouseEvent<SVGElement>, { leader, models }: LabRow) => {
-    const at = pointerPosition(event).x;
-    if (at < bounds.left || at > bounds.right) return leader;
-    return models.reduce((nearest, model) =>
-      Math.abs(x(model.score) - at) < Math.abs(x(nearest.score) - at) ? model : nearest,
-    );
   };
   // A lab's other models are dimmed stars, as Lookback dims the record a model passes, so the leader and a pointed model read in front of them.
   const stars: SkyPlotStar[] = labRows.flatMap(({ leader, models }, index) =>
@@ -110,15 +97,19 @@ export const TimelineLabs = memo(function TimelineLabs({
       star - 7 - monoWidth(text, "micro") >= bounds.left ? "end" : "start";
     return { subject, text, star, anchor, x: anchor === "end" ? star - 7 : star + 7 };
   });
-  // The text a pointer's guide passes behind: every row's name, index, and note.
+  // Every row's name, index, and note: the name and index pick the row's leader, and the note the model it names; as on Pareto, a pointer's guide passes behind a lit row's and runs on through the quieted rows'.
   const textBoxes = labRows.flatMap(({ leader }, index) => [
     ...rowTextBoxes(
       textY(index),
       providerDisplayName(leader.provider),
       leader.score.toFixed(1),
       width,
-    ),
-    noteBox(notes[index]!.x, markY(index) - 6, notes[index]!.text, notes[index]!.anchor),
+    ).map((box) => ({ key: leader.id, row: index, ...box })),
+    {
+      key: (notes[index]!.subject ?? leader).id,
+      row: index,
+      ...noteBox(notes[index]!.x, markY(index) - 6, notes[index]!.text, notes[index]!.anchor),
+    },
   ]);
 
   return (
@@ -138,18 +129,29 @@ export const TimelineLabs = memo(function TimelineLabs({
         sky={false}
         textEdges="both"
         stars={stars}
+        pick={{
+          stars,
+          names: textBoxes,
+          onPoint: (key) => point(key == null ? null : byId.get(key)!),
+          onPick: (key) => {
+            const model = key == null ? null : byId.get(key)!;
+            point(model);
+            onPick(model);
+          },
+        }}
         flare={pointed?.model.id ?? null}
         label="Labs: each leading lab's strongest models by Intelligence Index"
         role="group"
         onLeave={() => point(null)}
         // Each lab's trail runs from its weakest listed model to its leader beneath the stars, so every star on it lies over the line.
         underlay={labRows.map(({ leader, models }, index) => (
-          <g key={leader.provider} opacity={quiet(leader.provider) ? 0.35 : 1}>
+          <g key={leader.provider} opacity={quiet(leader.provider) ? QUIET.mark : 1}>
             <Trail
               from={x(models.at(-1)!.score)}
               to={x(leader.score)}
               y={markY(index)}
               color={providerChartColor(leader.provider)}
+              kind="span"
             />
           </g>
         ))}
@@ -169,20 +171,19 @@ export const TimelineLabs = memo(function TimelineLabs({
           xPoint={x}
           y={bounds.bottom}
           format={String}
-          readings={reading == null ? [] : [reading]}
+          readings={guide == null ? [] : [guide.reading]}
           keyPrefix="labs"
         />
-        {pointed == null || reading == null ? null : (
+        {pointed == null || guide == null ? null : (
           <XAxisGuides
             color={providerChartColor(pointed.model.provider)}
             bottom={bounds.bottom}
             stars={stars}
-            boxes={textBoxes}
-            guides={[{ x: reading.x, y: markY(pointed.row), reading }]}
+            boxes={textBoxes.filter(({ row }) => !quiet(labRows[row]!.leader.provider))}
+            guides={[guide]}
           />
         )}
-        {labRows.map((labRow, index) => {
-          const { leader, models } = labRow;
+        {labRows.map(({ leader, models }, index) => {
           const y = markY(index);
           const to = x(leader.score);
           const dimmed = quiet(leader.provider);
@@ -192,7 +193,7 @@ export const TimelineLabs = memo(function TimelineLabs({
           return (
             <g key={leader.provider} className={graphs.partedText}>
               <RowLabel y={textY(index)} name={lab} provider={leader.provider} dimmed={dimmed} />
-              <g opacity={dimmed ? 0.35 : 1}>
+              <g opacity={dimmed ? QUIET.mark : 1}>
                 <text className={graphs.plotNote} x={note.x} y={y - 6} textAnchor={note.anchor}>
                   {note.text}
                 </text>
@@ -207,7 +208,7 @@ export const TimelineLabs = memo(function TimelineLabs({
                 y={textY(index)}
                 dy="0.34em"
                 textAnchor="end"
-                opacity={dimmed ? 0.4 : 1}
+                opacity={dimmed ? QUIET.text : 1}
               >
                 {score}
               </text>
@@ -221,21 +222,15 @@ export const TimelineLabs = memo(function TimelineLabs({
                 tabIndex={0}
                 aria-pressed={models.some((model) => model.id === pickedId)}
                 aria-label={`${lab}: ${leader.name}, Intelligence Index ${score}`}
-                onPointerMove={(event) => point(modelAt(event, labRow))}
-                // A click or tap focuses the row too, and the star it lands on, not the leader, is the one it points at.
-                onFocus={(event) => {
-                  if (!event.currentTarget.matches(":focus-visible")) return;
+                // The row is the keyboard's; pointers pick through the plot, as on Pareto.
+                pointerEvents="none"
+                onFocus={() => {
                   setFocusedRow(index);
                   onPoint(leader);
                 }}
                 onBlur={() => {
                   setFocusedRow(null);
                   point(null);
-                }}
-                onClick={(event) => {
-                  const model = modelAt(event, labRow);
-                  point(model);
-                  onPick(model);
                 }}
                 onKeyDown={(event) => {
                   if (event.key !== "Enter" && event.key !== " ") return;

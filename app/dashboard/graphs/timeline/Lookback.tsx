@@ -19,7 +19,7 @@ import {
   StarMark,
   XAxisTicks,
 } from "../plot/Primitives";
-import { noteBox, rowChartRows, RowLabel, rowTextBoxes, Trail } from "../plot/RowChart";
+import { noteBox, QUIET, rowChartRows, RowLabel, rowTextBoxes, Trail } from "../plot/RowChart";
 import { MUTED_STAR_GLOW, type SkyPlotStar } from "../plot/sky-renderer";
 import { SkyFigure } from "../plot/SkyFigure";
 import { lineBehind } from "../plot/star-marks";
@@ -76,7 +76,7 @@ export const TimelineLookback = memo(function TimelineLookback({
   if (lookbacks.length === 0) return null;
   const foundPhrase = foundModelsPhrase(found.length);
 
-  const { margin, rowHeight, rowTop, markY, textY } = rowChartRows(width, compact);
+  const { margin, rowHeight, markY, textY } = rowChartRows(width, compact);
   const height = margin.top + lookbacks.length * rowHeight + margin.bottom;
   const bounds = plotBoundsFor(width, height, margin);
   const first = Math.min(...lookbacks.map(({ matched }) => released(matched)));
@@ -87,7 +87,7 @@ export const TimelineLookback = memo(function TimelineLookback({
   const at = (point: TimelinePoint) => x(new Date(point.releaseDate));
   // Only month lines stand at rest; the pointer's guides read exact dates.
   const axis = monthAxis(first, last, compact ? 4 : 8);
-  // The row under the pointer, else the one a click or tap holds, as in Effort and Duels.
+  // The row the pointer picks, else the one a click or tap holds, as in Effort and Duels.
   const pointedId = hovered ?? picked;
   const pointed = lookbacks.find(({ point }) => point.id === pointedId);
   // A pointed row quiets every other; with none pointed, a query in the find field quiets the rows it does not name, as in Duels.
@@ -204,16 +204,25 @@ export const TimelineLookback = memo(function TimelineLookback({
       ? { text, x: beside, y: y + 4, anchor: "start" as Anchor }
       : { text, ...under, anchor: "start" as Anchor };
   });
-  // The text a pointer's guide passes behind: every row's name, day count, and score, and each stem's head note.
-  const textBoxes = [
-    ...lookbacks.flatMap((lookback, index) => {
-      const { x, y, text, anchor } = scoreNotes[index]!;
-      return [
-        ...rowTextBoxes(textY(index), lookback.point.name, daysAfter(lookback), width),
-        noteBox(x, y, text, anchor),
-      ];
-    }),
-    ...[...headNotes].map(([row, head]) => noteBox(head.x, markY(row) - 6, head.text, "start")),
+  // Each row's name and day count, which pick its model, then with its score, and each stem's head note.
+  const rowNames = lookbacks.map((lookback, index) =>
+    rowTextBoxes(textY(index), lookback.point.name, daysAfter(lookback), width),
+  );
+  const rowTexts = rowNames.map((boxes, index) => {
+    const { x, y, text, anchor } = scoreNotes[index]!;
+    return [...boxes, noteBox(x, y, text, anchor)];
+  });
+  const headTexts = runs.flatMap((run) => {
+    const head = headNotes.get(run.first);
+    return head == null
+      ? []
+      : [{ run, box: noteBox(head.x, markY(run.first) - 6, head.text, "start") }];
+  });
+  // A stem passes behind all of that text; as on Pareto, a pointer's guide passes behind only the lit text and runs on through the quieted rows'.
+  const textBoxes = [...rowTexts.flat(), ...headTexts.map(({ box }) => box)];
+  const litTextBoxes = [
+    ...rowTexts.filter((_, index) => !dimmed(lookbacks[index]!.point.id)).flat(),
+    ...headTexts.filter(({ run }) => !runQuiet(run)).map(({ box }) => box),
   ];
 
   // Like Labs, which it sits under, the list reads on the page and an exported image is the figure alone.
@@ -244,6 +253,21 @@ export const TimelineLookback = memo(function TimelineLookback({
           return at == null ? [] : [{ key: point.id, at }];
         })}
         label="Days each model shipped after the frontier record it surpasses"
+        pick={{
+          // A record's star at a row's stem head belongs to that row, as its name and days do.
+          stars: lookbacks.flatMap(({ point, matched }, index) =>
+            (headStars.has(index) ? [point, matched] : [point]).map((star) => ({
+              key: point.id,
+              x: at(star),
+              y: markY(index),
+            })),
+          ),
+          names: rowNames.flatMap((boxes, index) =>
+            boxes.map((box) => ({ key: lookbacks[index]!.point.id, ...box })),
+          ),
+          onPoint: setHovered,
+          onPick: setPicked,
+        }}
         onLeave={() => setHovered(null)}
         // Stems and trails run beneath the stars, so every star they reach lies over them.
         underlay={
@@ -257,7 +281,7 @@ export const TimelineLookback = memo(function TimelineLookback({
                   key={`${run.record.id}:${run.first}`}
                   className={timeline.recordStem}
                   stroke={providerChartColor(run.record.provider)}
-                  opacity={runQuiet(run) ? 0.35 : 1}
+                  opacity={runQuiet(run) ? QUIET.mark : 1}
                 >
                   {lineBehind(
                     { x: at(run.record), y: markY(run.first) },
@@ -272,12 +296,13 @@ export const TimelineLookback = memo(function TimelineLookback({
             })}
             {lookbacks.map(({ point, matched }, index) =>
               matched === point ? null : (
-                <g key={point.id} opacity={dimmed(point.id) ? 0.35 : 1}>
+                <g key={point.id} opacity={dimmed(point.id) ? QUIET.mark : 1}>
                   <Trail
                     from={at(matched)}
                     to={at(point)}
                     y={markY(index)}
                     color={providerChartColor(point.provider)}
+                    kind="span"
                   />
                 </g>
               ),
@@ -310,7 +335,7 @@ export const TimelineLookback = memo(function TimelineLookback({
             color={providerChartColor(pointed.point.provider)}
             bottom={bounds.bottom}
             stars={stars}
-            boxes={textBoxes}
+            boxes={litTextBoxes}
             guides={guides}
           />
         )}
@@ -320,7 +345,7 @@ export const TimelineLookback = memo(function TimelineLookback({
             <g
               key={`${run.record.id}:${run.first}`}
               className={graphs.partedText}
-              opacity={runQuiet(run) ? 0.35 : 1}
+              opacity={runQuiet(run) ? QUIET.mark : 1}
             >
               {run.own ? null : (
                 <StarMark
@@ -352,7 +377,7 @@ export const TimelineLookback = memo(function TimelineLookback({
                 x={scoreNote.x}
                 y={scoreNote.y}
                 textAnchor={scoreNote.anchor}
-                opacity={quiet ? 0.35 : 1}
+                opacity={quiet ? QUIET.mark : 1}
               >
                 {scoreNote.text}
               </text>
@@ -363,20 +388,10 @@ export const TimelineLookback = memo(function TimelineLookback({
                 y={textY(index)}
                 dy="0.34em"
                 textAnchor="end"
-                opacity={quiet ? 0.4 : 1}
+                opacity={quiet ? QUIET.text : 1}
               >
                 {daysAfter(lookback)}
               </text>
-              <rect
-                className={graphs.hit}
-                x={0}
-                y={rowTop(index)}
-                width={width}
-                height={rowHeight}
-                data-keeps-pick
-                onPointerMove={() => setHovered(point.id)}
-                onClick={() => setPicked(point.id)}
-              />
             </g>
           );
         })}

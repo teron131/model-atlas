@@ -209,6 +209,13 @@
   letter-spacing: var(--type-label-tracking);
   text-transform: uppercase;
 }
+/* The description balances its lines and the value column holds one, so a narrow head never strands a word alone on a line. */
+.rowChartHead > :first-child {
+  text-wrap: balance;
+}
+.rowChartHead > :last-child {
+  white-space: nowrap;
+}
 /* A row chart's name leads its head in the stacked switch's violet light, held to a short falloff: the switch's wide glow blends into the sky, but on a charcoal plane it shows as a lilac patch. A light plane drops the glow, which reads as a smudge on paper. */
 .rowChartName {
   margin-right: 22px;

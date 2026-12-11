@@ -26,7 +26,9 @@ import { NOTHING_FOUND } from "../graphs/chart-data";
 import { ChartFind, chartFindMatches, lastLocated, useChartFind } from "../graphs/ChartFind";
 import { ChartReadout, type ReadoutEntry } from "../graphs/ChartReadout";
 import { GraphToggle } from "../graphs/GraphToggle";
-import { shadeFill, ShadeLegend, StarMark } from "../graphs/plot/Primitives";
+import { pickHandlers, starGuide, XAxisGuides } from "../graphs/plot/Interaction";
+import { StarMark, XAxisTicks } from "../graphs/plot/Primitives";
+import { clippedName, TRAIL, valueBox } from "../graphs/plot/RowChart";
 import {
   MUTED_STAR_GLOW,
   type SkyStarRole,
@@ -79,7 +81,7 @@ import styles from "./leaderboard-bars.module.css";
 // Panels pack into two lanes where each keeps this width; narrower, one lane holds them all.
 const PANEL_MIN_WIDTH = 560;
 const GRID_GAP = 28;
-// A row gives its place, its lab's logo, and its name, the left `rank + logo + name` with `gap` between, and its value `value` at the right. In a narrow panel the name column gives way from `name` to `nameLeast`, clipping names at `character` pixels a character, so the axis keeps `span` for close readings to stand apart; a panel narrower still scrolls sideways.
+// A row gives its place, its lab's logo, and its name, the left `rank + logo + name` with `gap` between, and its value `value` at the right, `valueGap` past its star; `foot` holds the axis's labels, as every row chart's margin does. In a narrow panel the name column gives way from `name` to `nameLeast`, clipping names at `character` pixels a character, so the axis keeps `span` for close readings to stand apart; a panel narrower still scrolls sideways.
 const ROW = {
   height: 17,
   top: 30,
@@ -90,8 +92,9 @@ const ROW = {
   nameLeast: 80,
   character: 6.6,
   value: 70,
+  valueGap: 12,
   span: 120,
-  foot: 26,
+  foot: 30,
 };
 // Where a row's name starts, after its place and its lab's logo.
 const NAME_X = ROW.rank + ROW.gap + ROW.logo + ROW.gap;
@@ -324,11 +327,6 @@ export const LeaderboardBars = memo(function LeaderboardBars({
             selectedKey={group!.key}
             onSelect={(key) => setGroupKey(key === groups[0]!.key ? null : key)}
           />
-        ) : null}
-        {group?.panels.some(({ ranked }) => mixesEfforts(ranked)) ? (
-          <span className={styles.shades}>
-            <ShadeLegend falling />
-          </span>
         ) : null}
         <ModelSelect
           options={options}
@@ -683,7 +681,7 @@ const ColumnAbout = memo(function ColumnAbout({ card }: { card: DashboardColumnT
   );
 });
 
-/** Every ranked model as a row in rank order, one per listed effort shaded as the Effort chart shades them: its place, its lab's logo, and its name, then a line lit toward its star at its reading and the value after it, over gridlines and a dashed line at the median; pointing at a row lights it, and the lit and located models' names brighten. */
+/** Every ranked model as a row in rank order, one per listed effort: its place, its lab's logo, and its name, then a line lit toward its star at its reading and the value after it, over gridlines and a dashed line at the median; pointing at a row's star or name, as on Pareto, lights it, and the lit and located models' names brighten. */
 function Rows({
   panel,
   title,
@@ -716,7 +714,8 @@ function Rows({
   );
   const characters = Math.floor(nameWidth / ROW.character);
   const plotWidth = Math.max(width, NAME_X + nameWidth + ROW.span + ROW.value);
-  const start = NAME_X + nameWidth;
+  // The axis starts a gap past the name column, so a name of wide letters, which can run past its estimated width, stays off the start of its line.
+  const start = NAME_X + nameWidth + ROW.gap;
   const span = plotWidth - start - ROW.value;
   // A star's place, not its line's length, reads the value, so the axis starts just below the lowest reading rather than at zero, and close readings pull apart.
   const scale = axisScale(
@@ -724,10 +723,10 @@ function Rows({
     column,
     Math.max(2, Math.floor(span / AXIS_LABEL)),
   );
-  const shaded = mixesEfforts(ranked);
   const across = (place: number) => start + scale.lift(place) * span;
   // A reference outside the axis matches no gridline, so it draws nothing.
   const reference = column.reference == null ? null : place(column.reference);
+  const rowY = (index: number) => ROW.top + index * ROW.height + ROW.height / 2;
   const bottom = ROW.top + ranked.length * ROW.height;
   const height = bottom + ROW.foot;
   // The median of the panel's readings, as Pareto marks its medians; a panel of one or two has none worth drawing.
@@ -738,6 +737,19 @@ function Rows({
     ranked.length < 3 ? null : { x: across(place(middle)), value: column.format(middle) };
   // A lit model this panel holds no result for is named where the lit row would be, so the panel's dimming says why.
   const missing = lit != null && !ranked.some(({ key }) => key === lit) ? litName : null;
+  // Each row's star at the end of its line: the pointer picks among them, and the lit row's guide passes behind them.
+  const stars = ranked.map(({ key, reading }, index) => ({
+    key,
+    x: across(place(reading.amount)),
+    y: rowY(index),
+    role: index === 0 ? ("frontier" as const) : ("star" as const),
+    glow: reading.estimated ? MUTED_STAR_GLOW : 1,
+  }));
+  // The lit model's row reads its value on the axis, as every row chart's pointer does, in each panel that holds it.
+  const litIndex = ranked.findIndex(({ key }) => key === lit);
+  const litEntry = litIndex < 0 ? null : { ...ranked[litIndex]!, star: stars[litIndex]! };
+  const guides =
+    litEntry == null ? [] : [starGuide(litEntry.star.x, litEntry.star.y, litEntry.reading.text)];
   const named = new Set([
     ...(lit == null ? [] : [lit]),
     ...located.map((row) => modelVariantKey(row.model)),
@@ -748,11 +760,10 @@ function Rows({
     const box = plot.current!.getBoundingClientRect();
     if (box.bottom > 0 && box.top < window.innerHeight) plot.current!.dataset.enter = "";
   }, []);
-  // Rows of one colour, measured or estimated alike, share a line gradient, which spans each line's own box.
+  // Rows of one colour, measured or estimated alike, share a gradient, the row charts' trail spanning each line's own box rather than one gradient per row, since a group draws thousands of rows.
   const lines = new Map<string, { id: string; color: string; estimated: boolean }>();
   const fills = ranked.map(({ row, reading }) => {
-    const lab = providerChartColor(row.model.provider);
-    const color = shaded ? shadeFill(lab, row.model.reasoning_effort) : lab;
+    const color = providerChartColor(row.model.provider);
     const name = `${color} ${reading.estimated}`;
     if (!lines.has(name))
       lines.set(name, { id: `${id}-${lines.size}`, color, estimated: reading.estimated });
@@ -767,26 +778,45 @@ function Rows({
         height={height}
         role="img"
         aria-label={`${title}: ${ranked.map(({ row, reading }) => `${modelName(row.model)} ${reading.text}`).join(", ")}`}
+        {...pickHandlers({
+          plot: { left: start, right: plotWidth, top: ROW.top, bottom },
+          stars,
+          // A row's place, logo, and name pick its star.
+          names: ranked.map(({ key, row }, index) => ({
+            key,
+            left: 0,
+            right: NAME_X + clippedName(modelName(row.model), characters).length * ROW.character,
+            top: rowY(index) - ROW.height / 2,
+            bottom: rowY(index) + ROW.height / 2,
+          })),
+          onPoint,
+          // A click in empty sky goes on to the grid, whose click lets the pin go.
+          onPick: (key) => {
+            if (key != null) onPick(ranked.find((entry) => entry.key === key)!.row);
+          },
+        })}
+        onPointerLeave={() => onPoint(null)}
       >
-        {scale.ticks.map(({ place: tick, label }) => (
-          <g key={tick} className={tick === reference ? styles.reference : undefined}>
-            <line
-              className={styles.gridLine}
-              x1={across(tick)}
-              x2={across(tick)}
-              y1={ROW.top - 6}
-              y2={bottom + 6}
-            />
-            <text
-              className={graphs.medianLabel}
-              x={across(tick)}
-              y={bottom + 20}
-              textAnchor="middle"
-            >
-              {label}
-            </text>
-          </g>
+        {scale.ticks.map(({ place: tick }) => (
+          <line
+            key={tick}
+            className={
+              tick === reference ? `${styles.gridLine} ${styles.reference}` : styles.gridLine
+            }
+            x1={across(tick)}
+            x2={across(tick)}
+            y1={ROW.top - 6}
+            y2={bottom}
+          />
         ))}
+        <XAxisTicks
+          ticks={scale.ticks.map(({ place: tick }) => tick)}
+          xPoint={across}
+          y={bottom}
+          format={(tick) => scale.ticks.find(({ place: each }) => each === tick)!.label}
+          readings={guides.map(({ reading }) => reading)}
+          keyPrefix={id}
+        />
         {median == null ? null : (
           <>
             <line
@@ -812,18 +842,20 @@ function Rows({
         {/* The note takes the median's reading's line while it shows, so the two never collide. */}
         {missing == null ? null : (
           <text className={`${styles.name} ${styles.lit}`} x={ROW.rank + ROW.gap} y={ROW.top - 14}>
-            {`${clipped(missing, Math.floor((plotWidth - ROW.rank - ROW.gap) / ROW.character) - MISSING.length)}${MISSING}`}
+            {`${clippedName(missing, Math.floor((plotWidth - ROW.rank - ROW.gap) / ROW.character) - MISSING.length)}${MISSING}`}
           </text>
         )}
         <defs>
           {[...lines.values()].map((line) => (
             <linearGradient key={line.id} id={line.id}>
-              <stop offset={0} style={{ stopColor: line.color }} stopOpacity={0.06} />
-              <stop
-                offset={1}
-                style={{ stopColor: line.color }}
-                stopOpacity={line.estimated ? 0.8 * MUTED_STAR_GLOW : 0.8}
-              />
+              {TRAIL.bar.stops.map(([offset, opacity]) => (
+                <stop
+                  key={offset}
+                  offset={offset}
+                  style={{ stopColor: line.color }}
+                  stopOpacity={opacity * (line.estimated ? MUTED_STAR_GLOW : 1)}
+                />
+              ))}
             </linearGradient>
           ))}
         </defs>
@@ -832,20 +864,29 @@ function Rows({
             key={entry.key}
             entry={entry}
             rank={index + 1}
-            y={ROW.top + index * ROW.height + ROW.height / 2}
+            y={rowY(index)}
             start={start}
             end={across(place(entry.reading.amount))}
-            plotWidth={plotWidth}
             characters={characters}
             fill={fills[index]!}
             on={entry.key === lit}
             match={matches?.has(entry.key) === true}
             named={named.has(entry.key)}
             starsReady={starsReady}
-            onPoint={onPoint}
-            onPick={onPick}
           />
         ))}
+        {/* As on Pareto, the guide passes behind every star and the lit value, and runs on through the dimmed values. */}
+        {litEntry == null ? null : (
+          <XAxisGuides
+            color={providerChartColor(litEntry.row.model.provider)}
+            bottom={bottom}
+            stars={stars}
+            boxes={[
+              valueBox(litEntry.star.x + ROW.valueGap, litEntry.star.y, litEntry.reading.text),
+            ]}
+            guides={guides}
+          />
+        )}
       </svg>
     </div>
   );
@@ -853,49 +894,35 @@ function Rows({
 
 /** One row of a panel, memoized so pointing at a model redraws only the rows it lights or unlights rather than every row of every panel. */
 const RankedRow = memo(function RankedRow({
-  entry: { key, row, reading },
+  entry: { row, reading },
   rank,
   y,
   start,
   end,
-  plotWidth,
   characters,
   fill,
   on,
   match,
   named,
   starsReady,
-  onPoint,
-  onPick,
 }: {
   entry: Ranked;
   rank: number;
   y: number;
   start: number;
   end: number;
-  plotWidth: number;
   characters: number;
   fill: string;
   on: boolean;
   match: boolean;
   named: boolean;
   starsReady: boolean;
-  onPoint: (key: string | null) => void;
-  onPick: (row: TableRow) => void;
 }) {
   const logo = providerLogo(row.model.provider);
   return (
     <g
       className={[styles.target, on && styles.on, match && styles.match].filter(Boolean).join(" ")}
-      onPointerEnter={() => onPoint(key)}
-      onPointerLeave={() => onPoint(null)}
-      onClick={(event) => {
-        // The click picks a model here, so the region's let-go never sees it.
-        event.stopPropagation();
-        onPick(row);
-      }}
     >
-      <rect x={0} y={y - ROW.height / 2} width={plotWidth} height={ROW.height} fill="transparent" />
       <text className={styles.rank} x={ROW.rank} y={y} dy="0.34em" textAnchor="end">
         {rank}
       </text>
@@ -914,15 +941,15 @@ const RankedRow = memo(function RankedRow({
         y={y}
         dy="0.34em"
       >
-        {clipped(modelName(row.model), characters)}
+        {clippedName(modelName(row.model), characters)}
       </text>
       <rect
         className={styles.line}
         x={start}
-        y={y - 1.25}
+        y={y - TRAIL.bar.thickness / 2}
         width={Math.max(0, end - start)}
-        height={2.5}
-        rx={1.25}
+        height={TRAIL.bar.thickness}
+        rx={TRAIL.bar.thickness / 2}
         fill={fill}
       />
       {/* The star rides the line's tip as the line grows, so each row arrives as one piece, and its value follows once it lands. */}
@@ -938,7 +965,7 @@ const RankedRow = memo(function RankedRow({
       </g>
       <text
         className={reading.estimated ? `${styles.value} ${styles.estimated}` : styles.value}
-        x={end + 12}
+        x={end + ROW.valueGap}
         y={y}
         dy="0.34em"
       >
@@ -1076,11 +1103,6 @@ function barPanels(
           },
         ];
   });
-}
-
-/** Whether `ranked` holds more than one effort, the only case where shades tell its efforts apart. */
-function mixesEfforts(ranked: readonly Ranked[]): boolean {
-  return new Set(ranked.map(({ row }) => row.model.reasoning_effort)).size > 1;
 }
 
 /**
@@ -1287,8 +1309,4 @@ function suggestion(row: TableRow): ModelSuggestionRow {
 
 function linkId(row: TableRow): string | null {
   return row.model.id;
-}
-
-function clipped(name: string, characters: number): string {
-  return name.length > characters ? `${name.slice(0, characters - 1)}…` : name;
 }

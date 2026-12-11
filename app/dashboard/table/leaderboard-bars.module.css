@@ -7,7 +7,7 @@
   min-width: 0;
 }
 
-/* The group choice sits where the table's group rail does; the shade key and the model choice wrap beneath it where the row is too narrow for all three. */
+/* The group choice sits where the table's group rail does; the model choice wraps beneath it where the row is too narrow for both. */
 .groups {
   display: flex;
   flex-wrap: wrap;
@@ -17,15 +17,6 @@
   border-bottom: 1px solid var(--line);
 }
 
-.shades {
-  display: flex;
-  align-items: center;
-  margin-left: auto;
-  padding-right: 20px;
-}
-.shades + .models {
-  margin-left: 0;
-}
 /* The model choice closes the column-group row, its menu opening leftward so the plane's edge does not clip it. */
 .models {
   position: relative;
@@ -182,14 +173,10 @@
   display: block;
   overflow: visible;
 }
-.target {
-  cursor: pointer;
-}
-
 /* While a model is lit, every other row dims; while none is and the find field matches models, the rest dim. */
 .grid[data-lit] .target:not(.on),
 .grid[data-matching]:not([data-lit]) .target:not(.match) {
-  opacity: 0.3;
+  opacity: 0.35;
 }
 
 .gridLine {
@@ -198,11 +185,8 @@
 }
 
 /* A column's reference amount, 1× of a relative ratio, stands out from the other gridlines. */
-.reference line {
+.reference {
   stroke: var(--line-strong);
-}
-.reference text {
-  fill: var(--ink);
 }
 
 .rank {

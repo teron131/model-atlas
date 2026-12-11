@@ -57,34 +57,87 @@ export function noteBox(
   return { left, right: left + width, top: y - 8, bottom: y + 3 };
 }
 
-/** The boxes a row's `RowLabel` centred on `y` and its value set flush with the right edge at `width` cover, for guides that pass behind them. */
-export function rowTextBoxes(y: number, name: string, value: string, width: number): PlotBounds[] {
-  return [
-    { left: 0, right: ROW_NAME_X + name.length * ROW_NAME_CHAR_WIDTH, top: y - 8, bottom: y + 8 },
-    { left: width - monoWidth(value, "caption"), right: width, top: y - 7, bottom: y + 7 },
-  ];
+/** The box a row's value set in caption type from `x` and centred on `y` covers, for guides that pass behind it and pointers that pick by it. */
+export function valueBox(x: number, y: number, value: string): PlotBounds {
+  return { left: x, right: x + monoWidth(value, "caption"), top: y - 7, bottom: y + 7 };
 }
 
-/** The dashboard's trail: a hairline along `y` brightening from a dimmed star's light at `from` into `color` at its star at `to`. A plot draws it beneath its stars, so their light lies over it. */
+/** The box a row's `RowLabel` centred on `y` covers. */
+export function rowNameBox(y: number, name: string): PlotBounds {
+  return {
+    left: 0,
+    right: ROW_NAME_X + name.length * ROW_NAME_CHAR_WIDTH,
+    top: y - 8,
+    bottom: y + 8,
+  };
+}
+
+/** The boxes a row's `RowLabel` centred on `y` and its value set flush with the right edge at `width` cover, for guides that pass behind them and pointers that pick by them. */
+export function rowTextBoxes(y: number, name: string, value: string, width: number): PlotBounds[] {
+  return [rowNameBox(y, name), valueBox(width - monoWidth(value, "caption"), y, value)];
+}
+
+/** `name` cut to `characters`, its last kept character an ellipsis where it runs longer. */
+export function clippedName(name: string, characters: number): string {
+  return name.length > characters ? `${name.slice(0, characters - 1)}…` : name;
+}
+
+// A quiet row, one the pointer or a find query leaves out, keeps this much of its light: its marks and the notes among them fade further than its name and value, which stay readable.
+export const QUIET = { mark: 0.35, text: 0.4 } as const;
+
+// Every row chart's line brightens to its lab's full colour at its star through its `stops`, each an offset along the line from its start and an opacity. A bar runs from the axis, so it emerges from nothing there, as the hero register's score tracks and the table's score cells do, yet is mostly lit within its first fifth, so a long bar reads along its whole length; it is thick enough to read as a bar. A span joins two models, so it starts at a third of the colour to keep its first star on the line, and stays the hairline the stars along it lie on.
+export const TRAIL: Record<
+  "bar" | "span",
+  { thickness: number; stops: readonly (readonly [offset: number, opacity: number])[] }
+> = {
+  bar: {
+    thickness: 2.5,
+    stops: [
+      [0, 0],
+      [0.2, 0.65],
+      [1, 1],
+    ],
+  },
+  span: {
+    thickness: 1,
+    stops: [
+      [0, MUTED_STAR_GLOW],
+      [1, 1],
+    ],
+  },
+};
+
+/** The dashboard's trail, the line every row chart draws: along `y` from `from` to `to`, either way round, brightening into `color` at its star at `to`. A plot draws it beneath its stars, so their light lies over it. */
 export function Trail({
   from,
   to,
   y,
   color,
+  kind,
 }: {
   from: number;
   to: number;
   y: number;
   color: string;
+  kind: keyof typeof TRAIL;
 }) {
   const id = useId();
+  const { thickness, stops } = TRAIL[kind];
   return (
     <>
       <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={from} x2={to} y1={y} y2={y}>
-        <stop offset={0} stopColor={color} stopOpacity={MUTED_STAR_GLOW} />
-        <stop offset={1} stopColor={color} />
+        {stops.map(([offset, opacity]) => (
+          <stop key={offset} offset={offset} stopColor={color} stopOpacity={opacity} />
+        ))}
       </linearGradient>
-      <line stroke={`url(#${id})`} x1={from} x2={to} y1={y} y2={y} />
+      <rect
+        x={Math.min(from, to)}
+        y={y - thickness / 2}
+        width={Math.abs(to - from)}
+        height={thickness}
+        rx={thickness / 2}
+        fill={`url(#${id})`}
+      />
     </>
   );
 }
@@ -103,7 +156,7 @@ export function RowLabel({
 }) {
   const logo = providerLogo(provider);
   return (
-    <g opacity={dimmed ? 0.4 : 1}>
+    <g opacity={dimmed ? QUIET.text : 1}>
       {logo ? <image href={logo} x={0} y={y - 7} width={14} height={14} /> : null}
       <text className={styles.rowName} x={ROW_NAME_X} y={y} dy="0.34em">
         {name}

@@ -26,14 +26,16 @@ import { ChartReadout, type ReadoutEntry, type ReadoutFact } from "../ChartReado
 import {
   CursorCapture,
   CursorProjectionLayer,
-  nearestPoint,
+  pickAt,
+  pickNames,
   pointerPosition,
   PointHitTarget,
+  projectionColor,
 } from "../plot/Interaction";
 import {
   boxesMeet,
   calloutLabelPlacements,
-  labelBox,
+  labelBoxes,
   NAME_CLEARANCE,
   placeInSky,
   type PointLabelPlacement,
@@ -143,7 +145,6 @@ export function FrontierBenchmarkScatterPlot<Row>({
   const [pinnedKey, setPinnedKey] = useState<string | null>(null);
   const guideMaskId = useId();
   const leaderMaskId = useId();
-  const litNameMaskId = useId();
   const chartMargin = scatterChartMargin(margin, compact);
   const plot = plotBoundsFor(width, height, chartMargin);
   const edgeGutter = compact ? 12 : PLOT_EDGE_GUTTER;
@@ -288,11 +289,6 @@ export function FrontierBenchmarkScatterPlot<Row>({
       size: labelSizes[label],
     };
   };
-  // The text boxes of the names that are measured and placed.
-  const textBoxes = (names: readonly ReturnType<typeof callout>[]) =>
-    names.flatMap(({ placement, size }) =>
-      placement == null || size == null ? [] : [labelBox(placement, size, 0)],
-    );
   const rises: "left" | "right" = metric.xHigherIsBetter ? "left" : "right";
   const skyNames = {
     bounds: labelBounds(plot),
@@ -300,7 +296,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
     rises,
     clearance: NAME_CLEARANCE.compact,
   };
-  // On a phone every frontier model is named as the Timeline names its curve: in the open sky beside the frontier, or under it where the sky has no room, on a leader where it cannot sit close and never within the name clearance of another.
+  // On a phone every frontier model is named: in the open sky beside the frontier, or under it where the sky has no room or would set the name nearer another frontier star than its own, on a leader where it cannot sit close and never within the name clearance of another.
   const skyKey = compact
     ? JSON.stringify({
         ...skyNames,
@@ -323,7 +319,13 @@ export function FrontierBenchmarkScatterPlot<Row>({
     ? JSON.stringify({
         ...skyNames,
         labels: searchedRows.map(nameRequest),
-        reserved: [...reservedBoxes, ...textBoxes(skyCallouts.filter(({ row }) => !dimmed(row)))],
+        reserved: [
+          ...reservedBoxes,
+          ...labelBoxes(
+            skyCallouts.filter(({ row }) => !dimmed(row)),
+            0,
+          ),
+        ],
       } satisfies Parameters<typeof placeInSky>[0])
     : JSON.stringify({
         bounds: labelBounds(plot),
@@ -348,23 +350,10 @@ export function FrontierBenchmarkScatterPlot<Row>({
               ),
             ),
         ],
-        labels: labeledRows.map((row, index) => {
-          const name = nameRequest(row);
-          return {
-            ...name,
-            priority: labeledRows.length - index,
-            // The pointer's guides run from its star to both axes, so that star's own name keeps off them; other names may still sit on them.
-            ...(getKey(row) === activeVariantKey
-              ? {
-                  pointerGuides: polylineSegments([
-                    { x: plot.left, y: name.cy },
-                    { x: name.cx, y: name.cy },
-                    { x: name.cx, y: plot.bottom },
-                  ]),
-                }
-              : {}),
-          };
-        }),
+        labels: labeledRows.map((row, index) => ({
+          ...nameRequest(row),
+          priority: labeledRows.length - index,
+        })),
       } satisfies Parameters<typeof calloutLabelPlacements>[0]);
   const placementCache = useRef(new Map<string, Map<string, PointLabelPlacement>>());
   const labelPlacements = useMemo(() => {
@@ -380,35 +369,31 @@ export function FrontierBenchmarkScatterPlot<Row>({
     return placements;
   }, [layoutKey, rows.length, compact]);
   const searchedCallouts = searchedRows.map((row) => callout(row, labelPlacements));
-  const litBoxes = textBoxes(searchedCallouts.filter(({ row }) => !dimmed(row)));
+  const litBoxes = labelBoxes(
+    searchedCallouts.filter(({ row }) => !dimmed(row)),
+    0,
+  );
   // A dimmed sky name under a lit name gives way while the light lasts, rather than show through it.
   const callouts = [
     ...searchedCallouts,
     ...skyCallouts.filter(
       (name) =>
         !dimmed(name.row) ||
-        !textBoxes([name]).some((box) => litBoxes.some((lit) => boxesMeet(box, lit))),
+        !labelBoxes([name], 0).some((box) => litBoxes.some((lit) => boxesMeet(box, lit))),
     ),
   ];
-  // The pointer picks one star at a time, so its guides, colour, and name always agree: a name under the pointer or a tap picks its own star, so a name far from its star is read back to it without following the leader, and elsewhere the nearest star within reach is picked.
-  const starAt = (event: ReactMouseEvent<SVGSVGElement>) => {
-    const at = pointerPosition(event);
-    const named = callouts.find(({ placement, size }) => {
-      if (!placement || !size) return false;
-      const box = labelBox(placement, size, 3);
-      return at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom;
-    });
-    const star = nearestPoint(
-      at,
+  // The pointer picks one star at a time, so its guides, colour, and name always agree.
+  const starAt = (event: ReactMouseEvent<SVGSVGElement>) =>
+    pickAt(
+      pointerPosition(event),
       plot,
       rows.map((row) => ({
         key: getKey(row),
         x: xPoint(metric.get(row)),
         y: yPoint(getScore(row)),
       })),
+      pickNames(callouts),
     );
-    return named?.key ?? star?.key ?? null;
-  };
   // A click or tap pins the star it picks, the same on desktop and phones; picking the pinned star again opens its sheet, and picking empty sky lets the pin go.
   const pin = (event: ReactMouseEvent<SVGSVGElement>) => {
     const key = starAt(event);
@@ -511,12 +496,6 @@ export function FrontierBenchmarkScatterPlot<Row>({
             <defs>
               <LabelMask id={guideMaskId} width={width} height={height} labels={callouts} />
               <NameMask id={leaderMaskId} width={width} height={height} labels={callouts} />
-              <NameMask
-                id={litNameMaskId}
-                width={width}
-                height={height}
-                labels={callouts.filter(({ row }) => !dimmed(row))}
-              />
             </defs>
             <PlotFrame width={width} height={height} margin={chartMargin} />
             <CursorCapture bounds={plot} />
@@ -596,17 +575,18 @@ export function FrontierBenchmarkScatterPlot<Row>({
               direction={metric.xHigherIsBetter ? "upper-right" : "upper-left"}
               label="Better"
             />
-            {/* The pointer's guides run unbroken through dimmed names to both axes, and pass behind the lit names, whose colour they share. */}
-            <g mask={`url(#${litNameMaskId})`}>
-              <CursorProjectionLayer
-                projection={projection}
-                bounds={plot}
-                stars={sky.stars}
-                xLabel={projection ? metric.format(projection.xValue) : ""}
-                yLabel={projection ? formatScore(projection.yValue) : ""}
-                color={activeHighlightColor}
-              />
-            </g>
+            <CursorProjectionLayer
+              projection={projection}
+              bounds={plot}
+              stars={sky.stars}
+              boxes={labelBoxes(
+                callouts.filter(({ row }) => !dimmed(row)),
+                0,
+              )}
+              xLabel={projection ? metric.format(projection.xValue) : ""}
+              yLabel={projection ? formatScore(projection.yValue) : ""}
+              color={activeHighlightColor}
+            />
             {reasoningVariantLines.flatMap((line) =>
               line.segments.map((segment, index) => (
                 <line
@@ -708,8 +688,8 @@ export function FrontierBenchmarkScatterPlot<Row>({
                   className={variantClass(row)}
                   key={`label-${key}`}
                   style={
-                    isHighlighted(row)
-                      ? ({ "--projection-color": activeHighlightColor } as CSSProperties)
+                    isHighlighted(row) && activeHighlightColor != null
+                      ? projectionColor(activeHighlightColor)
                       : undefined
                   }
                 >
