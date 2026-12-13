@@ -26,7 +26,7 @@ The threshold is the smallest breadth among the indexes that publish how many be
 
 ### Hidden Model Groups
 
-OpenAI Pro, Gemini Deep Think, and Claude Mythos models are never shown in the table, the frontier roles, or the charts, because of their specialized resourcing, operating policies, or assets. Ordinary Gemini Pro models and other high-reasoning variants are shown. Hiding a model changes neither its scores nor the reference population other models are scored against, and the API's page for a single model still returns it.
+The table, frontier roles, charts, and ranked API results exclude OpenAI Pro, Gemini Deep Think, and Claude Mythos models because of their specialized resourcing, operating policies, or assets. They also exclude OpenAI’s GPT Healthcare configurations because these are tailored to healthcare work. The general-purpose GPT models, ordinary Gemini Pro models, and other high-reasoning variants remain visible. Hidden models keep their scores, stay in the reference population, and remain available through the API’s single-model endpoint.
 
 ## Preserved Rows
 

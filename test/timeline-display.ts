@@ -77,6 +77,9 @@ assert.deepEqual(
 for (const [name, provider, excluded] of [
   ["GPT-5 Pro", "OpenAI", "OpenAI Pro"],
   ["o1-pro", "OpenAI", "OpenAI Pro"],
+  ["GPT-6.3 Astra Healthcare", "OpenAI", "OpenAI Healthcare"],
+  ["GPT-6.3 Astra", "OpenAI", null],
+  ["GPT-6.3 Astra Healthcare", "Another lab", null],
   ["Gemini 3 Deep Think", "Google DeepMind", "Gemini Deep Think"],
   ["Claude Mythos Preview", "Anthropic", "Claude Mythos"],
   ["Gemini 3.1 Pro", "Google", null],
@@ -87,6 +90,7 @@ for (const [name, provider, excluded] of [
 
 const displayModels = [
   ["GPT-5.5 Pro", "openai"],
+  ["GPT-6.3 Astra Healthcare", "openai"],
   ["Gemini 3 Deep Think", "google"],
   ["Claude Mythos Preview", "anthropic"],
   ["Gemini 3.1 Pro", "google"],
@@ -105,7 +109,7 @@ for (const visible of [
     ["Gemini 3.1 Pro", "GPT-5.5"],
   );
 }
-assert.equal(displayModels.length, 5, "display exclusions preserve the source population");
+assert.equal(displayModels.length, 6, "display exclusions preserve the source population");
 
 const labPoints = Array.from({ length: 12 }, (_, lab) =>
   Array.from({ length: 6 }, (_, model) => ({
