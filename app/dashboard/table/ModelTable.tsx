@@ -35,8 +35,14 @@ const SCORE_KEYS = new Set<TableColumnKey>(scoreMetricColumns.map((column) => co
 // Phones gather the four scores under each model's name, at the stylesheet's 760px phone boundary.
 const SCORE_STRIP_MEDIA_QUERY = "(max-width: 760px)";
 
-type ModelTableProps = {
+type SortControls = {
   sortState: SortState;
+  onSort: (key: SortKey) => void;
+  onTooltip: HeaderTooltipHandler<TableColumnKey>;
+  onTooltipEnd: () => void;
+};
+
+type ModelTableProps = SortControls & {
   fitColumnContent: boolean;
   visibleColumnKeys: readonly TableColumnKey[];
   /** The labels the table search names: a benchmark's header leads with the chip of each one it carries a share of. */
@@ -45,9 +51,6 @@ type ModelTableProps = {
   emptyMessage: string;
   isLoading: boolean;
   isSorting: boolean;
-  onSort: (key: SortKey) => void;
-  onTooltip: HeaderTooltipHandler<TableColumnKey>;
-  onTooltipEnd: () => void;
 };
 
 export const ModelTable = memo(function ModelTable({
@@ -77,7 +80,6 @@ export const ModelTable = memo(function ModelTable({
   const [pinnedEffort] = useUrlState("compare-effort");
   const sheet = { sheetModel, sheetEffort, pinnedModel, pinnedEffort };
   const ruledColumnKeySet = useMemo(() => tableColumnRuleKeys(columnKeys), [columnKeys]);
-  const runs = useMemo(() => tableColumnRuns(columnKeys), [columnKeys]);
   const {
     tableScrollRef,
     headerScrollRef,
@@ -93,6 +95,14 @@ export const ModelTable = memo(function ModelTable({
     rows: visibleRows,
     onTooltipEnd,
   });
+  const runs = useMemo(() => {
+    const groups = tableColumnRuns(columnKeys);
+    // When the model column scrolls away it takes the phone's score strip with it.
+    if (scoreStrip && !pinnedColumnsEnabled) {
+      groups.unshift({ group: "scores", first: columnKeys.indexOf("model"), benchmarks: 0 });
+    }
+    return groups;
+  }, [columnKeys, scoreStrip, pinnedColumnsEnabled]);
   // A mouse pans the columns from any cell or header, as the rail does from its track.
   const pan = useDragPan({
     accepts: () => {
@@ -121,6 +131,22 @@ export const ModelTable = memo(function ModelTable({
       rowHeight == null ? undefined : `calc(${rowHeight}px * var(--table-visible-rows))`,
   } as CSSProperties;
 
+  const header = (
+    <thead>
+      <TableHeaderRow
+        sortState={sortState}
+        onSort={onSort}
+        onTooltip={onTooltip}
+        onTooltipEnd={onTooltipEnd}
+        visibleColumnKeySet={visibleColumnKeySet}
+        ruledColumnKeySet={ruledColumnKeySet}
+        scoreStrip={scoreStrip}
+        searchedLabels={searchedLabels}
+      />
+    </thead>
+  );
+  const columns = <ColumnGroup widths={columnWidths} columnKeys={columnKeys} />;
+
   return (
     <div
       className="table-shell"
@@ -141,19 +167,8 @@ export const ModelTable = memo(function ModelTable({
       />
       <div className="table-sticky-head" ref={headerScrollRef} onScroll={handleScroll} {...pan}>
         <table className="sticky-header-table" style={stickyHeaderTableStyle}>
-          <ColumnGroup widths={columnWidths} columnKeys={columnKeys} />
-          <thead>
-            <TableHeaderRow
-              sortState={sortState}
-              onSort={onSort}
-              onTooltip={onTooltip}
-              onTooltipEnd={onTooltipEnd}
-              visibleColumnKeySet={visibleColumnKeySet}
-              ruledColumnKeySet={ruledColumnKeySet}
-              scoreStrip={scoreStrip}
-              searchedLabels={searchedLabels}
-            />
-          </thead>
+          {columns}
+          {header}
         </table>
       </div>
       <div
@@ -165,21 +180,8 @@ export const ModelTable = memo(function ModelTable({
         {...pan}
       >
         <table ref={tableRef}>
-          {columnWidthsHeld && isStickyHeaderReady ? (
-            <ColumnGroup widths={columnWidths} columnKeys={columnKeys} />
-          ) : null}
-          <thead>
-            <TableHeaderRow
-              sortState={sortState}
-              onSort={onSort}
-              onTooltip={onTooltip}
-              onTooltipEnd={onTooltipEnd}
-              visibleColumnKeySet={visibleColumnKeySet}
-              ruledColumnKeySet={ruledColumnKeySet}
-              scoreStrip={scoreStrip}
-              searchedLabels={searchedLabels}
-            />
-          </thead>
+          {columnWidthsHeld && isStickyHeaderReady ? columns : null}
+          {header}
           <tbody>
             {isLoading ? (
               <LoadingRows columnKeys={columnKeys} ruledColumnKeySet={ruledColumnKeySet} />
@@ -266,19 +268,28 @@ const TableHeaderRow = memo(function TableHeaderRow({
   ruledColumnKeySet,
   scoreStrip,
   searchedLabels,
-}: Omit<
-  ModelTableProps,
-  | "visibleRows"
-  | "emptyMessage"
-  | "isLoading"
-  | "isSorting"
-  | "visibleColumnKeys"
-  | "fitColumnContent"
-> & {
-  visibleColumnKeySet: ReadonlySet<TableColumnKey>;
-  ruledColumnKeySet: ReadonlySet<TableColumnKey>;
-  scoreStrip: boolean;
-}) {
+}: SortControls &
+  Pick<ModelTableProps, "searchedLabels"> & {
+    visibleColumnKeySet: ReadonlySet<TableColumnKey>;
+    ruledColumnKeySet: ReadonlySet<TableColumnKey>;
+    scoreStrip: boolean;
+  }) {
+  const controls = { sortState, onSort, onTooltip, onTooltipEnd };
+  const detailHeader = (key: "evidenceSupport" | "change", label: string, className: string) =>
+    visibleColumnKeySet.has(key) ? (
+      <th className={className} data-column-key={key} scope="col">
+        <button
+          className="header-button"
+          type="button"
+          onMouseEnter={(event) => onTooltip(event, key)}
+          onFocus={(event) => onTooltip(event, key)}
+          onMouseLeave={onTooltipEnd}
+          onBlur={onTooltipEnd}
+        >
+          {label}
+        </button>
+      </th>
+    ) : null;
   return (
     <tr>
       {staticSortableColumns
@@ -294,19 +305,9 @@ const TableHeaderRow = memo(function TableHeaderRow({
             ]
               .filter(Boolean)
               .join(" ")}
-            sortState={sortState}
-            onSort={onSort}
-            onTooltip={onTooltip}
-            onTooltipEnd={onTooltipEnd}
+            {...controls}
           >
-            {scoreStrip && column.key === "model" ? (
-              <ScoreSortStrip
-                sortState={sortState}
-                onSort={onSort}
-                onTooltip={onTooltip}
-                onTooltipEnd={onTooltipEnd}
-              />
-            ) : null}
+            {scoreStrip && column.key === "model" ? <ScoreSortStrip {...controls} /> : null}
           </SortableHeader>
         ))}
       {dashboardMetricColumns
@@ -327,40 +328,11 @@ const TableHeaderRow = memo(function TableHeaderRow({
             ]
               .filter(Boolean)
               .join(" ")}
-            sortState={sortState}
-            onSort={onSort}
-            onTooltip={onTooltip}
-            onTooltipEnd={onTooltipEnd}
+            {...controls}
           />
         ))}
-      {visibleColumnKeySet.has("evidenceSupport") ? (
-        <th className="evidence-support-cell" data-column-key="evidenceSupport" scope="col">
-          <button
-            className="header-button"
-            type="button"
-            onMouseEnter={(event) => onTooltip(event, "evidenceSupport")}
-            onFocus={(event) => onTooltip(event, "evidenceSupport")}
-            onMouseLeave={onTooltipEnd}
-            onBlur={onTooltipEnd}
-          >
-            Evidence
-          </button>
-        </th>
-      ) : null}
-      {visibleColumnKeySet.has("change") ? (
-        <th className="change-cell" data-column-key="change" scope="col">
-          <button
-            className="header-button"
-            type="button"
-            onMouseEnter={(event) => onTooltip(event, "change")}
-            onFocus={(event) => onTooltip(event, "change")}
-            onMouseLeave={onTooltipEnd}
-            onBlur={onTooltipEnd}
-          >
-            Change
-          </button>
-        </th>
-      ) : null}
+      {detailHeader("evidenceSupport", "Evidence", "evidence-support-cell")}
+      {detailHeader("change", "Change", "change-cell")}
     </tr>
   );
 });
@@ -383,26 +355,18 @@ function SortableHeader({
   onTooltip,
   onTooltipEnd,
   children,
-}: {
+}: SortControls & {
   label: ReactNode;
   keyName: SortKey;
   className?: string;
-  sortState: SortState;
-  onSort: (key: SortKey) => void;
-  onTooltip: HeaderTooltipHandler<TableColumnKey>;
-  onTooltipEnd: () => void;
   children?: ReactNode;
 }) {
   const sortDirection = sortState.key === keyName ? sortState.direction : "none";
   return (
-    <th
-      className={className}
-      aria-sort={sortDirection}
-      data-column-key={keyName}
-      data-sort-state={sortDirection}
-    >
+    <th className={className} aria-sort={sortDirection} data-column-key={keyName}>
       <button
         className="header-button sort-button"
+        data-sort-state={sortDirection}
         type="button"
         onClick={() => onSort(keyName)}
         onMouseEnter={(event) => onTooltip(event, keyName)}
@@ -418,18 +382,8 @@ function SortableHeader({
   );
 }
 
-/** On narrow screens the model header also sorts by each score, with the score marks the strip beneath each name lines up under; the marks open their column tooltips for a mouse only, since on a phone the tooltip's layer would catch the next tap, so touch relies on their spoken names. */
-function ScoreSortStrip({
-  sortState,
-  onSort,
-  onTooltip,
-  onTooltipEnd,
-}: {
-  sortState: SortState;
-  onSort: (key: SortKey) => void;
-  onTooltip: HeaderTooltipHandler<TableColumnKey>;
-  onTooltipEnd: () => void;
-}) {
+/** The phone header sorts the scores under each name. Only a mouse opens the tooltip because its layer would catch the next tap. */
+function ScoreSortStrip({ sortState, onSort, onTooltip, onTooltipEnd }: SortControls) {
   return (
     <span className="score-strip score-strip-head" role="group" aria-label="Sort by score">
       {scoreMetricColumns.map((column) => {
@@ -450,7 +404,7 @@ function ScoreSortStrip({
               if (event.pointerType === "mouse") onTooltipEnd();
             }}
           >
-            {column.icon}
+            {column.label}
             <span className="sort-indicator" />
           </button>
         );

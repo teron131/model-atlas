@@ -5,7 +5,6 @@ import * as THREE from "three";
 import { clamp01, smoothstep } from "../../../src/model-atlas/math-utils";
 import {
   FLARE_EASE,
-  FLARE_FRAGMENT,
   FRONTIER_SPRITE,
   GRAIN_GLSL,
   hashUnit,
@@ -13,6 +12,7 @@ import {
   RIM_PULSE_GLSL,
   skyPixelRatio,
   STAR_FRAGMENT,
+  STAR_LIGHT_GLSL,
   STAR_SPRITE,
   TWINKLE_GLSL,
 } from "../shared/sky-light";
@@ -29,28 +29,23 @@ const SCOPED_HORIZON = -0.34;
 const PLANET_RADIUS = 1.5;
 const LIMB_RADIUS = 0.9;
 // Release order runs across this share of the viewport's width, starting this far in from its left edge.
-const RELEASE_LEFT = 0.07;
-const RELEASE_SPAN = 0.8;
-// Stars fill the sky above the horizon, as shares of its height: the weakest hang just over the glow and the strongest top out below the header.
-const STAR_FLOOR = 0.06;
-const STAR_CEILING = 0.29;
-// Each star floats on its own slow path, up to twice this many CSS pixels from its place, so the sky never moves as one layer.
-const STAR_WANDER = 2.5;
-// Stars within this many CSS pixels of the pointer lean toward it, by at most 4/27 of GRAVITY pixels a third of the way out; the lean fades to nothing at the pointer itself, so a star under it stays put to be explored.
-const GRAVITY_REACH = 200;
-const GRAVITY = 90;
-// Motes lean less than stars, and follow the pointer with this time constant in seconds.
-const DUST_GRAVITY = 0.6;
-const POINTER_EASE = 0.12;
+const RELEASE_LEFT = 0.045;
+const RELEASE_SPAN = 0.87;
+// The lean peaks at 4/27 of GRAVITY pixels, a third of the way to the edge of the pointer's reach.
+const GRAVITY_REACH = 170;
+const GRAVITY = 72;
+// Time constant in seconds for the motes following the pointer.
+const POINTER_EASE = 0.09;
 const DUST = 1_400;
-// Each mote floats on its own path too, by up to this share of the sky's half-height.
-const DUST_WANDER = 0.008;
 // Moving dust smears over this much of a second, and no further than this many CSS pixels.
-const SHUTTER = 1 / 60;
-const MAX_STREAK = 14;
+const SHUTTER = 1 / 100;
+const MAX_STREAK = 6;
 // Depth band of model stars; the camera never travels past the nearest of them.
 const NEAREST_STAR = -2;
 const STAR_DEPTH = 10;
+const NEAR_DISTANCE = CAMERA_DISTANCE - NEAREST_STAR;
+// Drift in CSS pixels at the nearest stars, converted once to world space for the entire field.
+const WANDER = 3;
 // The opening scatters ignition: starting this far into it, each star lights at its own moment within this share of it, so the sky fills in everywhere at once rather than along any direction.
 const IGNITION_START = 0.2;
 const IGNITION_SPREAD = 0.58;
@@ -59,8 +54,10 @@ export type SkyStar = {
   key: string;
   /** Release-date position from 0 (oldest) to 1 (newest). */
   across: number;
-  /** Intelligence from 0 to 1, drawn as height above the horizon and as brightness. */
+  /** Height blends score and percentile to spread the crowded middle of the sky. */
   altitude: number;
+  /** Size and brightness track the unwarped Intelligence score. */
+  strength: number;
   colour: string;
   /** Frontier-role models carry a name and diffraction spikes. */
   label: string | null;
@@ -68,11 +65,11 @@ export type SkyStar = {
   name: string;
   provider: string;
   intelligence: number;
-  released: string;
+  releaseEpochSeconds: number;
 };
 
 /** Where a named frontier star currently appears, in CSS pixels, with its label's fade. */
-export type SkyLabel = { label: string; x: number; y: number; opacity: number };
+export type SkyLabel = { index: number; label: string; x: number; y: number; opacity: number };
 
 export type SkyFrame = {
   /** Seconds on the shared sky clock; frozen while the page is hidden or under reduced motion. */
@@ -85,7 +82,6 @@ export type SkyFrame = {
   progress: number;
   /** Progress of the flight past the hero from 0 to 1, over a fixed scroll distance; always 0 under reduced motion. */
   flight: number;
-  scroll: number;
   unitsPerPixel: number;
   width: number;
   height: number;
@@ -97,8 +93,8 @@ export type SkyFrame = {
 type PlacedStar = {
   rest: THREE.Vector3;
   world: THREE.Vector3;
-  /** World units per CSS pixel at the star's depth, from the hero camera. */
-  scale: number;
+  ignition: number;
+  proximity: number;
   rateX: number;
   rateY: number;
   phaseX: number;
@@ -120,8 +116,7 @@ const SKY_DEFINES = Object.fromEntries(
     FRONTIER_SPRITE,
     GRAVITY_REACH,
     GRAVITY,
-    DUST_GRAVITY,
-    DUST_WANDER,
+    NEAR_DISTANCE,
     MAX_STREAK,
   }).map(([name, value]) => [name, Number.isInteger(value) ? value.toFixed(1) : String(value)]),
 );
@@ -156,9 +151,7 @@ void main() {
 }
 `;
 
-// A dark mound with a stippled, glowing rim under a cobalt sky; the rim shifts from cobalt to violet and rose toward the sides.
-// It renders at full strength from the first frame because the dashboard's fade-in already reveals it.
-// The rim pulse runs on its own path rather than following the igniting stars.
+// The fine points along the sunlit limb are procedural. Only the stars in the sky above the title represent models.
 const HORIZON_FRAGMENT = /* glsl */ `
 ${SHARED_GLSL}
 ${PLANET_GLSL}
@@ -186,41 +179,97 @@ float clouds(vec2 p) {
   return total;
 }
 
+// A mote keeps its own place in the palette as the sun passes.
+vec3 glints(vec2 p, float warm) {
+  vec2 cell = floor(p);
+  float seed = grainHash(cell);
+  vec2 offset = fract(p) - 0.12 - 0.76 * vec2(grainHash(cell + 12.0), grainHash(cell + 31.0));
+  float r2 = dot(offset, offset);
+  float core = exp(-r2 * 310.0) + 0.14 * exp(-r2 * 45.0);
+  vec3 tint = mix(horizonLight(grainHash(cell + 7.0)), AMBER, warm);
+  float brightness = core * seed * seed * (0.84 + 0.16 * sin(1.8 * time + seed * 93.0));
+  return mix(tint, vec3(1.0), 0.2) * brightness;
+}
+
 void main() {
   float toRim = rimDistance(vUv);
   float across = vUv.x - 0.5;
   vec2 p = vec2(across * aspect, vUv.y);
-  float side = clamp(abs(across) / (0.67 * shrink), 0.0, 1.0);
-  vec3 rim = horizonLight(side);
-  float breathe = (0.9 + 0.1 * sin(time * 0.4)) * dawn;
-  float pulseOffset = (vUv.x + 0.05 - rimPulse() * 1.1) * aspect / 0.05;
-  float passing = exp(-pulseOffset * pulseOffset);
-  float limbLight = 1.0 + exp(-abs(toRim) * 12.0 / shrink) * passing * 0.8;
-  float inside = smoothstep(0.003, -0.003, toRim);
+  float light = (0.9 + 0.1 * sin(time * 0.4)) * dawn;
+  float scale = min(1.0, aspect) * shrink;
+  float y = toRim / scale;
+  float d = abs(y);
+  // Keep the chart's cobalt-to-rose gradient close to the rim so the upper sky stays indigo.
+  vec3 rim = mix(horizonLight(0.4), horizonLight(vUv.x), exp(-d * 10.0));
   float depth = smoothstep(horizon - 0.05, 1.0, vUv.y);
+  // The plots show charcoal through a translucent sky. The opaque opening blends that same ground into the sky before adding the rim light.
   vec3 sky = mix(SKY_NEAR, SKY_DEEP, depth);
-  sky += rim * exp(-max(toRim, 0.0) * 4.5 / shrink) * 0.42 * breathe * limbLight;
+  sky = mix(vec3(0.043, 0.063, 0.086), sky, mix(0.56, 1.0, scope));
+  sky += rim * exp(-abs(toRim) * 4.5 / shrink) * 0.44 * light;
   // Faint nebulae fill the deep sky once the camera scopes past the horizon, fading toward its deepest part: at full strength there their light would be several times the sky's own, and the gaps between clouds would read as dark stains.
   float cloud = clouds(p * 1.1 + vec2(time * 0.008, scope * 0.6));
   sky += mix(vec3(0.24, 0.14, 0.56), vec3(0.08, 0.2, 0.62), cloud) * smoothstep(0.3, 0.95, cloud) * (0.07 + scope * 0.2) * mix(0.9, 0.25, depth);
-  float lit = exp(-max(-toRim, 0.0) * 11.0 / shrink);
-  float stipple = step(grainHash(gl_FragCoord.xy), lit * 0.85);
-  vec3 mound = PLANET_BODY + rim * (0.12 * lit + 0.5 * stipple * lit) * breathe * limbLight;
-  vec3 colour = mix(sky, mound, inside) + rim * exp(-abs(toRim) * 70.0) * 0.85 * breathe * limbLight;
+  vec3 planet = PLANET_BODY + rim * exp(-d * 24.0) * 0.18 * light;
+  vec3 colour = mix(planet, sky, smoothstep(-0.003, 0.003, y));
+
+  if (d < 0.4) {
+    float grain = grainHash(gl_FragCoord.xy) - 0.5;
+    // The spark, its halo and the dust it lights all follow the same pulse as the chart frontiers.
+    float visible;
+    float pulse = rimPulse(visible);
+    float x = (vUv.x - pulse) * aspect / scale;
+    float warm = visible * exp(-abs(x) * 7.0);
+    float halo = warm * exp(-d * 25.0) * light;
+    vec3 band = mix(rim, AMBER, warm);
+    // Let the amber displace some of the sky's blue before the two lights add up to pink.
+    colour.b *= 1.0 - 0.72 * halo;
+    colour += light * (band * exp(-d * 55.0) * 0.78 + vec3(0.82, 0.86, 1.0) * exp(-d * 340.0));
+    colour += AMBER * halo * 0.58;
+    float radius = length(vec2(x, y * 1.08));
+    float flare = exp(-radius * 26.0) * 0.36 + 0.26 * exp(-abs(x) * 8.0 - d * 190.0);
+    colour += vec3(1.0, 0.74, 0.44) * (flare + exp(-radius * 76.0)) * visible * light;
+
+    // The scattered light falls off more slowly on the night side, away from the selectable model stars.
+    float falloff = exp(-d * (y > 0.0 ? 38.0 : 20.0));
+    vec2 dust = vec2(p.x / scale, y);
+    vec3 points = glints(dust * 174.0, warm) + 1.85 * glints(dust * 62.0, warm);
+    colour += points * falloff * 2.8 * light;
+    colour *= 1.0 + grain * (0.11 + 0.17 * exp(-d * 28.0)) * light * (1.0 - smoothstep(0.2, 0.4, d));
+  }
   gl_FragColor = vec4(colour + dither(gl_FragCoord.xy), 1.0);
 }
 `;
 
-const STAR_VERTEX = /* glsl */ `
+const STAR_LIGHT_VERTEX = /* glsl */ `
 ${SHARED_GLSL}
 ${TWINKLE_GLSL}
+${RIM_PULSE_GLSL}
+uniform float scope;
+
+// The moving spark lights every point above it, including the faint ones between models.
+float sparkGlint(vec4 screen) {
+  float visible;
+  float spark = rimPulse(visible);
+  float across = screen.x / screen.w * 0.5 + 0.5;
+  return visible * (1.0 - scope) * (1.0 - smoothstep(0.0, 0.075, abs(across - spark)));
+}
+
+float starBrightness(float seed, float glint) {
+  return twinkle(seed) + 0.42 * glint;
+}
+`;
+
+const STAR_VERTEX = /* glsl */ `
+${STAR_LIGHT_VERTEX}
 attribute vec3 tint;
 attribute float size;
 attribute float seed;
 attribute float frontier;
 attribute float ignition;
+attribute float focus;
 varying vec3 vTint;
 varying float vSize;
+varying float vSpan;
 varying float vGlow;
 varying float vFlash;
 varying float vFrontier;
@@ -232,100 +281,88 @@ void main() {
   // Stars keep their hero size at the hero distance and grow as the camera scopes in.
   float approach = (CAMERA_DISTANCE - position.z) / -view.z;
   float lit = intro - ignition;
-  gl_PointSize = size * pixelRatio * approach * mix(STAR_SPRITE, FRONTIER_SPRITE, frontier);
+  float glint = sparkGlint(gl_Position);
+  float span = size * mix(STAR_SPRITE, FRONTIER_SPRITE, frontier);
+  span += frontier * 14.0 * glint;
+  span = mix(span, 48.0 + frontier * 34.0, focus);
+  gl_PointSize = span * pixelRatio * approach;
+  vSpan = span / (size * STAR_SPRITE);
   vTint = tint;
   vSize = gl_PointSize;
-  vGlow = smoothstep(0.0, 0.04, lit) * twinkle(seed);
+  vGlow = smoothstep(0.0, 0.04, lit) * (starBrightness(seed, glint) + 0.36 * focus);
   vFlash = step(0.0, lit) * exp(-max(lit, 0.0) * 16.0);
-  vFrontier = frontier;
+  vFrontier = frontier + focus * (1.25 - 0.9 * frontier);
   vRays = smoothstep(0.01, 0.16, lit);
   vSeed = seed;
 }
 `;
 
-const FLARE_VERTEX = /* glsl */ `
-${SHARED_GLSL}
-uniform float flare;
-uniform float flareSize;
-varying float vGlow;
-void main() {
-  vec4 view = modelViewMatrix * vec4(position, 1.0);
-  gl_Position = projectionMatrix * view;
-  gl_PointSize = flareSize * pixelRatio * (CAMERA_DISTANCE - position.z) / -view.z;
-  vGlow = flare;
-}
-`;
-
-// Dust wraps around the camera in depth and height, so the scoped flight never runs out of stars.
-// Each mote is also placed where the previous frame's camera saw it, so a moving mote smears along its own path.
+// Project each mote at a fixed depth through both camera poses. Only camera travel leaves a streak.
 const DUST_VERTEX = /* glsl */ `
-${SHARED_GLSL}
+${STAR_LIGHT_VERTEX}
 attribute float seed;
 uniform vec2 resolution;
 uniform float aspect;
-uniform float rise;
-uniform vec3 previousCamera;
+uniform float wander;
 uniform mat4 previousView;
-uniform float previousRise;
 uniform float shutter;
 uniform vec2 pointer;
 uniform float pull;
+varying vec3 vTint;
 varying float vGlow;
 varying vec2 vStreak;
 varying float vRadius;
 
-vec3 place(vec3 camera, float lift, out float distance) {
-  distance = mod(position.z + camera.z, 34.0) + 0.6;
-  float halfHeight = distance * TAN_HALF_FOV;
-  float span = halfHeight * 2.4;
-  vec2 wander = vec2(sin(time * (0.3 + seed * 0.3) + seed * 40.0), sin(time * (0.25 + fract(seed * 7.31) * 0.3) + seed * 23.0)) * DUST_WANDER;
-  float y = camera.y + mod((position.y + wander.y) * halfHeight * 1.2 + lift + span * 0.5, span) - span * 0.5;
-  return vec3(camera.x + (position.x + wander.x) * halfHeight * aspect * 1.15, y, camera.z - distance);
-}
-
 void main() {
-  float distance;
-  gl_Position = projectionMatrix * viewMatrix * vec4(place(cameraPosition, rise, distance), 1.0);
-  float before;
-  vec4 previous = projectionMatrix * previousView * vec4(place(previousCamera, previousRise, before), 1.0);
+  vec2 viewport = resolution / pixelRatio;
+  float depth = CAMERA_DISTANCE - position.z;
+  float proximity = NEAR_DISTANCE / depth;
+  vec2 drift = vec2(
+    sin(time * (0.38 + seed * 0.3) + seed * 40.0),
+    sin(time * (0.34 + fract(seed * 7.31) * 0.3) + seed * 23.0)
+  );
+  vec2 home = position.xy * vec2(aspect, 1.0) * depth * TAN_HALF_FOV;
+  vec4 world = vec4(home + drift * wander, position.z, 1.0);
+  vec4 view = viewMatrix * world;
+  gl_Position = projectionMatrix * view;
+  vec4 previous = projectionMatrix * previousView * world;
   vec2 motion = (gl_Position.xy / gl_Position.w - previous.xy / previous.w) * 0.5 * resolution * shutter;
   float limit = MAX_STREAK * pixelRatio;
-  // A mote that wrapped around the camera jumped rather than moved, so it leaves no streak.
-  if (abs(distance - before) > 1.0 || length(motion) > limit * 6.0) motion = vec2(0.0);
+  if (length(motion) > limit * 6.0) motion = vec2(0.0);
   motion *= min(1.0, limit / max(length(motion), 0.001));
-  float scale = clamp(14.0 / distance, 0.6, 2.4);
-  float size = mix(1.0, 2.6, seed) * pixelRatio * scale;
+  float scale = min(2.0, NEAR_DISTANCE / -view.z);
+  float size = mix(7.0, 13.0, seed) * pixelRatio * scale;
   float streak = length(motion);
   gl_PointSize = size + streak;
   vStreak = vec2(motion.x, -motion.y) * 0.5 / gl_PointSize;
   vRadius = 0.5 * size / gl_PointSize;
   // Motes near the pointer lean toward it as the model stars do, the lean fading in and out with the pointer.
-  vec2 viewport = resolution / pixelRatio;
   vec2 toward = pointer - vec2(gl_Position.x / gl_Position.w * 0.5 + 0.5, 0.5 - gl_Position.y / gl_Position.w * 0.5) * viewport;
   float reach = length(toward) / GRAVITY_REACH;
   if (reach < 1.0 && pull > 0.0) {
-    vec2 lean = toward / max(length(toward), 0.001) * GRAVITY * DUST_GRAVITY * reach * (1.0 - reach) * (1.0 - reach) * pull;
+    vec2 lean = toward * (GRAVITY / GRAVITY_REACH) * proximity * (1.0 - reach) * (1.0 - reach) * pull;
     gl_Position.xy += vec2(lean.x, -lean.y) * 2.0 / viewport * gl_Position.w;
   }
-  float twinkle = 0.55 + 0.45 * sin(time * (0.6 + seed * 1.6) + seed * 70.0);
-  // Near motes blur into dimmer discs and streaks spread their light, so neither outshines the model stars.
-  float spread = mix(1.0, 0.5, smoothstep(1.0, 2.4, scale)) * size / (size + streak);
-  vGlow = twinkle * spread * smoothstep(0.0, 0.25, intro) * smoothstep(34.0, 20.0, distance);
+  vTint = mix(vec3(0.28, 0.44, 1.0), vec3(0.92, 0.53, 0.65), pow(fract(seed * 17.0), 3.0));
+  float light = starBrightness(seed, sparkGlint(gl_Position));
+  vGlow = (0.2 + 0.24 * seed) * light * smoothstep(0.0, 0.25, intro) * size / gl_PointSize;
 }
 `;
 
 const DUST_FRAGMENT = /* glsl */ `
 ${PLANET_GLSL}
+${STAR_LIGHT_GLSL}
+varying vec3 vTint;
 varying float vGlow;
 varying vec2 vStreak;
 varying float vRadius;
 void main() {
   vec2 p = gl_PointCoord - 0.5;
   float along = clamp(dot(p, vStreak) / max(dot(vStreak, vStreak), 1e-6), -1.0, 1.0);
-  float falloff = smoothstep(1.0, 0.1, length(p - vStreak * along) / vRadius);
+  float r = length(p - vStreak * along) / vRadius;
   // The planet is solid: motes set behind its rim and dim through its atmosphere.
   float clear = smoothstep(0.0, 0.03 * shrink, rimDistance(gl_FragCoord.xy / resolution));
-  gl_FragColor = vec4(vec3(0.7, 0.78, 1.0) * falloff * vGlow * clear * 0.75, 1.0);
+  gl_FragColor = vec4(starLight(vTint, r) * vGlow * clear, 1.0);
 }
 `;
 
@@ -347,7 +384,6 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     dawn: { value: 1 },
     scope: { value: 0 },
     shrink: { value: 1 },
-    rise: { value: 0 },
   };
   const additive = {
     uniforms,
@@ -379,18 +415,18 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     return state / 4294967296;
   };
   for (let mote = 0; mote < DUST; mote++) {
-    dustPositions[mote * 3] = random() * 2 - 1;
-    dustPositions[mote * 3 + 1] = random() * 2 - 1;
-    dustPositions[mote * 3 + 2] = random() * 34;
+    // Overscan above the opening frame covers the extra sky revealed as the camera tilts up.
+    dustPositions[mote * 3] = random() * 2.3 - 1.15;
+    dustPositions[mote * 3 + 1] = random() * 2.5 - 1.05;
+    dustPositions[mote * 3 + 2] = NEAREST_STAR - random() * STAR_DEPTH * 1.6;
     dustSeeds[mote] = random();
   }
   dustGeometry.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
   dustGeometry.setAttribute("seed", new THREE.BufferAttribute(dustSeeds, 1));
   const dustUniforms = {
     ...uniforms,
-    previousCamera: { value: new THREE.Vector3() },
+    wander: { value: 0 },
     previousView: { value: new THREE.Matrix4() },
-    previousRise: { value: 0 },
     shutter: { value: 0 },
     pointer: { value: new THREE.Vector2() },
     pull: { value: 0 },
@@ -412,35 +448,18 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
   });
   const starPoints = new THREE.Points(starGeometry, starMaterial);
   starPoints.frustumCulled = false;
-  // A flare marks the star being explored or the role hovered in the register, and fades out where it last stood.
-  const focusGeometry = new THREE.BufferGeometry();
-  focusGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(3), 3));
-  const focusUniforms = {
-    ...uniforms,
-    flare: { value: 0 },
-    flareSize: { value: 64 },
-    flareTint: { value: new THREE.Color() },
-  };
-  const focusMaterial = new THREE.ShaderMaterial({
-    vertexShader: FLARE_VERTEX,
-    fragmentShader: FLARE_FRAGMENT,
-    ...additive,
-    uniforms: focusUniforms,
-  });
-  const focus = new THREE.Points(focusGeometry, focusMaterial);
-  focus.frustumCulled = false;
-  scene.add(horizon, dust, starPoints, focus);
+  scene.add(horizon, dust, starPoints);
 
   let stars: SkyStar[] = [];
   let placed: PlacedStar[] = [];
   let starPositions = new THREE.BufferAttribute(new Float32Array(0), 3);
-  let focused: number | null = null;
-  let named: { label: string; index: number; ignition: number }[] = [];
+  let focus = new THREE.BufferAttribute(new Float32Array(0), 1);
+  let named: { label: string; index: number }[] = [];
   let width = 1;
   let height = 1;
+  let starBounds = { top: 0, bottom: 1 };
   let scope = 0;
   let horizonTop: number | null = null;
-  let flare = 0;
   let stirring = false;
   const pointerTarget = new THREE.Vector2();
   const colour = new THREE.Color();
@@ -451,7 +470,6 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
 
   const layout = () => {
     const unitsPerPixel = skyUnitsPerPixel(height);
-    const sky = height * (1 - restingHorizon());
     const positions = new Float32Array(stars.length * 3);
     const tints = new Float32Array(stars.length * 3);
     const sizes = new Float32Array(stars.length);
@@ -464,60 +482,43 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
       const depth = NEAREST_STAR - seed * STAR_DEPTH;
       const perspective = (CAMERA_DISTANCE - depth) / CAMERA_DISTANCE;
       const screenX = width * (RELEASE_LEFT + star.across * RELEASE_SPAN);
-      const screenY =
-        sky * (1 - STAR_FLOOR - star.altitude ** 1.2 * (1 - STAR_FLOOR - STAR_CEILING));
+      const screenY = starBounds.bottom - star.altitude * (starBounds.bottom - starBounds.top);
       const x = (screenX - width / 2) * unitsPerPixel * perspective;
       const y = -(screenY - height / 2) * unitsPerPixel * perspective;
       const ignition = IGNITION_START + hashUnit(`${star.key}:ignition`) * IGNITION_SPREAD;
       positions.set([x, y, depth], index * 3);
       colour.set(star.colour);
       tints.set([colour.r, colour.g, colour.b], index * 3);
-      sizes[index] = (2.2 + star.altitude ** 1.5 * 5.5) * (star.label == null ? 1 : 1.2);
+      sizes[index] = (2.2 + star.strength ** 1.5 * 5.5) * (star.label == null ? 1 : 1.2);
       seeds[index] = seed;
       frontiers[index] = star.label == null ? 0 : 1;
       ignitions[index] = ignition;
-      if (star.label != null) named.push({ label: star.label, index, ignition });
-      // Each star wanders with its own periods of 5 to 11 seconds and answers the pointer within 0.15 to 0.5 seconds.
+      if (star.label != null) named.push({ label: star.label, index });
       const pathX = hashUnit(`${star.key}:x`);
       const pathY = hashUnit(`${star.key}:y`);
       return {
         rest: new THREE.Vector3(x, y, depth),
         world: new THREE.Vector3(x, y, depth),
-        scale: unitsPerPixel * perspective,
-        rateX: (2 * Math.PI) / (5 + 4 * pathX),
-        rateY: (2 * Math.PI) / (6 + 5 * pathY),
+        ignition,
+        proximity: NEAR_DISTANCE / (CAMERA_DISTANCE - depth),
+        rateX: (2 * Math.PI) / (9 + 6 * pathX),
+        rateY: (2 * Math.PI) / (10 + 7 * pathY),
         phaseX: pathX * 40,
         phaseY: pathY * 40,
-        ease: 0.15 + 0.35 * hashUnit(`${star.key}:pull`),
+        ease: 0.09 + 0.09 * seed,
         pullX: 0,
         pullY: 0,
       };
     });
     starPositions = new THREE.BufferAttribute(positions, 3);
+    focus = new THREE.BufferAttribute(new Float32Array(stars.length), 1);
+    starGeometry.setAttribute("focus", focus);
     starGeometry.setAttribute("position", starPositions);
     starGeometry.setAttribute("tint", new THREE.BufferAttribute(tints, 3));
     starGeometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
     starGeometry.setAttribute("seed", new THREE.BufferAttribute(seeds, 1));
     starGeometry.setAttribute("frontier", new THREE.BufferAttribute(frontiers, 1));
     starGeometry.setAttribute("ignition", new THREE.BufferAttribute(ignitions, 1));
-    placeFocus();
-  };
-
-  /** The focused star and where it stands this frame, if one is focused. */
-  const focusTarget = () => {
-    const star = focused == null ? undefined : stars[focused];
-    const world = focused == null ? undefined : placed[focused]?.world;
-    return star == null || world == null ? null : { star, world };
-  };
-
-  const placeFocus = () => {
-    const target = focusTarget();
-    if (target == null) return;
-    focusGeometry
-      .getAttribute("position")
-      .setXYZ(0, target.world.x, target.world.y, target.world.z);
-    focusGeometry.getAttribute("position").needsUpdate = true;
-    focusUniforms.flareTint.value.set(target.star.colour);
   };
 
   /** Current CSS-pixel position of a world point, after the latest camera update. */
@@ -531,9 +532,10 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
       stars = next;
       layout();
     },
-    resize(nextWidth: number, nextHeight: number) {
+    resize(nextWidth: number, nextHeight: number, bounds: { top: number; bottom: number }) {
       width = nextWidth;
       height = nextHeight;
+      starBounds = bounds;
       uniforms.aspect.value = width / height;
       uniforms.resolution.value.set(
         Math.floor(width * pixelRatio),
@@ -541,70 +543,63 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
       );
       layout();
     },
-    /** The planet's rim as last updated, in CSS pixels: its apex below the viewport's top and its radius, centred across the viewport. */
-    rim() {
-      return {
-        top: (1 - uniforms.horizon.value) * height,
-        radius: PLANET_RADIUS * uniforms.shrink.value * width,
-      };
-    },
     /** Where the hero horizon sits, in CSS pixels from the top of the viewport at rest; null keeps the default height. */
     setHorizon(top: number | null) {
       horizonTop = top;
-      layout();
     },
     stars: () => stars,
     /** The star nearest a pointer position, if any lies within reach in CSS pixels. */
     nearest(x: number, y: number, reach: number): number | null {
       camera.updateMatrixWorld();
       let best: number | null = null;
-      let bestDistance = reach;
-      placed.forEach(({ world }, index) => {
+      let bestDistance = Infinity;
+      placed.forEach(({ world, ignition }, index) => {
+        if (uniforms.intro.value < ignition + 0.04) return;
         const point = screenOf(world);
+        // A few pixels of tolerance keep a drifting star from dropping in and out at the edge of its hit area.
         const distance = Math.hypot(point.x - x, point.y - y);
-        if (distance < bestDistance) {
+        if (distance < bestDistance && distance < reach + 4 * focus.getX(index)) {
           best = index;
           bestDistance = distance;
         }
       });
       return best;
     },
-    setFocus(index: number | null) {
-      focused = index == null || index >= placed.length ? null : index;
-      placeFocus();
-    },
-    /** Screen position of the focused star, for its identification card. */
-    focusPoint() {
-      const target = focusTarget();
-      if (target == null) return null;
-      camera.updateMatrixWorld();
-      return { star: target.star, ...screenOf(target.world) };
+    /** Each star retracts its own rays as the next opens, even on a direct move between names. */
+    setFocus(index: number | null, elapsed: number) {
+      const amount = 1 - Math.exp(-elapsed / FLARE_EASE);
+      for (let i = 0; i < focus.count; i++) {
+        const target = i === index ? 1 : 0;
+        const current = focus.getX(i);
+        if (current === target) continue;
+        const next = current + (target - current) * amount;
+        const settled = Math.abs(target - next) < 0.002;
+        focus.setX(i, settled ? target : next);
+        focus.needsUpdate = true;
+        stirring ||= !settled;
+      }
     },
     /** Screen positions of named frontier stars for the DOM labels, after the latest camera update; names hold their stars' resting places, so they stay steady while the stars wander and lean, and appear as each star ignites. */
     labels(): SkyLabel[] {
       camera.updateMatrixWorld();
       const scoped = clamp01(1 - scope * 1.6);
-      return named.flatMap(({ label, index, ignition }) => {
-        const rest = placed[index]?.rest;
-        if (rest == null) return [];
-        return [
-          {
-            label,
-            ...screenOf(rest),
-            opacity: scoped * smoothstep((uniforms.intro.value - ignition - 0.04) / 0.12),
-          },
-        ];
+      return named.map(({ label, index }) => {
+        const { rest, ignition } = placed[index]!;
+        return {
+          index,
+          label,
+          ...screenOf(rest),
+          opacity: scoped * smoothstep((uniforms.intro.value - ignition - 0.04) / 0.12),
+        };
       });
     },
     /** Whether the flare or the pointer's pull is still settling, so the field keeps rendering until they rest. */
     settling() {
-      return stirring || Math.abs((focused == null ? 0 : 1) - flare) > 0.002;
+      return stirring;
     },
     update(frame: SkyFrame) {
       // The camera as last rendered, from which each mote's streak is measured.
       dustUniforms.previousView.value.copy(camera.matrixWorldInverse);
-      dustUniforms.previousCamera.value.setFromMatrixPosition(camera.matrixWorld);
-      dustUniforms.previousRise.value = uniforms.rise.value;
       dustUniforms.shutter.value =
         frame.elapsed > 0.1 ? 0 : SHUTTER / Math.max(frame.elapsed, 1 / 240);
       scope = smoothstep(frame.progress);
@@ -613,11 +608,11 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
       // The planet falls away and dims as the camera tilts up and scopes into the sky; its curve tightens in the shader.
       const resting = restingHorizon();
       uniforms.horizon.value = resting + (SCOPED_HORIZON - resting) * scope ** 1.15;
-      uniforms.dawn.value = 1 - scope * 0.85;
+      // Leave the rim dim by the time it passes behind the first research heading.
+      uniforms.dawn.value = 1 - 0.92 * smoothstep(scope / 0.5);
       uniforms.scope.value = scope;
       // How far scoping has tightened the arc toward the limb: 1 at rest, reaching the limb before the pan carries it below the viewport.
       uniforms.shrink.value = (LIMB_RADIUS / PLANET_RADIUS) ** (1 - (1 - scope) ** 2.5);
-      uniforms.rise.value = frame.scroll * frame.unitsPerPixel * 0.35;
       camera.position.z = CAMERA_DISTANCE - scope * 5 - clamp01(frame.flight) * 4.2;
       camera.rotation.x = scope * 0.16;
       camera.updateMatrixWorld();
@@ -632,6 +627,9 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
       const presence = pointer == null ? 0 : 1;
       dustUniforms.pull.value += (presence - dustUniforms.pull.value) * settle(POINTER_EASE * 2);
       stirring = Math.abs(presence - dustUniforms.pull.value) > 0.002;
+      const drift =
+        WANDER * smoothstep(frame.time) * frame.unitsPerPixel * (NEAR_DISTANCE / CAMERA_DISTANCE);
+      dustUniforms.wander.value = drift;
       placed.forEach((star, index) => {
         let leanX = 0;
         let leanY = 0;
@@ -639,10 +637,9 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
           const at = screenOf(star.rest);
           const towardX = pointer.x - at.x;
           const towardY = pointer.y - at.y;
-          const distance = Math.hypot(towardX, towardY);
-          const reach = distance / GRAVITY_REACH;
-          if (reach < 1 && distance > 0) {
-            const lean = (GRAVITY * reach * (1 - reach) ** 2) / distance;
+          const reach = Math.hypot(towardX, towardY) / GRAVITY_REACH;
+          if (reach < 1) {
+            const lean = (GRAVITY / GRAVITY_REACH) * star.proximity * (1 - reach) ** 2;
             leanX = towardX * lean;
             leanY = towardY * lean;
           }
@@ -650,36 +647,31 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
         star.pullX += (leanX - star.pullX) * settle(star.ease);
         star.pullY += (leanY - star.pullY) * settle(star.ease);
         stirring ||= Math.abs(leanX - star.pullX) + Math.abs(leanY - star.pullY) > 0.05;
-        // Paths start at each star's place, so a still sky shows every star exactly where the chart puts it.
-        const wanderX =
-          STAR_WANDER * (Math.sin(frame.time * star.rateX + star.phaseX) - Math.sin(star.phaseX));
-        const wanderY =
-          STAR_WANDER * (Math.sin(frame.time * star.rateY + star.phaseY) - Math.sin(star.phaseY));
+        // Named stars stay close to their labels. Quiet the drift on focus without taking away the pull that brought the star within reach.
+        const mobility = stars[index]!.label == null ? 1 : 0.38;
+        const wander = drift * (1 - focus.getX(index));
+        const wanderX = wander * Math.sin(frame.time * star.rateX + star.phaseX);
+        const wanderY = wander * Math.sin(frame.time * star.rateY + star.phaseY);
         // The pull is measured on screen, so it converts at the star's distance from the camera as it now stands; at the hero camera's distance a scoped-in star would be carried up to three times as far, past the pointer.
         const depth = -projected.copy(star.rest).applyMatrix4(camera.matrixWorldInverse).z;
         const pullScale = (frame.unitsPerPixel * depth) / CAMERA_DISTANCE;
         star.world.set(
-          star.rest.x + wanderX * star.scale + star.pullX * pullScale,
-          star.rest.y + wanderY * star.scale - star.pullY * pullScale,
+          star.rest.x + mobility * (wanderX + star.pullX * pullScale),
+          star.rest.y + mobility * (wanderY - star.pullY * pullScale),
           star.rest.z,
         );
         starPositions.setXYZ(index, star.world.x, star.world.y, star.world.z);
       });
       starPositions.needsUpdate = true;
-      placeFocus();
-      flare += ((focused == null ? 0 : 1) - flare) * (1 - Math.exp(-frame.elapsed / FLARE_EASE));
-      focusUniforms.flare.value = flare;
     },
     dispose() {
-      scene.remove(horizon, dust, starPoints, focus);
+      scene.remove(horizon, dust, starPoints);
       horizon.geometry.dispose();
       horizonMaterial.dispose();
       dustGeometry.dispose();
       dustMaterial.dispose();
       starGeometry.dispose();
       starMaterial.dispose();
-      focusGeometry.dispose();
-      focusMaterial.dispose();
     },
   };
 }

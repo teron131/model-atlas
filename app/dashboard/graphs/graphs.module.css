@@ -8,7 +8,6 @@
   --chart-median: rgb(var(--ink-rgb) / 0.14);
   --chart-label-fill: rgb(var(--ink-rgb) / 0.56);
   --chart-label-strong: rgb(var(--ink-rgb) / 0.62);
-  --chart-projection-line: rgb(var(--ink-rgb) / 0.34);
   --chart-point-stroke: rgb(var(--paper-rgb) / 0.7);
   --chart-point-stroke-strong: rgb(var(--paper-rgb) / 0.9);
   --chart-point-label: var(--ink);
@@ -17,8 +16,6 @@
   --chart-point-line: rgb(var(--ink-rgb) / 0.38);
   --chart-point-line-soft: rgb(var(--ink-rgb) / 0.3);
   --chart-range-fill: rgb(var(--ink-rgb) / 0.015);
-  --chart-corner-shadow: drop-shadow(0 0 4px rgb(var(--ink-rgb) / 0.1));
-  --chart-corner-fill: rgb(var(--ink-rgb) / 0.46);
   /* Frontiers are drawn as the sky's horizon; its white-hot core only reads on the dark surface. */
   --chart-horizon-core: rgb(255 255 255 / 0.9);
   --whisker-line: rgb(var(--ink-rgb) / 0.3);
@@ -34,14 +31,14 @@
   font-family: var(--font-sans);
 }
 
-/* Only light-theme chart alphas that differ from the shared palette. */
+/* On paper the secondary readings need the same contrast as the controls. */
 :global(html[data-model-atlas-theme="light"]) .atlas,
 :global(html[data-model-atlas-theme="light"]) .chartTokens {
-  --chart-grid: rgb(var(--ink-rgb) / 0.085);
-  --chart-axis-tick: rgb(var(--ink-rgb) / 0.3);
-  --chart-median: rgb(var(--ink-rgb) / 0.13);
-  --chart-label-fill: rgba(79, 87, 80, 0.8);
-  --chart-projection-line: rgb(var(--ink-rgb) / 0.32);
+  --chart-grid: var(--line);
+  --chart-axis-tick: rgb(var(--ink-rgb) / 0.38);
+  --chart-median: var(--line-strong);
+  --chart-label-fill: var(--faint);
+  --chart-label-strong: var(--muted);
   --chart-point-stroke: rgb(var(--paper-rgb) / 0.86);
   --chart-point-stroke-strong: rgb(var(--ink-rgb) / 0.46);
   --chart-point-label-soft: rgb(var(--ink-rgb) / 0.82);
@@ -49,9 +46,7 @@
   --chart-point-line: rgb(var(--ink-rgb) / 0.28);
   --chart-point-line-soft: rgb(var(--ink-rgb) / 0.24);
   --chart-range-fill: rgb(var(--ink-rgb) / 0.018);
-  --chart-corner-shadow: none;
-  --chart-corner-fill: rgb(var(--ink-rgb) / 0.38);
-  --chart-horizon-core: rgb(var(--ink-rgb) / 0.82);
+  --chart-horizon-core: var(--selection-star);
 }
 
 .atlas *,
@@ -110,12 +105,16 @@
   padding-top: 24px;
 }
 
+.section[data-region="pareto"] .figureTop {
+  padding-top: 10px;
+}
+
 .figureFoot {
   align-items: center;
   padding-bottom: 4px;
 }
 
-/* The readout is one quiet line beneath the controls, in their type size: the lab's logo and the model's name, then its facts in plain words. */
+/* The plain readout is one quiet line beneath the controls: the lab's logo and the model's name, then its facts in plain words. */
 .readout {
   display: flex;
   align-items: center;
@@ -124,7 +123,7 @@
   min-height: 20px;
   margin: 8px auto 0;
   color: var(--muted);
-  font: 500 var(--type-label-size) / 1.4 var(--font-mono);
+  font: var(--type-body-weight) var(--type-label-size) / 1.4 var(--font-sans);
 }
 /* The facts take only the room the name leaves, so a long list of them ends in an ellipsis instead of cutting the name short. */
 .readoutFacts {
@@ -177,50 +176,41 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
+.unpin {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.unpin:hover,
+.unpin:focus-visible {
+  color: var(--ink);
+}
+/* Keep the full tap area without moving the chart as the pin appears beside a single-line readout. */
+.readout > .unpin {
+  margin: calc((1.4em - 44px) / 2) -10px;
+  font: inherit;
+}
 .readoutLogo {
   flex: 0 0 auto;
   width: 14px;
   height: 14px;
 }
-/* A versus fact reads as a scoreline, the score in the surface's ink between the two models; any other model a fact names, the opponent included, has its logo and name set like the readout's own and kept whole on its line. */
-.readoutScore {
-  margin-right: 5px;
-  color: var(--ink);
-}
-.readoutFactLogo {
-  margin-right: 10px;
-  vertical-align: -2px;
-}
-.readoutModel {
-  white-space: nowrap;
-}
-.readoutModel strong {
-  color: var(--ink);
-  font-weight: var(--type-label-weight);
-}
-/* A sentence readout flows as text and wraps between words back to the line's start, the name never set apart in a row or column of its own. */
-.readoutSentence {
-  display: block;
-}
-.readoutSentence > .readoutLogo,
-.readoutSentence > .readoutName,
-.readoutSentence > .readoutOpen {
-  margin-right: 10px;
-}
-.readoutSentence > .readoutLogo {
-  vertical-align: -2px;
-}
-.readoutSentence .readoutFacts,
-.readoutSentence .readoutFacts > span {
-  white-space: normal;
-}
-/* On phones the name takes the line's first row and the facts the rows after, breaking only between facts, so none is cut short; the rows a chart's facts can take, `--readout-fact-rows` and one more on the narrowest phones, are always held, so the plot beneath never moves. */
+/* On phones the name takes the line's first row and the facts the rows after, breaking only between facts, so none is cut short. */
 @media (max-width: 640px) {
   .readout {
     flex-wrap: wrap;
     align-content: flex-start;
     row-gap: 4px;
-    min-height: calc((1 + var(--readout-fact-rows)) * 1.4em + 4px);
+  }
+  .readoutOpen:has(+ .unpin) {
+    max-width: calc(100% - 14px - 10px - 44px);
   }
   .readoutFacts {
     flex-basis: 100%;
@@ -230,29 +220,9 @@
     white-space: nowrap;
   }
 }
-@media (max-width: 430px) {
-  .readout {
-    min-height: calc((2 + var(--readout-fact-rows)) * 1.4em + 4px);
-  }
-}
-/* Between phones and the full panel a sentence can outgrow its line, so the readout holds a second row and the plot beneath never moves. */
-@media (min-width: 641px) and (max-width: 1100px) {
-  .readoutSentence {
-    min-height: calc(2 * 1.4em);
-  }
-}
-/* A held readout stacks every entry it can name in one cell, all but the named one hidden, so the longest sets its height in place of the rows held above. */
-.readout.readoutHeld {
-  display: grid;
-  align-items: start;
-  min-height: 0;
-}
-.readoutHeld > .readoutSentence {
-  grid-area: 1 / 1;
-  min-height: 0;
-}
-.readoutHeld > [aria-hidden] {
-  visibility: hidden;
+/* Readout columns fit the widest score label, resource, and frontier trade. */
+.paretoReadout {
+  --readout-figures: 190px 116px 330px;
 }
 
 /* A definite column keeps a switch within the row, so its segments wrap instead of overflowing narrow screens. */
@@ -313,15 +283,17 @@
   margin-top: calc((var(--type-label-size) * 1.4 - var(--find-height)) / 2);
 }
 
-/* Above phone widths the readout is exactly its lines tall, so its first line and the field's text share a centre. Beside the field a sentence can outgrow its line at any width, so it always holds a second row and the plot beneath never moves. */
+/* Above phone widths the readout is exactly its lines tall, so its first line and the field's text share a centre. */
 @media (min-width: 641px) {
   .figureTop > .axisControl > .readout {
     min-height: 1.4em;
   }
+}
 
-  .figureTop > .axisControl > .readoutSentence {
-    min-height: calc(2 * 1.4em);
-  }
+/* An instrument readout beside the find field shares the field's line. */
+.axisControl > .findReadout {
+  align-self: center;
+  margin: 0;
 }
 
 /* The find icon's tap box already pads its glyph, so the column gap before it narrows. */
@@ -659,13 +631,27 @@
 }
 
 .cursorProjection {
+  color: var(--projection-color, var(--muted));
   pointer-events: none;
 }
 
-.cursorProjection line {
-  stroke: var(--projection-color, var(--chart-projection-line));
-  stroke-width: 1;
-  stroke-dasharray: 2 5;
+:global(html[data-model-atlas-theme="light"]) .cursorProjection {
+  color: oklch(from var(--projection-color, var(--muted)) min(l, var(--mark-lightness-limit)) c h);
+}
+
+.guideDots {
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-dasharray: 0 5;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+.guideTick {
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 3px currentColor);
 }
 
 /* A reading's backdrop is the plane itself, so the tick label beneath gives way and the reading takes its place on the axis. */
@@ -675,12 +661,11 @@
 
 /* While the cursor's readings stand on the axes the scale's labels recede, so a reading over the edge of one never reads as a jumble. */
 svg:has(.cursorProjection) .axisLabel {
-  opacity: 0.25;
+  opacity: 0.5;
 }
 
-/* A pointer's reading stands in for the tick label or value beneath it, so it takes their size and stands out by colour alone. */
 .cursorProjectionLabel {
-  fill: var(--projection-color, var(--chart-point-label-soft));
+  fill: var(--ink);
   font-family: var(--font-mono);
   font-size: var(--type-caption-size);
   font-weight: var(--type-label-weight);
@@ -712,17 +697,12 @@ svg:has(.cursorProjection) .axisLabel {
 }
 
 .cornerDirection {
-  filter: var(--chart-corner-shadow);
-  opacity: 0.7;
+  color: var(--chart-label-strong);
   pointer-events: none;
 }
 
-.cornerDirectionGlyph {
-  fill: var(--chart-corner-fill);
-}
-
 .cornerDirectionLabel {
-  fill: var(--chart-corner-fill);
+  fill: currentColor;
   font-family: var(--font-mono);
   font-size: var(--type-caption-size);
   font-weight: var(--type-label-weight);
@@ -738,6 +718,32 @@ svg:has(.cursorProjection) .axisLabel {
 
 .horizonMuted {
   opacity: 0.4;
+}
+
+.rankSky {
+  mask-image: linear-gradient(transparent, black 8%, black 92%, transparent);
+  mask-origin: fill-box;
+  mask-clip: fill-box;
+}
+
+.rankHaze {
+  stroke-width: 7;
+  opacity: 0.24;
+  filter: blur(5px);
+}
+
+.rankHalo {
+  stroke-width: 2.5;
+  opacity: 0.55;
+  filter: blur(1.25px);
+}
+
+:global(html[data-model-atlas-theme="light"]) .rankSky {
+  opacity: 0.4;
+}
+
+:global(html[data-model-atlas-theme="light"]) :is(.rankHaze, .rankHalo) {
+  display: none;
 }
 
 .horizonSky,
@@ -766,13 +772,17 @@ svg:has(.cursorProjection) .axisLabel {
   stroke-width: 0.6;
 }
 
-/* Light on mineral paper reads as smudge, so the light-theme horizon keeps its rim and only tints the sky above. */
+/* Keep the gradient visible through a fine ink line and confine the haze to the sky. */
 :global(html[data-model-atlas-theme="light"]) .horizonSky {
   opacity: 0.17;
 }
 
 :global(html[data-model-atlas-theme="light"]) .horizonHalo {
-  opacity: 0.3;
+  display: none;
+}
+
+:global(html[data-model-atlas-theme="light"]) .horizonRim {
+  stroke: rgb(var(--ink-rgb) / 0.46);
 }
 
 /* A frontier step answers the pointer along a band wider than its rim, and its stretch of rim lights while its trade is read. */
@@ -802,12 +812,13 @@ svg:has(.cursorProjection) .axisLabel {
   pointer-events: none;
 }
 
-/* On paper a lit centre would read as an empty ring, so a star is the leaderboard's light-theme score star: a deeper core in its provider's colour inside a soft bloom. A tight glare and one wider glow match the score star's bloom at chart sizes; the leaders' three chained glows compound into haze across a dense field. Every star carries the bloom, so the glow layer for emphasised stars would only double it. */
 :global(html[data-model-atlas-theme="light"]) .starCore {
-  fill: color-mix(in srgb, var(--star) 85%, var(--ink));
-  stroke: color-mix(in srgb, var(--star) 85%, var(--ink));
-  filter: drop-shadow(0 0 1px var(--star))
-    drop-shadow(0 0 3px color-mix(in srgb, var(--star) 60%, transparent));
+  fill: oklch(from var(--star) min(l, var(--mark-lightness-limit)) c h);
+  stroke: oklch(from var(--star) min(l, 0.55) c h);
+}
+
+:global(html[data-model-atlas-theme="light"]) :is(.guideTick, .frontierStep) {
+  filter: none;
 }
 
 :global(html[data-model-atlas-theme="light"]) .starGlows {
@@ -834,6 +845,10 @@ svg:has(.cursorProjection) .axisLabel {
   stroke-width: 1.6;
 }
 
+:global(html[data-model-atlas-theme="light"]) .reasoningVariantLine {
+  stroke: oklch(from var(--line-color) min(l, var(--mark-lightness-limit)) c h);
+}
+
 .reasoningVariantPoint .pointLabel,
 .reasoningVariantPoint .pointLabelLine {
   transition: opacity 0.12s ease;
@@ -843,17 +858,22 @@ svg:has(.cursorProjection) .axisLabel {
   pointer-events: auto;
 }
 
+/* The sky plots, Pareto and the Timeline, name their stars in the text face at data size. */
+:is(.reasoningVariantPoint, .skyNames) .pointLabel {
+  font-family: var(--font-sans);
+  font-size: var(--type-data-size);
+  font-weight: var(--type-heading-weight);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+
 .reasoningVariantPoint .pointLabelLine {
   stroke-width: 0.7px;
   stroke-dasharray: none;
   opacity: 0.65;
 }
 
-/* A picked star's name and leader, and those of the efforts lit with it, take the colour its pointer guides and readings take, so each lit name is followed to its own star; the Timeline's active star's name is a `litName`. */
-:is(.reasoningVariantPointSelected, .reasoningVariantPointActive, .litName) .pointLabel {
-  fill: var(--projection-color, var(--chart-point-label));
-}
-
+/* Colour the leader to match the star it identifies. */
 :is(.reasoningVariantPointSelected, .reasoningVariantPointActive, .litName) .pointLabelLine {
   stroke: var(--projection-color, var(--chart-point-label));
   stroke-width: 1px;
@@ -1275,14 +1295,13 @@ svg:has(.cursorProjection) .axisLabel {
   box-shadow: 0 0 6px 1px var(--lab);
 }
 
-/* On paper an ink centre would read as a plain black dot, so a mark is the leaderboard's light-theme score star: a deeper core in its lab's colour inside the score star's bloom. */
 :global(html[data-model-atlas-theme="light"]) .evidenceField td[data-common] i,
 :global(html[data-model-atlas-theme="light"]) .evidenceLegend i[data-common] {
-  background: color-mix(in srgb, var(--lab) 85%, var(--ink));
-  box-shadow: 0 0 7px 1px color-mix(in srgb, var(--lab) 70%, transparent);
+  background: oklch(from var(--lab) min(l, var(--mark-lightness-limit)) c h);
+  box-shadow: none;
 }
 
-/* The legend's lit mark glows in a neutral tone, since each row's own glow is its lab's colour. */
+/* Only the data rows belong to a lab, so the legend stays neutral. */
 .evidenceLegend {
   --lab: var(--muted);
   display: flex;
@@ -1356,20 +1375,6 @@ svg:has(.cursorProjection) .axisLabel {
   color: var(--ink);
 }
 
-.error {
-  margin: 40px 0 0;
-  padding: 22px 0 24px;
-  border-top: 1px solid var(--line-strong);
-  border-bottom: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: var(--type-label-weight);
-  letter-spacing: var(--type-label-tracking);
-  text-transform: uppercase;
-}
-
 @media (max-width: 820px) {
   .chartWrap {
     padding: 12px 0 6px;
@@ -1416,7 +1421,7 @@ svg:has(.cursorProjection) .axisLabel {
 
   /*
    * A phone plot is a third of the desktop's width, so its text steps down and leaves the plot to the stars: the axes' ticks, titles, and marks take the micro size, and model names, which name every frontier model, a pixel under it, so a field of names reads smaller than the axes it sits between.
-   * Names there drop to regular weight and lose their outline, so a field of them stays light.
+   * On paper a fine edge separates the small type from dark stars underneath.
    * Labels are measured as rendered, so placement follows.
    * A plot redrawn for a saved image keeps the desktop sizes the image sets it in.
    */
@@ -1424,6 +1429,19 @@ svg:has(.cursorProjection) .axisLabel {
     font-size: calc(var(--type-micro-size) - 1px);
     font-weight: 400;
     stroke: none;
+  }
+
+  :global(html[data-model-atlas-theme="light"])
+    .pointLabel:not([data-capture-layout="artifact"] *) {
+    stroke: var(--chart-point-label-stroke);
+    stroke-width: 2.5px;
+  }
+
+  :is(.reasoningVariantPoint, .skyNames) .pointLabel:not([data-capture-layout="artifact"] *) {
+    font-size: clamp(var(--type-micro-size), 2.8vw, var(--type-caption-size));
+    font-weight: var(--type-body-weight);
+    stroke: var(--chart-point-label-stroke);
+    stroke-width: 1.5px;
   }
 
   /* Every name on a phone plot can hang on a guide line, so the lines stay dotted but take the axis labels' tone to be followed at a glance; a picked variant's line and those of its lit efforts take its star's colour, and a muted one still recedes. */
@@ -1471,6 +1489,18 @@ svg:has(.cursorProjection) .axisLabel {
   }
 }
 
+@media (max-width: 420px) {
+  .figureTop > .axisControl > fieldset.metricToggle:not(.performanceToggle) {
+    gap: 6px;
+    padding-inline: 2px;
+    margin-left: -2px;
+  }
+
+  .figureTop fieldset.metricToggle:not(.performanceToggle) > button {
+    padding-inline: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .metricToggle > button,
   .pointButton {
@@ -1507,10 +1537,6 @@ svg:has(.cursorProjection) .axisLabel {
   border-radius: 0;
   background: none;
   box-shadow: none;
-}
-
-.section[data-capture-layout="artifact"] .panel::before {
-  display: none;
 }
 
 .section[data-capture-layout="artifact"] .figureTop {
@@ -1565,11 +1591,11 @@ svg:has(.cursorProjection) .axisLabel {
   display: none;
 }
 
-.section[data-capture-layout="artifact"] .cornerDirectionGlyph {
-  fill: var(--chart-corner-fill);
+/* The marks of the plots drawn row by row, such as Spectra and Duels. */
+:global(html[data-model-atlas-theme="light"]) .barHalo {
+  display: none;
 }
 
-/* The marks of the plots drawn row by row, such as Spectra and Duels. */
 .hit {
   fill: transparent;
   cursor: crosshair;
@@ -1632,6 +1658,10 @@ svg:has(.cursorProjection) .axisLabel {
   font: 500 var(--type-micro-size) var(--font-mono);
 }
 
+.plotNote[data-pointed] {
+  fill: var(--ink);
+}
+
 .rowRule {
   stroke: var(--chart-grid);
 }
@@ -1641,7 +1671,7 @@ svg:has(.cursorProjection) .axisLabel {
   color: var(--domain-ink);
 }
 
-/* A record's stem, the month lines, and a pointer's guide run down through the rows between, so a paper outline parts their text from those lines and the lines pass behind it. */
+/* A paper outline keeps row text legible where a guide crosses it. */
 .partedText .rowName,
 .partedText .plotValue,
 .partedText .plotNote {

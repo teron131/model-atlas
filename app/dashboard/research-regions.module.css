@@ -1,4 +1,54 @@
-/* The research rail: the region index on its flight path beside the global model controls. */
+/* The opening's section links become the sticky rail's index as the reader enters the charts. */
+
+.shortcuts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 3vw, 50px);
+  align-self: end;
+}
+
+.shortcuts a {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--scene-ink);
+  font-size: var(--type-note-size);
+  font-weight: var(--type-heading-weight);
+  text-decoration: none;
+}
+
+.shortcuts svg {
+  color: var(--scene-muted);
+  transition: transform 180ms ease;
+}
+
+.shortcuts a:is(:hover, :focus-visible) svg {
+  color: var(--scene-ink);
+  transform: translateY(3px);
+}
+
+.shortcuts [data-shown="false"] {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .shortcuts {
+    gap: clamp(16px, 6vw, 30px);
+  }
+  .shortcuts a {
+    flex-direction: column;
+    justify-content: center;
+    min-width: 44px;
+    gap: 3px;
+    font-size: var(--type-data-size);
+  }
+  .shortcuts svg {
+    width: 12px;
+    height: 12px;
+  }
+}
 
 /* Sticky so the global filters stay reachable from any region, not only from the top of the page. */
 .rail {
@@ -9,19 +59,17 @@
   max-height: 100dvh;
   grid-template-columns: minmax(0, 1fr);
   border: 1px solid var(--research-edge);
-  background: rgb(var(--paper-rgb) / 0.8);
+  background: rgb(var(--paper-rgb) / 0.94);
   box-shadow: var(--research-shadow);
   -webkit-backdrop-filter: blur(14px) saturate(1.25);
   backdrop-filter: blur(14px) saturate(1.25);
 }
 
-/* Region links, the model search that takes the open middle (an icon on the narrowest phones), then profiles and filters (a toggle on phones); on phones the search's suggestions hang from the whole bar. */
+/* Keep the model search between the section links and the filters until only its icon fits. */
 .bar {
   position: relative;
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) auto;
-  min-height: 48px;
-  border-right: 1px solid var(--line);
+  grid-template-columns: max-content minmax(180px, 1fr) minmax(0, max-content);
   align-items: stretch;
 }
 
@@ -78,9 +126,10 @@
 .index a {
   position: relative;
   display: flex;
-  min-height: 46px;
+  min-height: 48px;
   flex: 0 0 auto;
   align-items: center;
+  justify-content: center;
   padding: 0 13px;
   color: var(--muted);
   font-family: var(--font-mono);
@@ -110,25 +159,8 @@
   background: var(--flight-passed);
 }
 
-/* A stacked region's name is followed by a column of dots, one per chart in the order of the column of names beside the region's title, the shown chart's lit in the name's own colour, so the rail says that more charts wait there and which one is up without widening the entry. */
-.stack {
-  display: flex;
-  flex-direction: column;
-  margin-left: 7px;
-  gap: 2px;
-}
-
-.stack i {
-  width: 4px;
-  height: 4px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  opacity: 0.55;
-}
-
-.stack i[data-shown="true"] {
-  background: currentColor;
-  opacity: 1;
+.index :global(.chart-names) {
+  justify-items: center;
 }
 
 .index a:hover,
@@ -137,39 +169,37 @@
   color: var(--ink);
 }
 
+.index a[aria-current="location"] {
+  text-shadow: 0 0 12px color-mix(in srgb, var(--selection-star) 50%, transparent);
+}
+
+:global(html[data-model-atlas-theme="light"]) .index a[aria-current="location"] {
+  text-shadow: none;
+}
+
 .index a:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -3px;
 }
 
-@media (max-width: 760px) {
-  .index {
-    mask-image: linear-gradient(
-      to right,
-      var(--ink) 0,
-      var(--ink) calc(100% - 24px),
-      transparent 100%
-    );
-  }
-}
-
 /* Where the model search waits as an icon, the links take the rail's open middle and hold its first cell explicitly, because the opened search spans over it. */
-@media (max-width: 940px) {
+@media (max-width: 600px) {
   .bar {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
   .index {
     grid-area: 1 / 1;
   }
+  .index a {
+    flex: 1 0 auto;
+    padding-inline: 5px;
+  }
 }
 
 /* A phone keeps the research destinations readable across the compact rail. */
 @media (max-width: 520px) {
-  .index {
-    mask-image: none;
-  }
   .index a {
-    padding-inline: 7px;
-    font-size: 11px;
+    font-size: var(--type-caption-size);
+    letter-spacing: 0;
   }
 }

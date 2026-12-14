@@ -5,7 +5,6 @@
 import { type CSSProperties, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { clamp } from "../../../../src/model-atlas/math-utils";
-import { providerChartColor } from "../../shared/provider-theme";
 import { REFERENCE_PLOT_HEIGHT } from "../../shared/sky-light";
 import {
   labelRect,
@@ -128,12 +127,12 @@ export function StarGlows({ stars, bounds }: { stars: readonly StarLight[]; boun
 export function StarMark({
   cx,
   cy,
-  provider,
+  color,
   radius = 3,
 }: {
   cx: number;
   cy: number;
-  provider: string | null;
+  color: string;
   radius?: number;
 }) {
   return (
@@ -141,7 +140,7 @@ export function StarMark({
       className={styles.starCore}
       cx={cx}
       cy={cy}
-      {...starCore(radius, providerChartColor(provider))}
+      {...starCore(radius, color)}
       pointerEvents="none"
     />
   );
@@ -212,6 +211,82 @@ export function HorizonLightStops() {
       <stop offset="0.58" stopColor="#8f6bff" />
       <stop offset="1" stopColor="#ff92bd" />
     </>
+  );
+}
+
+/** Each panel shares one gradient per lab colour. The fills follow row order so moving the pointer needn't rebuild the gradients. */
+export function modelTrails(id: string, colors: readonly string[]) {
+  const byColor = new Map(
+    Array.from(new Set(colors), (color, index) => [color, `${id}-trail-${index}`]),
+  );
+  const defs = (
+    <defs>
+      {Array.from(byColor, ([color, trail]) => (
+        <linearGradient key={color} id={trail}>
+          <stop stopColor="var(--ink)" stopOpacity={0} />
+          <stop offset="0.18" stopColor="var(--ink)" stopOpacity={0.07} />
+          <stop offset="0.52" stopColor="var(--ink)" stopOpacity={0.12} />
+          <stop offset="0.85" stopColor={color} stopOpacity={0.68} />
+          <stop offset="1" stopColor={`color-mix(in srgb, ${color} 78%, var(--ink))`} />
+        </linearGradient>
+      ))}
+    </defs>
+  );
+  return { defs, fills: colors.map((color) => `url(#${byColor.get(color)})`) };
+}
+
+/** A lab's full trail lights in its colour when the lab is in focus. */
+export function RankTrailGradient({ id, highlight }: { id: string; highlight?: string }) {
+  const color = highlight ?? "var(--ink)";
+  return (
+    <linearGradient id={id}>
+      <stop stopColor={color} stopOpacity={0} />
+      <stop offset="0.18" stopColor={color} stopOpacity={highlight ? 0.16 : 0.07} />
+      <stop offset="0.86" stopColor={color} stopOpacity={highlight ? 0.4 : 0.12} />
+      <stop offset="1" stopColor={color} stopOpacity={highlight ? 1 : 0.5} />
+    </linearGradient>
+  );
+}
+
+/** The rim follows the measured stars exactly. Rank colours use the plot's vertical axis so even a tie that forms a vertical line has a gradient. */
+export function RankCurve({
+  stars,
+  start,
+  top,
+  bottom,
+}: {
+  stars: readonly ScreenPoint[];
+  start: number;
+  top: number;
+  bottom: number;
+}) {
+  const id = useId();
+  const rim = stars.map(({ x, y }) => `${x},${y}`).join(" ");
+  return (
+    <g aria-hidden="true">
+      <defs>
+        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={bottom} y2={top}>
+          <HorizonLightStops />
+        </linearGradient>
+        <linearGradient id={`${id}-sky`}>
+          <stop stopColor="#253782" stopOpacity={0} />
+          <stop offset="0.6" stopColor="#4352ad" stopOpacity={0.24} />
+          <stop offset="1" stopColor="#845fa7" stopOpacity={0.3} />
+        </linearGradient>
+        <polyline id={`${id}-rim`} points={rim} />
+      </defs>
+      <polygon
+        className={styles.rankSky}
+        points={`${start},${top} ${stars[0]!.x},${top} ${rim} ${stars.at(-1)!.x},${bottom} ${start},${bottom}`}
+        fill={`url(#${id}-sky)`}
+      />
+      <g stroke={`url(#${id})`} fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <use href={`#${id}-rim`} className={styles.rankHaze} />
+        <use href={`#${id}-rim`} className={styles.rankHalo} />
+        <use href={`#${id}-rim`} className={styles.horizonEdge} />
+        <use href={`#${id}-rim`} className={styles.horizonRim} />
+      </g>
+    </g>
   );
 }
 
@@ -572,51 +647,35 @@ export function PlotFrame({
 export function DirectionArrow({
   bounds,
   direction: directionName,
-  label,
+  showLabel,
 }: {
   bounds: PlotBounds;
   direction: "upper-left" | "upper-right";
-  label: string;
+  showLabel: boolean;
 }) {
-  const direction = directionName === "upper-right" ? 1 : -1;
-  const edgeInset = 8;
-  const tipX = directionName === "upper-right" ? bounds.right - edgeInset : bounds.left + edgeInset;
-  const tipY = bounds.top + edgeInset;
-  const unit = 1 / Math.SQRT2;
-  const axis: [number, number] = [direction * unit, -unit];
-  const normal: [number, number] = [unit, direction * unit];
-  const length = 19;
-  const headLength = 8.8;
-  const tailWidth = 6.2;
-  const headWidth = 13.8;
-  const point = (axisOffset: number, normalOffset: number): [number, number] => [
-    tipX - axis[0] * axisOffset + normal[0] * normalOffset,
-    tipY - axis[1] * axisOffset + normal[1] * normalOffset,
-  ];
-  const pointCoordinates: [number, number][] = [
-    point(length, tailWidth / 2),
-    point(headLength, tailWidth / 2),
-    point(headLength, headWidth / 2),
-    [tipX, tipY],
-    point(headLength, -headWidth / 2),
-    point(headLength, -tailWidth / 2),
-    point(length, -tailWidth / 2),
-  ];
-  const points = pointCoordinates
-    .map(([px, py]) => `${stableSvgNumber(px)},${stableSvgNumber(py)}`)
-    .join(" ");
+  const right = directionName === "upper-right";
+  const x = right ? bounds.right - 12 : bounds.left + 12;
 
   return (
-    <g className={styles.cornerDirection}>
-      <polygon className={styles.cornerDirectionGlyph} points={points} />
-      <text
-        className={styles.cornerDirectionLabel}
-        x={tipX - direction * 28}
-        y={tipY + 4}
-        textAnchor={directionName === "upper-right" ? "end" : "start"}
-      >
-        {label}
-      </text>
+    <g className={styles.cornerDirection} transform={`translate(${x} ${bounds.top + 12})`}>
+      <title>Better</title>
+      <path
+        d="M0 9V0H9 M0 0L11 11"
+        transform={right ? "scale(-1 1)" : undefined}
+        stroke="currentColor"
+        strokeWidth={1.6}
+        fill="none"
+      />
+      {showLabel && (
+        <text
+          className={styles.cornerDirectionLabel}
+          x={right ? -19 : 19}
+          y={9}
+          textAnchor={right ? "end" : "start"}
+        >
+          Better
+        </text>
+      )}
     </g>
   );
 }
@@ -668,7 +727,7 @@ export function TextPointLabel({
   height: number;
   xOffset?: number;
   placement?: PointLabelPlacement;
-  /** Id of a `NameMask` that hides this label's leader where it passes under other names. */
+  /** Mask that hides this label's leader where it passes under other names. */
   leaderMask?: string;
 }) {
   const labelOnLeft = cx > width - margin.right - 135;
@@ -700,54 +759,43 @@ export function TextPointLabel({
   );
 }
 
-/** Clear a plot's guides from under its placed labels and their leaders, so no guide runs through a name. */
-export function LabelMask({
-  id,
+/** Both masks protect model names. Guides also leave room for the lines connecting names to stars. */
+export function LabelMasks({
+  guideId,
+  leaderId,
   width,
   height,
   labels,
 }: {
-  id: string;
+  guideId: string;
+  leaderId: string;
   width: number;
   height: number;
   labels: readonly PlacedLabel[];
 }) {
+  const bounds = { x: 0, y: 0, width, height };
   return (
-    <mask id={id} maskUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}>
-      <rect width={width} height={height} fill="white" />
-      {labels.map(({ key, placement, size }) =>
-        placement && size ? (
-          <g key={key}>
-            <rect {...labelRect(placement, size, 4)} fill="black" />
-            {placement.line ? <line {...placement.line} stroke="black" strokeWidth={6} /> : null}
-          </g>
-        ) : null,
-      )}
-    </mask>
-  );
-}
-
-/** Hide lines where they pass under one of these names, so a leader or guide that a crowded plot must run across a name passes behind it instead of striking it through. */
-export function NameMask({
-  id,
-  width,
-  height,
-  labels,
-}: {
-  id: string;
-  width: number;
-  height: number;
-  labels: readonly PlacedLabel[];
-}) {
-  return (
-    <mask id={id} maskUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}>
-      <rect width={width} height={height} fill="white" />
-      {labels.map(({ key, placement, size }) =>
-        placement && size ? (
-          <rect key={key} {...labelRect(placement, size, 2)} fill="black" />
-        ) : null,
-      )}
-    </mask>
+    <>
+      <mask id={guideId} maskUnits="userSpaceOnUse" {...bounds}>
+        <rect width={width} height={height} fill="white" />
+        {labels.map(({ key, placement, size }) =>
+          placement && size ? (
+            <g key={key}>
+              <rect {...labelRect(placement, size, 4)} fill="black" />
+              {placement.line ? <line {...placement.line} stroke="black" strokeWidth={6} /> : null}
+            </g>
+          ) : null,
+        )}
+      </mask>
+      <mask id={leaderId} maskUnits="userSpaceOnUse" {...bounds}>
+        <rect width={width} height={height} fill="white" />
+        {labels.map(({ key, placement, size }) =>
+          placement && size ? (
+            <rect key={key} {...labelRect(placement, size, 2)} fill="black" />
+          ) : null,
+        )}
+      </mask>
+    </>
   );
 }
 

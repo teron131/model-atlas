@@ -45,6 +45,7 @@ const MARK_FULL_DELTA = 4;
 // Every row leads with its rank and model cells, whichever columns are shown.
 const IDENTITY_COLUMN_COUNT = 2;
 const NO_COLUMN_KEYS: ReadonlySet<TableColumnKey> = new Set();
+const resourceMetricColumns = [...costMetricColumns, ...speedMetricColumns];
 const LOADING_ROW_KEYS = [
   "loading-row-01",
   "loading-row-02",
@@ -156,6 +157,15 @@ export const ModelRow = memo(function ModelRow({
     if (focusWithin && !rowRef.current?.contains(document.activeElement)) setFocusWithin(false);
   });
   const pendingColumnCount = visibleColumnKeySet.size - IDENTITY_COLUMN_COUNT;
+  const metricCell = (column: DashboardMetricColumn) =>
+    visibleColumnKeySet.has(column.key) ? (
+      <DashboardMetricCell
+        key={column.key}
+        rowData={rowData}
+        column={column}
+        hasRuleAfter={ruledColumnKeySet.has(column.key)}
+      />
+    ) : null;
   return (
     <tr
       ref={rowRef}
@@ -204,16 +214,7 @@ export const ModelRow = memo(function ModelRow({
                 />
               );
             })}
-          {[...costMetricColumns, ...speedMetricColumns]
-            .filter((column) => visibleColumnKeySet.has(column.key))
-            .map((column) => (
-              <DashboardMetricCell
-                key={column.key}
-                rowData={rowData}
-                column={column}
-                hasRuleAfter={ruledColumnKeySet.has(column.key)}
-              />
-            ))}
+          {resourceMetricColumns.map(metricCell)}
           {visibleColumnKeySet.has("context") ? (
             <AmountCell
               rowData={rowData}
@@ -222,16 +223,7 @@ export const ModelRow = memo(function ModelRow({
               className={tableCellClassName("context", ruledColumnKeySet)}
             />
           ) : null}
-          {dashboardMetricColumns
-            .filter((column) => visibleColumnKeySet.has(column.key))
-            .map((column) => (
-              <DashboardMetricCell
-                key={column.key}
-                rowData={rowData}
-                column={column}
-                hasRuleAfter={ruledColumnKeySet.has(column.key)}
-              />
-            ))}
+          {dashboardMetricColumns.map(metricCell)}
           {visibleColumnKeySet.has("evidenceSupport") ? (
             <EvidenceSupportCell model={model} />
           ) : null}
@@ -455,11 +447,7 @@ function BenchmarkMetricCell({
   if (meterPercent == null) {
     return <TableCell text={text} className={cellClassName} title={title} />;
   }
-  const displayColor = providerBrandColor(provider);
-  const style = {
-    "--score": String(Math.max(0, Math.min(100, meterPercent))),
-    "--score-color": displayColor,
-  } as CSSProperties;
+  const style = scoreMeterStyle(meterPercent, providerBrandColor(provider));
   return (
     <td className={cellClassName} style={style} title={title}>
       <span className="score-value">{text}</span>
@@ -500,8 +488,8 @@ const EvidenceSupportCell = memo(function EvidenceSupportCell({
     >
       <span aria-hidden="true" className="evidence-support-values">
         {supports.map(({ column, text }) => (
-          <span key={column.key}>
-            <span className="score-letter">{column.name.charAt(0)}</span>
+          <span key={column.key} title={column.name}>
+            {column.icon}
             {text}
           </span>
         ))}
@@ -513,9 +501,9 @@ const EvidenceSupportCell = memo(function EvidenceSupportCell({
 const ScoreChangeCell = memo(function ScoreChangeCell({ model }: { model: ModelAtlasModel }) {
   const change = model.latest_change;
   if (change == null) {
-    return <td className="data-cell change-cell missing">—</td>;
+    return <TableCell text="-" className="data-cell change-cell" />;
   }
-  const scoreName = scoreColumnsByKey[change.dimension].name;
+  const score = scoreColumnsByKey[change.dimension];
   const move = headlineMove(change);
   const date = changeShortDate(change);
   const otherScores = changeScores(change).length - 1;
@@ -524,13 +512,13 @@ const ScoreChangeCell = memo(function ScoreChangeCell({ model }: { model: ModelA
     <td className="data-cell change-cell">
       <button
         aria-haspopup="dialog"
-        aria-label={`${date}: ${scoreName} ${move}${otherScores > 0 ? ` and ${otherScores} more ${otherScores === 1 ? "score" : "scores"}` : ""}${marks.length > 1 ? `; ${marks.length} recent updates` : ""}`}
+        aria-label={`${date}: ${score.name} ${move}${otherScores > 0 ? ` and ${otherScores} more ${otherScores === 1 ? "score" : "scores"}` : ""}${marks.length > 1 ? `; ${marks.length} recent updates` : ""}`}
         className="score-change-button"
         data-direction={moveDirection(change)}
         onClick={() => openModelSheetChanges(model)}
         type="button"
       >
-        <span className="score-letter">{scoreName.slice(0, 1)}</span>
+        {score.icon}
         {move}
       </button>
       <span aria-hidden="true" className="score-change-meta">

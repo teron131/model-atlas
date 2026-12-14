@@ -1,27 +1,22 @@
 "use client";
 
-/** The sheet's reasoning-effort section: each family's efforts as a curve of Intelligence against cost, placed and joined in effort order exactly like the Pareto chart's variants, over one row of effort choices per model that switch the sheet and light their star. */
+/** The effort plot and its controls share one preview, so the curve and the cost of each step can be read together without covering other efforts. */
 
-import {
-  type CSSProperties,
-  type Dispatch,
-  type MouseEvent,
-  type PointerEvent,
-  type SetStateAction,
-  useState,
-} from "react";
+import { type CSSProperties, type MouseEvent, useId, useState } from "react";
 
 import { formatResourceRatio } from "../../shared/resource-ratio-display";
 import { GraphToggle } from "../graphs/GraphToggle";
 import { linearAxisScale } from "../graphs/plot/axis-scale";
 import { calloutLabelPlacements } from "../graphs/plot/label-placement";
 import { TextPointLabel, useLabelSizes } from "../graphs/plot/Primitives";
+import type { SkyPlotScene } from "../graphs/plot/sky-renderer";
+import { SkyPlot } from "../graphs/plot/SkyPlot";
 import { starConnectorSegments } from "../graphs/plot/star-marks";
 import { providerChartColor } from "../shared/provider-theme";
 import { formatScore } from "../table/format";
 import { type EffortPoint, entryEffort, familyName, type SheetEntry } from "./entries";
-import { HoverCard, type HoverRow, type HoverState, pointHover } from "./HoverCard";
 import { type ModelSheetSlot, selectModelSheetEffort } from "./open";
+import { SheetSection } from "./Sections";
 import {
   LABEL_MARGIN,
   LIT_STAR_RADIUS,
@@ -42,67 +37,56 @@ const STAR_RADIUS = 2.4;
 // A star answers the pointer this far from its centre, so small, close efforts stay easy to find.
 const STAR_REACH = 11;
 
-type EffortCurve = { entry: SheetEntry; points: readonly EffortPoint[] };
-/** The model series a star or choice row is pointing at, and the effort within it, if any, lit in the plot. */
 type EffortPreview = { slot: ModelSheetSlot; effort: string | null };
+type EffortCurve = { entry: SheetEntry; effort: string | null; points: readonly EffortPoint[] };
 
-/**
- * Costs come from the benchmarks all of a family's efforts share, as in the Pareto chart, so they can differ from each variant's own Cost× in the resources above.
- * Efforts without shared cost evidence stay choosable but off the curve; a single model also reads its chosen effort's step from the effort below.
- */
+/** Costs on the curve use only benchmarks shared by the family's efforts, so they can differ from Cost× in Resources. */
 export function ReasoningEffort({ entries }: { entries: readonly SheetEntry[] }) {
   const [preview, setPreview] = useState<EffortPreview | null>(null);
   const comparing = entries.length > 1;
-  const curves = entries
-    .map((entry) => ({ entry, points: entry.efforts.points }))
-    .filter((curve) => curve.points.length > 1);
-  const stepLine = comparing || curves.length === 0 ? null : effortStep(curves[0]!);
-  const counts = curves.map((curve) => curve.entry.efforts.benchmarkCount);
+  const models = entries.map((entry) => ({
+    entry,
+    points: entry.efforts.points,
+    effort:
+      preview?.slot === entry.slot && preview.effort != null ? preview.effort : entryEffort(entry),
+  }));
+  const curves = models.filter(({ points }) => points.length > 1);
+  const show = (next: EffortPreview | null) => {
+    setPreview((current) =>
+      current?.slot === next?.slot && current?.effort === next?.effort ? current : next,
+    );
+  };
   return (
-    <section className={styles.section} aria-labelledby="model-sheet-efforts">
-      <h3 id="model-sheet-efforts">
-        Reasoning effort{" "}
-        <small>
-          {curves.length > 0
-            ? `Cost on ${counts.join(" · ")} shared ${counts.length === 1 && counts[0] === 1 ? "benchmark" : "benchmarks"}`
-            : "Intelligence"}
-        </small>
-      </h3>
-      {curves.length > 0 ? (
-        <EffortPlot
-          curves={curves}
-          comparing={comparing}
-          preview={preview}
-          onPreview={setPreview}
-        />
-      ) : null}
-      {stepLine == null ? null : <p className={styles.effortStep}>{stepLine}</p>}
+    <SheetSection
+      id="model-sheet-efforts"
+      title="Reasoning effort"
+      detail={!comparing && curves.length > 0 ? costBasis(entries[0]!) : null}
+    >
+      {curves.length > 0 ? <EffortPlot curves={curves} preview={preview} onPreview={show} /> : null}
       <div className={styles.effortChoices}>
-        {entries.map((entry) => (
-          <EffortChoices key={entry.slot} entry={entry} named={comparing} onPreview={setPreview} />
+        {models.map((model) => (
+          <EffortChoices key={model.entry.slot} model={model} named={comparing} onPreview={show} />
         ))}
       </div>
-    </section>
+    </SheetSection>
   );
 }
 
-/**
- * Each family's efforts in effort order; the effort a sheet model shows is lit, and so is an effort named by its choice or under the pointer.
- * Pointing at a star, or along its curve at the nearest star, opens the dashboard's hover card for that variant, and choosing it switches the sheet.
- * In a comparison, pointing at a series, by its star or its choice row, lights it as the Pareto chart lights a variant family: its efforts are named and the other curve steps back.
- */
+function costBasis(entry: SheetEntry) {
+  const count = entry.efforts.benchmarkCount;
+  return `Cost on ${count} shared ${count === 1 ? "benchmark" : "benchmarks"}`;
+}
+
 function EffortPlot({
   curves,
-  comparing,
   preview,
   onPreview,
 }: {
   curves: EffortCurve[];
-  comparing: boolean;
   preview: EffortPreview | null;
   onPreview: (preview: EffortPreview | null) => void;
 }) {
-  const [hover, setHover] = useState<HoverState | null>(null);
+  const skyId = useId();
   const points = curves.flatMap((curve) => curve.points);
   const scoreAxis = linearAxisScale(
     points.map((point) => point.intelligence),
@@ -113,55 +97,41 @@ function EffortPlot({
     points.map((point) => point.cost),
     scoreAxis.domain,
   );
-  const activeSlot = comparing ? (preview?.slot ?? null) : null;
-  // Each family's placed efforts stay together for its connectors, its name at the curve's end, and its pointer reach.
-  const series = curves.map(({ entry, points: curve }) => {
-    const chosen = entryEffort(entry);
-    const muted = activeSlot != null && entry.slot !== activeSlot;
+  // Two views of one family share a single path. A point on it selects the opened model unless the pinned controls are being explored.
+  const shared =
+    curves.length === 2 && familyName(curves[0]!.entry) === familyName(curves[1]!.entry);
+  const active = curves.find(({ entry }) => entry.slot === preview?.slot);
+  const visible = shared ? [active ?? curves.at(-1)!] : curves;
+  const series = visible.map(({ entry, effort, points: curve }) => {
+    const muted = active != null && entry.slot !== active.entry.slot;
     const color = providerChartColor(entry.row.model.provider);
-    const anchors = curve.map((point, index) => {
-      const previewed = preview?.slot === entry.slot && preview.effort === point.effort;
-      return {
-        key: `${entry.slot}-${point.effort}`,
-        entry,
-        point,
-        previous: curve[index - 1],
-        muted,
-        lit: !muted && (point.effort === chosen || previewed),
-        cx: plot.x(point.cost),
-        cy: plot.y(point.intelligence),
-        // Labels keep their places while a preview enlarges a star.
-        radius: point.effort === chosen ? LIT_STAR_RADIUS : STAR_RADIUS,
-        color,
-      };
-    });
-    return { entry, muted, color, anchors };
+    const anchors = curve.map((point) => ({
+      key: `${entry.slot}-${point.effort}`,
+      entry,
+      point,
+      muted,
+      lit:
+        !muted &&
+        (shared && !active
+          ? curves.some((model) => model.effort === point.effort)
+          : point.effort === effort),
+      cx: plot.x(point.cost),
+      cy: plot.y(point.intelligence),
+      // Labels keep their places while a preview enlarges a star.
+      radius: LIT_STAR_RADIUS,
+      color,
+    }));
+    const path = anchors
+      .map(({ cx, cy }, index) => `${index === 0 ? "M" : "L"}${cx},${cy}`)
+      .join("");
+    return { entry, muted, color, anchors, path };
   });
   const marks = series.flatMap(({ anchors }) => anchors);
   type Mark = (typeof marks)[number];
-  const connectors = series.flatMap(({ entry, muted, color, anchors }) =>
-    starConnectorSegments(anchors).map((segment, index) => ({
-      ...segment,
-      key: `${entry.slot}-${index}`,
-      color,
-      muted,
-      active: entry.slot === activeSlot,
-    })),
-  );
-  // A single model, or a series being pointed at, names every effort; otherwise a comparison names each curve once, at its highest effort.
-  // Two views of one family share a curve and a name, so each is named by its view at its own star.
-  const oneFamily = new Set(curves.map(({ entry }) => familyName(entry))).size === 1;
+  const focused = marks.find((mark) => mark.lit && mark.entry.slot === preview?.slot);
   const labels =
-    comparing && activeSlot == null
-      ? series.map(({ entry, anchors }) =>
-          oneFamily
-            ? {
-                ...(anchors.find((mark) => mark.point.effort === entryEffort(entry)) ??
-                  anchors.at(-1)!),
-                label: entry.effort ?? BEST,
-              }
-            : { ...anchors.at(-1)!, label: familyName(entry) },
-        )
+    series.length > 1 && active == null
+      ? series.map(({ entry, anchors }) => ({ ...anchors.at(-1)!, label: familyName(entry) }))
       : marks.filter((mark) => !mark.muted).map((mark) => ({ ...mark, label: mark.point.effort }));
   const { svgRef, labelSizes } = useLabelSizes(
     labels.map((label) => label.label).join("\0"),
@@ -186,7 +156,7 @@ function EffortPlot({
     })),
     bounds: plot.bounds,
     reservedBoxes: plot.reservedBoxes,
-    segments: connectors.filter((segment) => !segment.muted),
+    segments: series.flatMap(({ muted, anchors }) => (muted ? [] : starConnectorSegments(anchors))),
   });
   const description = [
     "Intelligence against Cost× by reasoning effort.",
@@ -200,14 +170,31 @@ function EffortPlot({
           .join(", ")}.`,
     ),
   ].join(" ");
-  const pointAt = (event: PointerEvent<SVGElement>, mark: Mark) => {
-    setHover(pointHover(event, mark.point.model, effortHoverRows(mark.point, mark.previous)));
-    onPreview({ slot: mark.entry.slot, effort: mark.point.effort });
+  const scene: SkyPlotScene = {
+    width: plot.width,
+    height: plot.height,
+    bounds: plot.bounds,
+    sky: false,
+    rim: [],
+    trail: null,
+    muted: false,
+    stars: marks
+      .filter((mark) => mark.lit)
+      .map(({ key, cx, cy, color }) => ({
+        key,
+        x: cx,
+        y: cy,
+        color,
+        role: "frontier",
+        scale: 1.12,
+        glow: 1,
+      })),
+    flare: focused?.key ?? null,
+    found: [],
+    compact: plot.compact,
   };
-  const leave = () => {
-    setHover(null);
-    onPreview(null);
-  };
+  const pointAt = (mark: Mark) => onPreview({ slot: mark.entry.slot, effort: mark.point.effort });
+  const leave = () => onPreview(null);
   // Along a curve, the pointer answers for the curve's nearest effort, as a Timeline lab line answers for its nearest release.
   const nearestMark = (event: MouseEvent<SVGPathElement>, anchors: Mark[]) => {
     const rect = event.currentTarget.ownerSVGElement!.getBoundingClientRect();
@@ -219,111 +206,155 @@ function EffortPlot({
 
   return (
     <div {...plot.plotHost} className={`${graphStyles.chartTokens} ${styles.plot}`}>
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${plot.width} ${plot.height}`}
-        role="img"
-        aria-label={description}
+      <SkyPlot
+        scene={scene}
+        underlay={
+          <>
+            <defs>
+              <linearGradient id={skyId} x1="0" x2="1" y1="1" y2="0">
+                <stop stopColor="#243057" stopOpacity={0} />
+                <stop offset="0.68" stopColor="#4553b0" stopOpacity={0.22} />
+                <stop offset="1" stopColor="#925ea6" stopOpacity={0.28} />
+              </linearGradient>
+            </defs>
+            <rect
+              className={graphStyles.rankSky}
+              x={plot.bounds.left}
+              y={plot.bounds.top}
+              width={plot.bounds.right - plot.bounds.left}
+              height={plot.bounds.bottom - plot.bounds.top}
+              fill={`url(#${skyId})`}
+            />
+            <SheetPlotFrame plot={plot} scoreTicks={scoreAxis.ticks} />
+            {series.map(({ entry, muted, color, path }) => (
+              <path
+                key={entry.slot}
+                className={styles.effortLine}
+                data-muted={muted || undefined}
+                d={path}
+                stroke={color}
+              />
+            ))}
+          </>
+        }
       >
-        <SheetPlotFrame plot={plot} scoreTicks={scoreAxis.ticks} />
-        {connectors.map((segment) => (
-          <line
-            key={segment.key}
-            className={styles.effortLine}
-            data-muted={segment.muted || undefined}
-            data-active={segment.active || undefined}
-            x1={segment.x1}
-            y1={segment.y1}
-            x2={segment.x2}
-            y2={segment.y2}
-            stroke={segment.color}
-          />
-        ))}
-        {marks.map((mark) => (
-          <SheetStar
-            key={mark.key}
-            cx={mark.cx}
-            cy={mark.cy}
-            radius={mark.lit ? LIT_STAR_RADIUS : STAR_RADIUS}
-            color={mark.color}
-            lit={mark.lit}
-            muted={mark.muted}
-          />
-        ))}
-        {labels.map((label) => (
-          <TextPointLabel
-            key={label.key}
-            label={label.label}
-            cx={label.cx}
-            cy={label.cy}
-            width={plot.width}
-            height={plot.height}
-            margin={LABEL_MARGIN}
-            placement={placements.get(label.key)}
-          />
-        ))}
-        {series.map(({ entry, anchors }) => (
-          <path
-            key={`${entry.slot}-reach`}
-            className={styles.effortLineReach}
-            d={anchors
-              .map((mark, index) => `${index === 0 ? "M" : "L"}${mark.cx},${mark.cy}`)
-              .join("")}
-            onPointerEnter={(event) => pointAt(event, nearestMark(event, anchors))}
-            onPointerMove={(event) => pointAt(event, nearestMark(event, anchors))}
-            onPointerLeave={leave}
-            onClick={(event) =>
-              selectModelSheetEffort(entry.slot, nearestMark(event, anchors).point.effort)
-            }
-          />
-        ))}
-        {marks.map((mark) => (
-          <circle
-            key={`${mark.key}-reach`}
-            className={styles.effortReach}
-            cx={mark.cx}
-            cy={mark.cy}
-            r={STAR_REACH}
-            onPointerEnter={(event) => pointAt(event, mark)}
-            onPointerMove={(event) => pointAt(event, mark)}
-            onPointerLeave={leave}
-            onClick={() => selectModelSheetEffort(mark.entry.slot, mark.point.effort)}
-          />
-        ))}
-      </svg>
-      {hover ? <HoverCard hover={hover} /> : null}
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${plot.width} ${plot.height}`}
+          role="img"
+          aria-label={description}
+        >
+          {marks.map((mark) => (
+            <SheetStar
+              key={mark.key}
+              cx={mark.cx}
+              cy={mark.cy}
+              radius={mark.lit ? LIT_STAR_RADIUS : STAR_RADIUS}
+              color={mark.color}
+              lit={mark.lit}
+              muted={mark.muted}
+            />
+          ))}
+          {focused ? (
+            <path
+              className={graphStyles.guideDots}
+              color={focused.color}
+              fill="none"
+              pointerEvents="none"
+              d={`M${plot.bounds.left},${focused.cy}H${focused.cx}V${plot.bounds.bottom}`}
+            />
+          ) : null}
+          {labels.map((label) => (
+            <TextPointLabel
+              key={label.key}
+              label={label.label}
+              cx={label.cx}
+              cy={label.cy}
+              width={plot.width}
+              height={plot.height}
+              margin={LABEL_MARGIN}
+              placement={placements.get(label.key)}
+            />
+          ))}
+          {series.map(({ entry, anchors, path }) => (
+            <path
+              key={entry.slot}
+              className={styles.effortLineReach}
+              d={path}
+              onPointerEnter={(event) => pointAt(nearestMark(event, anchors))}
+              onPointerMove={(event) => pointAt(nearestMark(event, anchors))}
+              onPointerLeave={leave}
+              onClick={(event) =>
+                selectModelSheetEffort(entry.slot, nearestMark(event, anchors).point.effort)
+              }
+            />
+          ))}
+          {marks.map((mark) => (
+            <circle
+              key={`${mark.key}-reach`}
+              className={styles.effortReach}
+              cx={mark.cx}
+              cy={mark.cy}
+              r={STAR_REACH}
+              onPointerEnter={() => pointAt(mark)}
+              onPointerLeave={leave}
+              onClick={() => selectModelSheetEffort(mark.entry.slot, mark.point.effort)}
+            />
+          ))}
+        </svg>
+      </SkyPlot>
     </div>
   );
 }
 
-/** One row of effort choices per model: the best choice is the leaderboard's own row; pointing anywhere in the row lights its series, and pointing at an effort lights its star. */
 function EffortChoices({
-  entry,
+  model: { entry, effort, points },
   named,
   onPreview,
 }: {
-  entry: SheetEntry;
+  model: EffortCurve;
   named: boolean;
-  onPreview: Dispatch<SetStateAction<EffortPreview | null>>;
+  onPreview: (preview: EffortPreview | null) => void;
 }) {
   const name = familyName(entry);
+  const index = points.findIndex((point) => point.effort === effort);
+  const point = points[index];
+  const score =
+    point?.intelligence ??
+    entry.variants.find(({ model }) => model.reasoning_effort === effort)?.model.scores
+      .intelligence_score;
   return (
     <div
       className={styles.effortChoiceRow}
+      style={{ "--star": providerChartColor(entry.row.model.provider) } as CSSProperties}
       onPointerEnter={() => onPreview({ slot: entry.slot, effort: null })}
       onPointerLeave={() => onPreview(null)}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) onPreview(null);
-      }}
     >
       {named ? (
-        <span
-          className={styles.effortModel}
-          style={{ "--star": providerChartColor(entry.row.model.provider) } as CSSProperties}
-        >
-          <span className={styles.effortModelStar} aria-hidden="true" />
-          <span>{name}</span>
-        </span>
+        <div className={styles.effortModel}>
+          <strong>{name}</strong>
+          {points.length > 1 ? <span>{costBasis(entry)}</span> : null}
+        </div>
+      ) : null}
+      {entry.variants.length > 1 ? (
+        <div aria-live="polite" aria-atomic="true">
+          <div className={styles.effortMetrics}>
+            <strong>{effort}</strong>
+            <span>
+              Intelligence <b>{formatScore(score)}</b>
+            </span>
+            {points.length > 1 ? (
+              <span>
+                Cost <b>{point ? formatResourceRatio(point.cost) : "—"}</b>
+              </span>
+            ) : null}
+          </div>
+          {points.length > 1 ? (
+            <div className={styles.effortStep}>
+              {point ? effortStep(points, index) : "No shared cost for this effort"}
+            </div>
+          ) : null}
+        </div>
       ) : null}
       {entry.variants.length < 2 ? (
         <p className={styles.effortNone}>One effort</p>
@@ -347,12 +378,13 @@ function EffortChoices({
           selectedKey={entry.effort ?? BEST}
           onSelect={(key) => selectModelSheetEffort(entry.slot, key === BEST ? null : key)}
           onPreview={(key) =>
-            onPreview((current) =>
+            onPreview(
               key == null
-                ? current?.slot === entry.slot
-                  ? { slot: entry.slot, effort: null }
-                  : current
-                : { slot: entry.slot, effort: key === BEST ? null : key },
+                ? null
+                : {
+                    slot: entry.slot,
+                    effort: key === BEST ? entryEffort({ ...entry, effort: null }) : key,
+                  },
             )
           }
         />
@@ -361,31 +393,20 @@ function EffortChoices({
   );
 }
 
-function effortHoverRows(point: EffortPoint, previous: EffortPoint | undefined): HoverRow[] {
-  const rows: HoverRow[] = [
-    ["Intelligence Score", formatScore(point.intelligence)],
-    ["Cost× ↓", formatResourceRatio(point.cost)],
-  ];
-  if (previous != null) {
-    const { gain, cost } = step(previous, point);
-    rows.push([`From ${previous.effort}`, `${gain} at ${cost} cost`]);
-  }
-  return rows;
-}
-
 /** Describe the chosen effort's step up from the effort below it; the lowest effort describes the whole ladder instead. */
-function effortStep({ entry, points }: EffortCurve): string {
-  const index = points.findIndex((point) => point.effort === entryEffort(entry));
+function effortStep(points: readonly EffortPoint[], index: number) {
   const [from, to] =
     index > 0 ? [points[index - 1]!, points[index]!] : [points[0]!, points.at(-1)!];
-  const { gain, cost } = step(from, to);
-  return `${from.effort} → ${to.effort}: ${gain} Intelligence at ${cost} the cost`;
-}
-
-function step(from: EffortPoint, to: EffortPoint) {
   const gain = to.intelligence - from.intelligence;
-  return {
-    gain: `${gain < 0 ? "−" : "+"}${Math.abs(gain).toFixed(1)}`,
-    cost: formatResourceRatio(to.cost / from.cost),
-  };
+  return (
+    <>
+      <span>
+        {from.effort} → {to.effort}
+      </span>
+      <span>
+        {gain < 0 ? "−" : "+"}
+        {Math.abs(gain).toFixed(1)} points at {formatResourceRatio(to.cost / from.cost)} the cost
+      </span>
+    </>
+  );
 }

@@ -47,11 +47,11 @@
   pointer-events: none;
 }
 
-/* The document title is set on the sky in the region-name style, scaled to its frame rather than the window so it keeps one line wherever it fits. */
 .documentTitle:global(.dashboard-section-title) {
-  margin: clamp(48px, 9svh, 96px) 0 clamp(18px, 2.4vw, 30px);
+  margin: var(--research-gap) 0 clamp(18px, 2.4vw, 30px);
   padding-inline: var(--research-inset);
-  font-size: clamp(36px, min(9vw, calc(var(--document-frame) * 0.068)), 72px);
+  font-size: clamp(36px, 6vw, 58px);
+  text-wrap: balance;
 }
 
 .documentTitle .scoreMention > svg {
@@ -204,7 +204,7 @@
   stroke-width: 2;
 }
 
-/* One opaque research plane fills the frame and holds the navigation bar, navigation, and text, lit along its top edge like the dashboard planes. */
+/* One opaque research plane fills the frame and holds the navigation bar, navigation, and text. */
 .documentLayout {
   padding: 0 var(--research-inset) 32px;
   display: grid;
@@ -217,14 +217,14 @@
   align-items: start;
 }
 
-.documentLayoutWithNavigation {
-  grid-template-areas:
-    "bar bar"
-    "navigation article";
-  grid-template-columns:
-    var(--document-navigation-width)
-    minmax(0, 1fr);
-  column-gap: var(--document-column-gap);
+@media (min-width: 720px) {
+  .documentLayout[data-navigation="wide"] {
+    grid-template-areas:
+      "bar bar"
+      "navigation article";
+    grid-template-columns: var(--document-navigation-width) minmax(0, 1fr);
+    column-gap: var(--document-column-gap);
+  }
 }
 
 .documentNav {
@@ -276,6 +276,16 @@
   height: 18px;
   margin-right: 14px;
   stroke-width: 1.9;
+}
+
+.contentsToggle .disclosure {
+  margin: 0 0 0 auto;
+  width: 16px;
+  height: 16px;
+}
+
+.documentLayout:not([data-navigation="closed"]) .disclosure {
+  transform: rotate(180deg);
 }
 
 /* The bar names the current page, after its document and a ›, as a plain label: it only toggles the navigation, so nothing in it reads as a chosen switch. */
@@ -573,6 +583,7 @@
 .article a {
   --link-underline-color: color-mix(in srgb, var(--ink) 38%, transparent);
   color: var(--ink);
+  overflow-wrap: anywhere;
   text-decoration-color: var(--link-underline-color);
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
@@ -583,7 +594,11 @@
 .article a:focus-visible {
   --link-underline-color: var(--ink);
   text-decoration-color: var(--link-underline-color);
-  outline: 0;
+}
+
+.article a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
 }
 
 /* Inline borders continue beneath SVG icons and repeat on each wrapped line. */
@@ -741,7 +756,9 @@
 }
 
 .tableViewport:focus-visible,
-.figureViewport:focus-visible {
+.figureViewport:focus-visible,
+.article :global(.katex-display):focus-visible,
+.article pre:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 4px;
 }
@@ -757,10 +774,10 @@
   line-height: 1.55;
 }
 
-.article thead {
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
+.article th {
+  font-family: var(--font-mono);
+  font-size: var(--type-label-size);
+  letter-spacing: var(--type-label-tracking);
 }
 
 .article th,
@@ -784,6 +801,52 @@
 
 .article tbody tr:last-child td {
   border-bottom: 0;
+}
+
+/* Give the explanation the full measure beneath its parameter and value in a narrow column. */
+@container (max-width: 560px) {
+  .article .parameterTable,
+  .parameterTable thead,
+  .parameterTable tbody {
+    display: block;
+  }
+
+  .parameterTable tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 12px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .parameterTable tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .parameterTable :is(th, td) {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .parameterTable :is(th, td):nth-child(2) {
+    text-align: right;
+  }
+
+  .parameterTable td:first-child {
+    font-weight: var(--type-heading-weight);
+  }
+
+  .parameterTable th:last-child {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .parameterTable td:last-child {
+    grid-column: 1 / -1;
+    color: var(--muted);
+  }
 }
 
 /* Domain tables name a domain or benchmark on one line beside its chip, and a benchmark's share bar takes the rest of the row, level with the name's text. */
@@ -904,12 +967,20 @@
 }
 
 .figureEnlarge {
+  position: relative;
   display: block;
   width: 100%;
   padding: 0;
   border: 0;
   background: none;
   cursor: zoom-in;
+}
+
+.figureEnlarge > svg {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--muted);
 }
 
 .figureDialog {
@@ -943,8 +1014,8 @@
 .figureDialogViewport {
   display: flex;
   flex: 1;
-  align-items: center;
-  overflow-x: auto;
+  align-items: safe center;
+  overflow: auto;
   padding: 0 16px;
 }
 
@@ -997,39 +1068,77 @@
   display: none;
 }
 
-/* Longer titles wrap below about 1000px; a wrapped title takes the hero's leading, so the first line's descenders clear the second. */
-@media (max-width: 1100px) {
-  .documentTitle:global(.dashboard-section-title) {
-    line-height: 0.98;
-  }
-}
-
 /* Shown navigation stacks above the text on narrow screens instead of sitting beside it. */
 @media (max-width: 719px) {
   .page {
     --document-frame: calc(var(--reading-column) + 2 * var(--research-inset) + 2px);
   }
 
-  .documentLayoutWithNavigation {
+  .documentLayout[data-navigation="wide"] .disclosure {
+    transform: none;
+  }
+
+  .documentLayout[data-navigation="stacked"] {
     grid-template-areas:
       "bar"
       "navigation"
       "article";
-    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Hide the server-rendered sidebar before the phone hydrates. */
+  .documentLayout[data-navigation="wide"] .documentNavigation,
+  .crumb > span:not(:last-child) {
+    display: none;
+  }
+
+  .crumb {
+    padding-inline: 10px;
+    font-size: var(--type-caption-size);
+    letter-spacing: 0;
   }
 
   .documentNavigation {
+    --navigation-views-height: 44px;
     position: static;
-    max-height: none;
-    overflow: visible;
-    padding: 4px 0 20px;
+    padding: 0 6px 14px;
     border-bottom: 1px solid var(--line);
-    scroll-margin-top: var(--document-bar-height);
+    scroll-margin-top: calc(var(--document-bar-height) + 6px);
+    scroll-padding-top: calc(var(--navigation-views-height) + 6px);
   }
 
-  /* A phone title sits over a 22px section heading and often wraps, so it scales from 28px up to the frame's size at this width. */
+  .navigationViews {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    gap: 24px;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .navigationViews button {
+    --selection-star-bottom: 5px;
+    border: none;
+    background: transparent;
+    padding: 0;
+    min-height: var(--navigation-views-height);
+    color: var(--muted);
+    font: var(--type-label-weight) var(--type-label-size) var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: var(--type-label-tracking);
+  }
+
+  .navigationViews button[aria-pressed="true"] {
+    color: var(--ink);
+  }
+
+  .outline {
+    margin-top: 12px;
+  }
+
   .documentTitle:global(.dashboard-section-title) {
-    font-size: clamp(28px, calc(11.5vw - 15px), 60px);
+    font-size: clamp(26px, 7.4vw, 43px);
+    margin-top: clamp(26px, 5svh, 46px);
   }
 
   .article h2 {

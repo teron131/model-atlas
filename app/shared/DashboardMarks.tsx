@@ -103,7 +103,14 @@ export function ModalityIcons({
 export function RatioTrack({ ratio, color }: { ratio: number; color?: string }) {
   const style: CSSProperties & { "--row-provider"?: string } =
     color == null ? ratioTrackStyle(ratio) : { ...ratioTrackStyle(ratio), "--row-provider": color };
-  return <span className="ratio-track" style={style} aria-hidden="true" />;
+  return (
+    <span
+      className="ratio-track"
+      data-below={ratio < 1 || undefined}
+      style={style}
+      aria-hidden="true"
+    />
+  );
 }
 
 /** The 0–100 score track with the provider star at `score`, drawn in `color`. */

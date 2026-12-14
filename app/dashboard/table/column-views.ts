@@ -26,7 +26,7 @@ import { tableColumnTooltip } from "./tooltips";
 
 // `all` leads the buttons because it is the default view `url-state.ts` falls back to.
 export const TABLE_COLUMN_PRESETS = [
-  { key: "all", label: "All" },
+  { key: "all", label: "All columns" },
   { key: "scores", label: "Scores" },
   { key: "cost", label: "Cost" },
   { key: "time", label: "Time" },

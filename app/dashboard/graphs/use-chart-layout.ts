@@ -8,7 +8,8 @@ import { flushSync } from "react-dom";
 import { useMediaQuery } from "../../shared/use-media-query";
 
 const COMPACT_CHART_MEDIA_QUERY = "(max-width: 820px)";
-const CAPTURE_PLOT_SELECTOR = "[data-capture-plot]";
+// The staged copy has already dropped excluded sections such as Timeline's Labs and Lookback.
+const CAPTURE_PLOT_SELECTOR = "[data-capture-plot]:not([data-capture-exclude] *)";
 
 // Set only inside `redrawPlotsForCapture`: the plots under `root` draw at `width` with the full layout.
 let capturePlot: { root: HTMLElement; width: number } | null = null;
@@ -64,8 +65,10 @@ export function redrawPlotsForCapture(staged: HTMLElement, live: HTMLElement): v
       const source = skies[sky];
       const context = copy.getContext("2d");
       if (source == null || context == null) return;
-      // The sky's light adds onto what lies behind it, which a PNG cannot carry as translucency, so the copy lays it onto that surface first.
-      context.fillStyle = surfaceBehind(source);
+      // A star-only canvas adds light over its SVG underlay. Bake the light onto black and add it back during capture so the underlay stays visible.
+      const hasUnderlay = source.previousElementSibling instanceof SVGSVGElement;
+      context.fillStyle = hasUnderlay ? "#000" : surfaceBehind(source);
+      if (hasUnderlay) copy.style.mixBlendMode = "plus-lighter";
       context.fillRect(0, 0, copy.width, copy.height);
       context.drawImage(source, 0, 0);
     });

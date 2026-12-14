@@ -1,31 +1,181 @@
-/* Spectra's own type, hit targets, and trace line; frames, controls, readouts, stars, and shared marks come from the dashboard's chart styles. */
+/* Spectra ties the model in the readout to its places on the podium and its trace across domains. */
 
-/* A domain's header, which opens its benchmarks card; the card is its focus mark, so the browser's ring around the header is dropped. */
 .headerHit {
   fill: transparent;
   outline: none;
 }
 
-/* A domain's name and a podium name, set smaller than a row's model so the longest, "Knowledge" and "Wonder Full", fit the narrowest column. */
 .domainName {
   fill: var(--ink);
-  font: 600 12px var(--font-sans);
+  font: 600 11.5px var(--font-sans);
 }
 
-.podiumName {
-  fill: var(--ink);
-  font: 600 11px var(--font-sans);
-}
-
-/* A domain's benchmark count and its row's name in the pinned strip, in the sans face, which sets "benchmarks" narrower than the mono notes. */
 .domainCount {
   fill: var(--muted);
   font: 500 10.5px var(--font-sans);
 }
 
-/* A pointed model's trace across domains: a dashed line in its lab's colour. */
-.traceLine {
-  stroke-width: 1.1;
-  stroke-dasharray: 5 4;
-  opacity: 0.85;
+.overview {
+  display: flex;
+  align-items: center;
+}
+
+.domainRange {
+  color: var(--muted);
+  font: 500 var(--type-micro-size) / 1.5 var(--font-mono);
+}
+
+.domainRange strong {
+  color: var(--ink);
+  font-size: var(--type-caption-size);
+}
+
+.overview label {
+  --radius: 6px;
+  position: relative;
+  display: grid;
+  align-items: center;
+  height: 44px;
+  color: var(--ink);
+}
+
+.overview label::after {
+  grid-area: 1 / 1;
+  height: 36px;
+  border-radius: var(--radius);
+  background: rgb(var(--ink-rgb) / 0.03);
+  content: "";
+}
+
+.overview label::before {
+  --edge: min(38px, var(--window) / 3);
+  position: absolute;
+  inset: 4px auto 4px var(--start);
+  width: var(--window);
+  content: "";
+  border: 1px solid var(--selection-star);
+  border-radius: var(--radius);
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--horizon-violet) 36%, transparent),
+    color-mix(in srgb, var(--horizon-violet) 12%, transparent)
+  );
+  opacity: 0.72;
+  mask-image: linear-gradient(to right, black, #0005 var(--edge) calc(100% - var(--edge)), black);
+}
+
+.overview label:is(:hover, :focus-within)::before {
+  opacity: 1;
+}
+
+.overview label:has(:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+}
+
+.overview svg,
+.overview input {
+  position: relative;
+  grid-area: 1 / 1;
+  width: 100%;
+  margin: 0;
+}
+
+.overview svg {
+  --end: calc(var(--start) + var(--window));
+  mask-image: linear-gradient(
+    to right,
+    #0008 calc(var(--start) - 10px),
+    black var(--start) var(--end),
+    #0008 calc(var(--end) + 10px)
+  );
+}
+
+.overview .traceLight {
+  opacity: 0.25;
+  filter: blur(1px);
+}
+
+.overview .traceGap {
+  stroke-dasharray: 3 3;
+  opacity: 0.7;
+}
+
+.overview input {
+  height: 100%;
+  appearance: none;
+  cursor: grab;
+  opacity: 0;
+}
+
+.overview input:active {
+  cursor: grabbing;
+}
+
+.overview input::-webkit-slider-thumb {
+  width: var(--window);
+  height: 44px;
+  appearance: none;
+}
+
+.overview input::-moz-range-thumb {
+  width: var(--window);
+  height: 44px;
+}
+
+.podiumName {
+  fill: var(--muted);
+  font: 500 11px var(--font-sans);
+}
+
+.podiumScore {
+  fill: var(--muted);
+  font: 500 var(--type-micro-size) var(--font-mono);
+}
+
+.place[data-traced] :is(.podiumName, .podiumScore) {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
+.trace {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  mix-blend-mode: screen;
+}
+
+.traceLight {
+  stroke-width: 3;
+  opacity: 0.45;
+  filter: blur(2px);
+}
+
+.traceGap {
+  stroke-dasharray: 3 5;
+  opacity: 0.6;
+}
+
+.score {
+  fill: var(--ink);
+  font: 700 var(--type-caption-size) var(--font-mono);
+  paint-order: stroke;
+  stroke: var(--paper);
+  stroke-linejoin: round;
+  stroke-width: 3px;
+}
+
+.support {
+  width: min(100%, var(--chart-max-width, 1120px));
+  margin: 6px auto 0;
+  color: var(--muted);
+  font: 500 var(--type-caption-size) / 1.5 var(--font-mono);
+}
+
+:global(html[data-model-atlas-theme="light"]) .trace {
+  mix-blend-mode: normal;
+  stroke: oklch(from currentColor min(l, var(--mark-lightness-limit)) c h);
+}
+
+:global(html[data-model-atlas-theme="light"]) .traceLight {
+  display: none;
 }

@@ -1,11 +1,12 @@
 "use client";
 
-/** Spectra: one column per domain with every leaderboard model as a star placed up it by its standing on the domain's benchmarks, each domain's three best named above it, a pointed model or every found one traced across every domain, and a domain's benchmarks and their weights as a map in a card over its header. */
+/** Spectra places every model by its standing in each domain, names each podium, and traces the readout model or the models located together across the sky. */
 
-import { memo, useMemo, useState } from "react";
+import { group } from "d3-array";
+import { memo, type MouseEvent, type RefObject, useLayoutEffect, useMemo, useState } from "react";
 
 import { domainShares } from "../../../shared/DomainShares";
-import { providerChartColor, providerLogo } from "../../shared/provider-theme";
+import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
 import { hashUnit } from "../../shared/sky-light";
 import { ColumnTooltip, useColumnTooltip } from "../../table/ColumnTooltip";
 import { formatOrdinal } from "../../table/format";
@@ -21,14 +22,13 @@ import {
   NOTHING_FOUND,
 } from "../chart-data";
 import { ChartFind, chartFindMatches, lastLocated, useChartFind } from "../ChartFind";
-import { ChartReadout, type ReadoutEntry } from "../ChartReadout";
+import { InstrumentReadout, type ReadoutFigure } from "../ChartReadout";
 import { FigureRegion } from "../FigureRegion";
-import { usePick } from "../plot/Interaction";
-import { CHART_WIDTH, StarMark } from "../plot/Primitives";
-import { DomainTile } from "../plot/RowChart";
-import { MUTED_STAR_GLOW, type SkyPlotStar } from "../plot/sky-renderer";
-import { SkyFigure } from "../plot/SkyFigure";
-import { lineBehind } from "../plot/star-marks";
+import { nearestPoint, pointerPosition, usePick } from "../plot/Interaction";
+import { CHART_WIDTH } from "../plot/Primitives";
+import { balancedNameLines, clippedName, DomainTile, PlotLogo } from "../plot/RowChart";
+import { MUTED_STAR_GLOW } from "../plot/sky-renderer";
+import { type FigureStar, SkyFigure, StarMarks } from "../plot/SkyFigure";
 import { useChartLayout } from "../use-chart-layout";
 
 import graphs from "../graphs.module.css";
@@ -54,14 +54,13 @@ type DomainStandings = ChartDomain & {
 };
 
 const CAPTURE = { title: "Benchmark spectra", fileName: "model-atlas-spectra" };
-// The strip left of the columns, pinned while a narrow plot scrolls: the benchmark count's row name, the podium's place names, and the two ends of the scale. Its longest name, "Benchmarks" at 59px, keeps a clear gap before the first column's count, and with fifteen columns at their narrowest it fills the widest panel exactly.
+const MIN_SUPPORT = 0.5;
+// The pinned strip keeps the place names and scale visible while the domains scroll.
 const LEFT = 70;
-// A column never gets narrower than this, the room the longest domain name or a podium name broken over two lines needs, which also fits all fifteen domains in the widest panel; a narrower host scrolls the plot sideways instead.
-const MIN_COLUMN = 70;
+const MIN_COLUMN = 67;
 // Text starts this far into its column.
 const INSET = 4;
-// The header's rows: the domain's chip, set down so the plot's first mark sits as far under the readout as Pareto's and the Timeline's, then its name and its benchmark count.
-const HEAD = { chip: 14, name: 43, count: 57, height: 70 };
+const HEAD = { chip: 14, count: 25, name: 44, height: 56 };
 const PLACE_ROW = 48;
 const GAP = 14;
 const PLOT = { full: 400, compact: 300 };
@@ -84,8 +83,8 @@ const THIRD_ORDERS = [
 // A star below the podium: its light and its size where the SVG paints it. A column packs dozens of these, so the sky renderer already dims them to its crowding floor; much below this they fade out of the middle of the plot.
 const FIELD_GLOW = 0.85;
 const FIELD_RADIUS = 2.2;
-// Two traced scores in one column closer than this sit on opposite sides of their stars.
-const SCORE_HEIGHT = 14;
+// The space over the highest score holds its reading clear of the podium.
+const SKY_TOP = 26;
 // A model reporting under half of a domain's weight still has its star there, at this share of a ranked star's light, since its standing rests on part of the domain.
 const UNRANKED_LIGHT = 0.45;
 const everyDomainHasCard = () => true;
@@ -94,10 +93,14 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
   const [hovered, setHovered] = useState<Pointed | null>(null);
   // A clicked star or name holds its model.
   const [picked, setPicked] = usePick<Pointed>();
-  const pointed = hovered ?? picked;
   const card = useColumnTooltip<string>(everyDomainHasCard);
   const layout = useChartLayout(CHART_WIDTH);
   const domains = useMemo(() => domainStandings(data), [data]);
+  const active = hovered ?? picked;
+  const pointedDomain = domains.find(
+    (domain) => domain.key === active?.domain && domain.byRow.has(active.row),
+  );
+  const pointed = pointedDomain == null ? null : active;
   const documents = useMemo(
     () =>
       findDocuments(data.rows.filter((row) => domains.some((domain) => domain.byRow.has(row.key)))),
@@ -108,8 +111,8 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
     () => chartFindMatches(find, documents, findSuggestion, (row) => row.key),
     [find, documents],
   );
-  const column = Math.max(MIN_COLUMN, (layout.width - LEFT) / domains.length);
-  const width = LEFT + domains.length * column;
+  const width = Math.max(layout.width, LEFT + domains.length * MIN_COLUMN);
+  const column = (width - LEFT) / domains.length;
   const plot = layout.compact ? PLOT.compact : PLOT.full;
   const placeTop = (place: number) => HEAD.height + place * PLACE_ROW;
   const plotTop = placeTop(PODIUM.length) + GAP;
@@ -122,7 +125,9 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
         const order = THIRD_ORDERS[Math.floor(hashUnit(domain.key) * THIRD_ORDERS.length)]!;
         return domain.standings.map((standing, position) => {
           const key = `${domain.key}|${standing.row.key}`;
-          const place = podiumPlace(standing);
+          const place =
+            standing.rank != null && standing.rank <= PODIUM.length ? standing.rank - 1 : null;
+          const podium = place == null ? undefined : PODIUM[place];
           const offset =
             place == null
               ? spread(position + 1, key) * 0.42
@@ -130,70 +135,55 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
           return {
             key,
             domain,
+            index,
             standing,
+            podium,
+            color: providerChartColor(standing.row.provider),
             x: LEFT + (index + 0.5 + offset) * column,
-            y: plotTop + 10 + (1 - standing.score) * (plot - 20),
+            y: plotTop + SKY_TOP + (1 - standing.score) * (plot - SKY_TOP - 10),
           };
         });
       }),
     [domains, column, plotTop, plot],
   );
-  // A pointed model is traced alone, and with nothing pointed every found one is, the readout naming the one found last; while a model is pointed or the find field holds a query, the models outside them dim.
-  const traced = new Set(pointed == null ? find.located.keys() : [pointed.row]);
-  const shown = pointed?.row ?? lastLocated(find.located);
-  const lit = (row: string) =>
-    traced.has(row) || (pointed == null && (matches == null || matches.has(row)));
-  const light = (standing: Standing) => {
-    const place = podiumPlace(standing);
-    const own =
-      place == null
-        ? FIELD_GLOW * (standing.rank == null ? UNRANKED_LIGHT : 1)
-        : PODIUM[place]!.glow;
-    return traced.has(standing.row.key) ? 1 : lit(standing.row.key) ? own : own * MUTED_STAR_GLOW;
-  };
-  const stars: SkyPlotStar[] = marks.map(({ key, standing, x, y }) => {
-    const place = podiumPlace(standing);
-    const named = traced.has(standing.row.key) || (matches != null && lit(standing.row.key));
-    return {
-      key,
-      x,
-      y,
-      color: providerChartColor(standing.row.provider),
-      role: place == null ? "star" : PODIUM[place]!.role,
-      glow: light(standing),
-      scale: named && place == null ? 1.5 : undefined,
-    };
-  });
-  const trace = marks.filter((mark) => traced.has(mark.standing.row.key));
-  const lines = [...traced].map((row) => trace.filter((mark) => mark.standing.row.key === row));
-  // Each traced score sits on the side of its star with more room in its column, or on the other side where another traced score already sits level with it.
-  const scores = trace.reduce<{ mark: (typeof trace)[number]; right: boolean }[]>(
-    (placed, mark) => {
-      const roomy = mark.x <= LEFT + (domains.indexOf(mark.domain) + 0.5) * column;
-      const taken = placed.some(
-        (other) =>
-          other.mark.domain === mark.domain &&
-          other.right === roomy &&
-          Math.abs(other.mark.y - mark.y) < SCORE_HEIGHT,
-      );
-      return [...placed, { mark, right: taken ? !roomy : roomy }];
-    },
-    [],
-  );
-  const tracedRow = trace.find((mark) => mark.standing.row.key === shown)?.standing.row;
-  const pointedDomain = domains.find((domain) => domain.key === pointed?.domain);
-  // With nothing pointed or found, the readout rests on the strongest model by Intelligence, the one the leaderboard opens on; filters that admit no model leave it empty.
   const leader = data.rows.reduce<ChartRow | null>(
     (best, row) => (best == null || row.intelligence > best.intelligence ? row : best),
     null,
   );
-  const point = (row: string, domain: string) => ({
-    "data-keeps-pick": true,
-    // Keeping the held object while the pointer stays on one star lets React skip the render.
-    onPointerMove: () =>
-      setHovered((held) => (held?.row === row && held.domain === domain ? held : { row, domain })),
-    onClick: () => setPicked({ row, domain }),
+  // The resting trace keeps the other models visible at full light. Searching replaces it, even while the query is still being typed.
+  const shown = pointed?.row ?? lastLocated(find.located) ?? leader?.key;
+  const traced = new Set(pointed == null ? find.located.keys() : [pointed.row]);
+  if (pointed == null && matches == null && leader != null) traced.add(leader.key);
+  // Two traces can share emphasis because their scores fit above and below the stars.
+  const isPrimary = (row: string) => (traced.size <= 2 ? traced.has(row) : row === shown);
+  const lit = (row: string) =>
+    traced.has(row) || (pointed == null && (matches == null || matches.has(row)));
+  const stars: FigureStar[] = marks.map(({ key, standing, x, y, podium, color }) => {
+    const { row, rank } = standing;
+    const primary = isPrimary(row.key);
+    const onTrace = traced.has(row.key);
+    const visible = lit(row.key);
+    const named = onTrace || (matches != null && visible);
+    const glow = podium?.glow ?? FIELD_GLOW * (rank == null ? UNRANKED_LIGHT : 1);
+    return {
+      key,
+      x,
+      y,
+      color,
+      role: primary ? "leader" : (podium?.role ?? "star"),
+      glow: onTrace ? 1 : visible ? glow : glow * MUTED_STAR_GLOW,
+      scale: primary ? 1.18 : named && !podium ? 1.5 : undefined,
+      radius: onTrace ? 4.5 : (podium?.radius ?? FIELD_RADIUS),
+    };
   });
+  const trace = marks.filter((mark) => traced.has(mark.standing.row.key));
+  const lines = group(trace, (mark) => mark.standing.row);
+  const tracedRow = data.rows.find((row) => row.key === shown) ?? leader;
+  const scores = trace.filter((mark) => isPrimary(mark.standing.row.key));
+  const atPointer = (event: MouseEvent<SVGRectElement>) => {
+    const mark = nearestPoint(pointerPosition(event), bounds, marks);
+    return mark == null ? null : { row: mark.standing.row.key, domain: mark.domain.key };
+  };
 
   const carded = domains.find((domain) => domain.key === card.tooltip?.key);
 
@@ -212,17 +202,13 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
         capture={CAPTURE}
         top={
           <>
-            <ChartReadout
-              label="Model details"
-              factRows={2}
-              entry={
-                tracedRow != null
-                  ? modelEntry(domains, tracedRow, pointedDomain ?? null)
-                  : leader == null
-                    ? null
-                    : modelEntry(domains, leader, null)
-              }
-            />
+            {tracedRow != null && (
+              <InstrumentReadout
+                className={graphs.findReadout}
+                label="Model details"
+                {...modelReadout(domains, tracedRow, pointedDomain ?? null)}
+              />
+            )}
             <ChartFind
               label="Locate models on Spectra"
               find={find}
@@ -237,6 +223,15 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
         <SkyFigure
           layout={layout}
           width={width}
+          overview={(scroller) => (
+            <DomainOverview
+              scroller={scroller}
+              domains={domains}
+              model={tracedRow}
+              width={layout.width - LEFT}
+              column={column}
+            />
+          )}
           pinned={{
             width: LEFT,
             marks: (
@@ -249,7 +244,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                     {label}
                   </text>
                 ))}
-                <text className={graphs.plotNote} x={0} y={plotTop + 14}>
+                <text className={graphs.plotNote} x={0} y={plotTop + SKY_TOP + 3}>
                   Best
                 </text>
                 <text className={graphs.plotNote} x={0} y={plotBottom - 6}>
@@ -274,20 +269,11 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
             const left = LEFT + index * column;
             return (
               <g key={domain.key}>
-                {index > 0 ? (
-                  <line
-                    className={graphs.rowRule}
-                    x1={left}
-                    x2={left}
-                    y1={HEAD.chip}
-                    y2={plotBottom}
-                  />
-                ) : null}
                 <DomainTile domain={domain.key} x={left + INSET} y={HEAD.chip} />
                 <text className={styles.domainName} x={left + INSET} y={HEAD.name}>
                   {domain.name}
                 </text>
-                <text className={styles.domainCount} x={left + INSET} y={HEAD.count}>
+                <text className={styles.domainCount} x={left + INSET + 20} y={HEAD.count}>
                   {domain.weights.length}
                 </text>
                 <rect
@@ -305,37 +291,44 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                   onBlur={card.end}
                 />
                 {domain.ranked.slice(0, PODIUM.length).map((standing, place) => {
-                  const [first, second] = podiumLines(standing.row.name);
+                  const [first, second] = balancedNameLines(standing.row.name, 9);
                   const top = placeTop(place);
-                  const scoreLine = top + (second == null ? 25 : 38);
+                  const scoreLine = top + 38;
                   const dimmed = !lit(standing.row.key);
                   const logo = providerLogo(standing.row.provider);
                   return (
                     <g
                       key={standing.row.key}
                       opacity={dimmed ? 0.4 : 1}
-                      {...point(standing.row.key, domain.key)}
+                      className={styles.place}
+                      data-traced={traced.has(standing.row.key) || undefined}
+                      data-keeps-pick
+                      data-pans
+                      onPointerEnter={(event) => {
+                        if (event.pointerType !== "touch")
+                          setHovered({ row: standing.row.key, domain: domain.key });
+                      }}
+                      onPointerLeave={() => setHovered(null)}
+                      onClick={() => setPicked({ row: standing.row.key, domain: domain.key })}
                     >
-                      <text className={styles.podiumName} x={left + INSET} y={top + 12}>
-                        {first}
-                      </text>
-                      {second == null ? null : (
-                        <text className={styles.podiumName} x={left + INSET} y={top + 25}>
-                          {second}
-                        </text>
+                      {[first, second].map((part, line) =>
+                        part == null ? null : (
+                          <text
+                            key={line}
+                            className={styles.podiumName}
+                            x={left + INSET}
+                            y={top + 12 + line * 13}
+                            textLength={part.length > 9 ? column - 2 * INSET : undefined}
+                            lengthAdjust="spacingAndGlyphs"
+                          >
+                            {clippedName(part, 14)}
+                          </text>
+                        ),
                       )}
                       {/* The logo heads the score's line, so both of the name's lines get the column's whole width. */}
-                      {logo ? (
-                        <image
-                          href={logo}
-                          x={left + INSET}
-                          y={scoreLine - 10}
-                          width={12}
-                          height={12}
-                        />
-                      ) : null}
+                      <PlotLogo href={logo} x={left + INSET} y={scoreLine - 10} size={12} />
                       <text
-                        className={graphs.plotNote}
+                        className={styles.podiumScore}
                         x={left + INSET + (logo ? 16 : 0)}
                         y={scoreLine}
                       >
@@ -354,59 +347,57 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
               </g>
             );
           })}
-          {/* A trace meets each star it joins and runs behind it. */}
-          {lines.flatMap((line) => {
-            const lineStars = stars.filter((star) => line.some(({ key }) => key === star.key));
-            return line
-              .slice(1)
-              .flatMap((mark, index) =>
-                lineBehind(line[index]!, mark, lineStars).map((piece) => (
-                  <line
-                    key={`${mark.key}:${piece.x1}`}
-                    className={styles.traceLine}
-                    style={{ stroke: providerChartColor(mark.standing.row.provider) }}
-                    pointerEvents="none"
-                    {...piece}
-                  />
-                )),
-              );
-          })}
-          {scores.map(({ mark: { key, standing, x, y }, right }) => (
-            <text
-              key={key}
-              className={graphs.pointLabel}
-              x={x + (right ? 8 : -8)}
-              y={y}
-              dy="0.35em"
-              textAnchor={right ? "start" : "end"}
-            >
-              {Math.round(standing.score * 100)}
-            </text>
-          ))}
-          {marks.map(({ key, standing, x, y }) => {
-            const place = podiumPlace(standing);
-            return (
-              <g key={key} opacity={light(standing)}>
-                <StarMark
-                  cx={x}
-                  cy={y}
-                  provider={standing.row.provider}
-                  radius={place == null ? FIELD_RADIUS : PODIUM[place]!.radius}
-                />
-              </g>
-            );
-          })}
-          {marks.map(({ key, domain, standing, x, y }) => (
-            <circle
-              key={key}
-              className={graphs.hit}
-              cx={x}
-              cy={y}
-              r={6}
-              {...point(standing.row.key, domain.key)}
+          {Array.from(lines, ([row, line]) => (
+            <Trace
+              key={row.key}
+              marks={line}
+              provider={row.provider}
+              primary={isPrimary(row.key)}
             />
           ))}
+          <StarMarks stars={stars} />
+          {scores.map(({ key, index, standing, x, y }, position) => {
+            const left = LEFT + index * column;
+            const previous = scores[position - 1];
+            const below = previous?.index === index && y - previous.y < 23;
+            return (
+              <text
+                key={key}
+                className={styles.score}
+                x={Math.max(left + 15, Math.min(left + column - 15, x))}
+                y={below ? Math.min(y + 20, plotBottom - 3) : y - 13}
+                textAnchor="middle"
+              >
+                {Math.round(standing.score * 100)}
+                {standing.rank == null ? "*" : null}
+              </text>
+            );
+          })}
+          <rect
+            className={graphs.hit}
+            data-pans
+            data-keeps-pick
+            x={LEFT}
+            y={plotTop}
+            width={width - LEFT}
+            height={plot}
+            onPointerMove={(event) => {
+              if (event.pointerType === "touch" || event.buttons) return;
+              const next = atPointer(event);
+              setHovered((held) =>
+                held?.row === next?.row && held?.domain === next?.domain ? held : next,
+              );
+            }}
+            onPointerLeave={() => setHovered(null)}
+            onClick={(event) => setPicked(atPointer(event))}
+          />
         </SkyFigure>
+        {domains.some((domain) => domain.ranked.length < domain.standings.length) ? (
+          <p className={styles.support}>
+            * Unranked. The model reports less than {MIN_SUPPORT * 100}% of the domain’s benchmark
+            weight.
+          </p>
+        ) : null}
       </FigureRegion>
       {card.tooltip == null || carded == null ? null : (
         <ColumnTooltip
@@ -420,6 +411,131 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
     </>
   );
 });
+
+/** The window rides the native scroll position so swiping the sky and dragging the overview stay in step without redrawing the main plot. */
+function DomainOverview({
+  scroller,
+  domains,
+  model,
+  width,
+  column,
+}: {
+  scroller: RefObject<HTMLDivElement | null>;
+  domains: readonly DomainStandings[];
+  model: ChartRow | null;
+  width: number;
+  column: number;
+}) {
+  const [offset, setOffset] = useState(0);
+  useLayoutEffect(() => {
+    const node = scroller.current!;
+    const sync = () => setOffset(node.scrollLeft);
+    sync();
+    node.addEventListener("scroll", sync);
+    return () => node.removeEventListener("scroll", sync);
+  }, [scroller]);
+  const full = column * domains.length;
+  const left = Math.max(0, Math.min(full - width, offset));
+  const scale = width / full;
+  const windowStyle = {
+    width,
+    "--start": `${left * scale}px`,
+    "--window": `${width * scale}px`,
+  };
+  const first = Math.round(left / column);
+  const last = Math.round((left + width) / column) - 1;
+  const scores = domains.flatMap((domain, index) => {
+    const entry = model == null ? null : domain.byRow.get(model.key);
+    return entry == null ? [] : [{ index, score: entry.score }];
+  });
+  // Like the Timeline overview, fit this model's range into the strip. The main plot keeps the full score scale.
+  const low = Math.min(...scores.map((point) => point.score));
+  const high = Math.max(...scores.map((point) => point.score));
+  const points = scores.map(({ index, score }) => ({
+    index,
+    x: ((index + 0.5) * width) / domains.length,
+    y: high === low ? 18 : 7 + (22 * (high - score)) / (high - low),
+  }));
+  return (
+    <div className={styles.overview} data-capture-exclude data-keeps-pick>
+      <div className={styles.domainRange} style={{ width: LEFT }}>
+        Domains
+        <br />
+        <strong>
+          {first + 1}–{last + 1}
+        </strong>{" "}
+        / {domains.length}
+      </div>
+      <label style={windowStyle}>
+        <svg viewBox={`0 0 ${width} 36`} aria-hidden="true" fill="currentColor">
+          <Trace marks={points} provider={model?.provider} primary />
+          {points.map(({ index, x, y }) =>
+            index >= first && index <= last ? (
+              <path
+                key={index}
+                transform={`translate(${x} ${y})`}
+                d="M0 -4.5Q.5 -.5 4.5 0Q.5 .5 0 4.5Q-.5 .5 -4.5 0Q-.5 -.5 0 -4.5Z"
+              />
+            ) : (
+              <circle key={index} cx={x} cy={y} r={1.75} />
+            ),
+          )}
+        </svg>
+        <input
+          type="range"
+          aria-label="Visible domains"
+          aria-valuetext={`${domains[first]!.name} to ${domains[last]!.name}`}
+          min={0}
+          max={full - width}
+          value={left}
+          onChange={(event) => {
+            scroller.current!.scrollLeft = event.target.valueAsNumber;
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            scroller.current!.scrollLeft += event.key === "ArrowRight" ? column : -column;
+          }}
+        />
+      </label>
+    </div>
+  );
+}
+
+function Trace({
+  marks,
+  provider,
+  primary,
+}: {
+  marks: readonly { index: number; x: number; y: number }[];
+  provider: ChartRow["provider"] | undefined;
+  primary: boolean;
+}) {
+  // Each curve meets the measured stars horizontally. Only a dashed chord crosses a missing domain.
+  let path = "";
+  let gaps = "";
+  marks.forEach(({ index, x, y }, i) => {
+    const before = marks[i - 1];
+    if (before == null || index !== before.index + 1) {
+      if (before != null) gaps += `M ${before.x} ${before.y} L ${x} ${y}`;
+      path += `M ${x} ${y}`;
+      return;
+    }
+    const middle = (before.x + x) / 2;
+    path += `C ${middle} ${before.y} ${middle} ${y} ${x} ${y}`;
+  });
+  return (
+    <g
+      className={styles.trace}
+      opacity={primary ? 1 : 0.36}
+      style={{ color: providerChartColor(provider) }}
+    >
+      {primary && <path className={styles.traceLight} d={path} />}
+      <path d={path} />
+      {gaps && <path className={styles.traceGap} d={gaps} />}
+    </g>
+  );
+}
 
 /** Each domain's models, best first: a benchmark counts toward every domain it is labelled with, weighted by its share there, and a model's score is the weighted mean of its places in the observed range of the domain's benchmarks it reports, across every leaderboard row; only models reporting at least half the domain's weight are ranked. */
 function domainStandings(data: ChartData): DomainStandings[] {
@@ -456,7 +572,7 @@ function domainStandings(data: ChartData): DomainStandings[] {
     let ranks = 0;
     const standings = scored.map((standing) => ({
       ...standing,
-      rank: standing.support >= 0.5 ? ++ranks : null,
+      rank: standing.support >= MIN_SUPPORT ? ++ranks : null,
     }));
     return {
       ...domain,
@@ -497,17 +613,11 @@ function domainCard(domain: DomainStandings): DashboardColumnTooltip {
   };
 }
 
-// The podium place, from 0, of a model ranked among a domain's first three; null otherwise.
-function podiumPlace(standing: Standing): number | null {
-  return standing.rank != null && standing.rank <= PODIUM.length ? standing.rank - 1 : null;
-}
-
-/** A model's standing in the pointed domain, or with no domain pointed how many domains it leads, then its strongest and weakest ranked domains. */
-function modelEntry(
+function modelReadout(
   domains: readonly DomainStandings[],
   row: ChartRow,
   domain: DomainStandings | null,
-): ReadoutEntry {
+) {
   const ranked = domains
     .flatMap((each) => {
       const own = each.byRow.get(row.key);
@@ -516,49 +626,52 @@ function modelEntry(
     .sort((a, b) => b.score - a.score);
   const best = ranked[0];
   const worst = ranked.at(-1);
+  const led = domains.filter((each) => each.byRow.get(row.key)?.rank === 1).length;
   return {
     name: row.name,
     logo: providerLogo(row.provider),
-    facts: [
+    detail: [providerDisplayName(row.provider)],
+    figures: [
       domain == null
-        ? `leads ${domains.filter((each) => each.byRow.get(row.key)?.rank === 1).length} of ${domains.length} domains`
-        : domainFact(domain, domain.byRow.get(row.key)!),
+        ? { value: `${led}/${domains.length}`, label: { full: "domains led", short: "led" } }
+        : domainFigure(domain, domain.byRow.get(row.key)!),
       ...(best == null || worst == null
         ? []
         : [
-            `strongest in ${best.domain.name} ${Math.round(best.score * 100)}`,
-            `weakest in ${worst.domain.name} ${Math.round(worst.score * 100)}`,
+            {
+              value: String(Math.round(best.score * 100)),
+              label: { full: `strongest, ${best.domain.name}`, short: best.domain.name },
+            },
+            {
+              value: String(Math.round(worst.score * 100)),
+              label: { full: `weakest, ${worst.domain.name}`, short: worst.domain.name },
+            },
           ]),
     ],
   };
 }
 
-function domainFact(domain: DomainStandings, standing: Standing): string {
-  const score = Math.round(standing.score * 100);
+function domainFigure(domain: DomainStandings, standing: Standing): ReadoutFigure {
+  const value = String(Math.round(standing.score * 100));
   return standing.rank == null
-    ? `${domain.name} ${score}, unranked at ${Math.round(standing.support * 100)}% evidence support`
-    : `${domain.name} ${score}, ${formatOrdinal(standing.rank)} of ${domain.ranked.length}`;
+    ? {
+        value,
+        label: {
+          full: `${domain.name}, unranked at ${Math.round(standing.support * 100)}% support`,
+          short: `${domain.name}, unranked`,
+        },
+      }
+    : {
+        value,
+        label: {
+          full: `${domain.name}, ${formatOrdinal(standing.rank)} of ${domain.ranked.length}`,
+          short: `${domain.name}, ${formatOrdinal(standing.rank)}`,
+        },
+      };
 }
 
 // A place in -1…1 across a column for the star at `position` in its domain's order: successive positions, which sit close in height, step by the golden ratio so they land far apart sideways, and a steady jitter from `key` breaks the steps' pattern so the field looks scattered.
 function spread(position: number, key: string): number {
   const step = position * 0.618034 + (hashUnit(key) * 2 - 1) * 0.3;
   return (((step % 1) + 1) % 1) * 2 - 1;
-}
-
-// A podium name in at most two lines, broken at the space, which is dropped, or after the hyphen, which stays, that keeps the longer line shortest, a space winning a tie so a version stays whole: `Muse Wonder Full` → `Muse`, `Wonder Full`; `GLM-5.3-Flash` → `GLM-5.3-`, `Flash`; `GPT-6.2 Sol` → `GPT-6.2`, `Sol`. A name whose shorter split still runs past the column's width overflows it.
-function podiumLines(name: string): [string, string | null] {
-  if (name.length <= 9) return [name, null];
-  let best: [string, string | null] = [name, null];
-  let widest = Infinity;
-  for (const { index, 0: mark } of name.matchAll(/[ -]/g)) {
-    const first = name.slice(0, mark === " " ? index : index + 1);
-    const second = name.slice(index + 1);
-    const longest = Math.max(first.length, second.length) + (mark === "-" ? 0.5 : 0);
-    if (second.length > 0 && longest < widest) {
-      widest = longest;
-      best = [first, second];
-    }
-  }
-  return best;
 }

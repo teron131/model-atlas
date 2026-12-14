@@ -73,7 +73,7 @@ export function SkyPlot({
     const stage = stageRef.current;
     if (renderer == null || stage == null) return;
     const capturing = stage.closest('[data-capture-layout="artifact"]') != null;
-    renderer.setScene(scene, capturing ? CAPTURE_PIXEL_RATIO : skyPixelRatio());
+    renderer.setScene(scene, capturing ? CAPTURE_PIXEL_RATIO : skyPixelRatio("chart"));
     renderer.draw(still ? 0 : readSkyClock(performance.now()), still ? Infinity : 0);
   }, [renderer, scene, still]);
 

@@ -46,7 +46,7 @@ Most placed variants also carry a [typical miss](calculation.md#estimate-the-typ
 
 ## Reading the Chart
 
-The chart plots Intelligence Index scores against release dates, one point per base model. A point's look does not show its evidence support or whether indexes alone place it. A pointed model's readout line gives its score, release date, and [Timeline evidence support](#evidence-support), and says “index only” when aggregate indexes alone place it.
+The chart plots Intelligence Index scores against release dates, one point per base model. A point's look does not show its evidence support or whether indexes alone place it. A pointed model's readout gives its score, release date, and [Timeline evidence support](#evidence-support), and says “index only” when aggregate indexes alone place it. For a model that set a record, it also gives the gain over the record it beat and the days between the two releases.
 
 The chart starts at GPT-4's March 2023 release. It leaves out scores below 70, models without a release date, and the [model groups hidden from the leaderboard](../methodology/leaderboard-rules.md#hidden-model-groups). Leaving a model off the chart changes neither its score nor any other model's.
 

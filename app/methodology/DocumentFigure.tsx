@@ -2,7 +2,7 @@
 
 /** Methodology figures: phones shrink each to the column's width, where its labels are too small to read, so a tap opens it full-screen. */
 
-import { X } from "lucide-react";
+import { Maximize2, X } from "lucide-react";
 import Image from "next/image";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
@@ -41,20 +41,17 @@ export function DocumentFigure({
 
   return (
     <span className={styles.figure}>
-      <span
-        className={styles.figureViewport}
-        role="region"
-        aria-label="Illustration"
-        tabIndex={shrunk ? undefined : 0}
-      >
+      <span className={styles.figureViewport} role="region" aria-label="Illustration">
         {shrunk ? (
           <button
             type="button"
             className={styles.figureEnlarge}
             aria-label="Enlarge illustration"
+            aria-haspopup="dialog"
             onClick={() => setOpen(true)}
           >
             {image}
+            <Maximize2 size={16} aria-hidden="true" />
           </button>
         ) : (
           image

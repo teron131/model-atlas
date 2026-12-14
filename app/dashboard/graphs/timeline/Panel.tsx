@@ -24,20 +24,19 @@ import { providerChartColor, providerDisplayName, providerLogo } from "../../sha
 import type { SearchDocument } from "../../shared/search";
 import { useUrlState } from "../../use-url-state";
 import { ChartFind, chartFindMatches, type ChartFindState, useChartFind } from "../ChartFind";
-import { ChartReadout, type ReadoutEntry } from "../ChartReadout";
+import { InstrumentReadout } from "../ChartReadout";
 import {
   CursorProjectionLayer,
+  markHighlight,
   pickAt,
   pickNames,
   pointerPosition,
-  projectionColor,
 } from "../plot/Interaction";
-import { labelBoxes, placeBesideStars } from "../plot/label-placement";
+import { placeBesideStars } from "../plot/label-placement";
 import {
   CHART_WIDTH,
   FrontierHorizon,
-  LabelMask,
-  NameMask,
+  LabelMasks,
   PlotFrame,
   starCore,
   StarGlows,
@@ -297,25 +296,8 @@ export const TimelinePanel = memo(function TimelinePanel({
       ? undefined
       : (currentModelLookup.byId.get(positionCatalogId(shown.id) ?? "") ??
         currentModelLookup.byName.get(shown.name));
-  const readout: ReadoutEntry | null =
-    shown == null
-      ? null
-      : {
-          name: shown.name,
-          logo: providerLogo(shown.provider),
-          facts: [
-            providerDisplayName(shown.provider),
-            { label: "Intelligence Index", value: shown.score.toFixed(1) },
-            DATE_FORMAT.format(Date.parse(shown.releaseDate)),
-            shown.coverage == null
-              ? "support unknown"
-              : `${Math.round(shown.coverage * 100)}% support`,
-            ...(shown.indexOnly ? ["index only"] : []),
-          ],
-          ...(shownModel == null
-            ? {}
-            : { open: () => openModelSheet({ ...shownModel, reasoning_effort: null }) }),
-        };
+  // A record's step reads its gain over the record it beat, as a Pareto frontier step reads its trade from the model before it.
+  const beaten = shown == null ? undefined : records[records.indexOf(shown) - 1];
   useEffect(() => {
     setPreview(null);
   }, [start, end]);
@@ -390,14 +372,44 @@ export const TimelinePanel = memo(function TimelinePanel({
   } as CSSProperties;
   const guideMask = useId();
   const leaderMask = useId();
-  // The active star's name takes its guides' colour, as on Pareto.
-  const litName = (point: TimelinePoint) =>
-    point.id === active?.id
-      ? { className: styles.litName, style: projectionColor(providerChartColor(point.provider)) }
-      : {};
-  const litIds = new Set(
-    [...labelled, ...added].filter((point) => !dimmed(point)).map(({ id }) => id),
-  );
+  // Hidden labels stay mounted for measurement. Only frontier labels animate during a replay.
+  const renderName = (point: TimelinePoint, group: "frontier" | "added") => {
+    const extra = group === "added";
+    const cx = xPoint(point);
+    const concealed = !extra && hidden(point.id);
+    const age = extra ? null : frame?.age(point.id);
+    const style = markHighlight(!concealed && point.id === active?.id, point.provider);
+    let opacity = dimmed(point) ? DIMMED_NAME_OPACITY : 1;
+    if (concealed || addedCrowded.has(point.id)) opacity = 0;
+    else if (frame && age != null) {
+      // Fade in on arrival, out at the camera's left edge and as the replay settles.
+      opacity =
+        easeOut((age - 120) / 300) * clamp01((cx - plotBounds.left) / 24) * (1 - frame.settle);
+    }
+    return (
+      <g
+        key={extra ? `added-${point.id}` : point.id}
+        aria-hidden={concealed || undefined}
+        className={style == null ? undefined : styles.litName}
+        style={style}
+        opacity={opacity}
+      >
+        <TextPointLabel
+          label={timelinePointLabel(point, compact)}
+          cx={cx}
+          cy={y(point.score)}
+          width={width}
+          height={height}
+          margin={margin}
+          xOffset={concealed ? undefined : markRadius(point) + 8}
+          placement={
+            concealed ? undefined : (extra ? addedPlacements : labelPlacements).get(point.id)
+          }
+          leaderMask={concealed ? undefined : leaderMask}
+        />
+      </g>
+    );
+  };
   const cameraClip = useId();
   // Ticks are labelled at the resolution they are spaced at, so no two read the same.
   const tickSpacing = (ticks[1] ?? Infinity) - (ticks[0] ?? 0);
@@ -473,7 +485,45 @@ export const TimelinePanel = memo(function TimelinePanel({
             />
           ) : null}
         </div>
-        {points ? <ChartReadout label="Timeline model details" entry={readout} /> : null}
+        {points && shown != null ? (
+          <InstrumentReadout
+            className={timeline.readout}
+            label="Timeline model details"
+            name={shown.name}
+            logo={providerLogo(shown.provider)}
+            detail={[
+              providerDisplayName(shown.provider),
+              shown.coverage == null
+                ? "support unknown"
+                : `${Math.round(shown.coverage * 100)}% support`,
+              ...(shown.indexOnly ? ["index only"] : []),
+            ]}
+            figures={[
+              {
+                value: shown.score.toFixed(1),
+                label: { full: "Intelligence Index", short: "index" },
+              },
+              {
+                value: DATE_FORMAT.format(Date.parse(shown.releaseDate)),
+                label: { full: "released", short: "" },
+              },
+              ...(beaten == null
+                ? []
+                : [
+                    {
+                      value: `+${(shown.score - beaten.score).toFixed(1)}`,
+                      label: daysAfter(beaten, shown),
+                      step: true as const,
+                    },
+                  ]),
+            ]}
+            open={
+              shownModel == null
+                ? undefined
+                : () => openModelSheet({ ...shownModel, reasoning_effort: null })
+            }
+          />
+        ) : null}
         {!points ? (
           <div className={timeline.loading} role="status">
             {error || "Loading Timeline…"}
@@ -509,14 +559,9 @@ export const TimelinePanel = memo(function TimelinePanel({
                   onBlur={() => setPreview(null)}
                 >
                   <defs>
-                    <LabelMask
-                      id={guideMask}
-                      width={width}
-                      height={height}
-                      labels={shownCallouts}
-                    />
-                    <NameMask
-                      id={leaderMask}
+                    <LabelMasks
+                      guideId={guideMask}
+                      leaderId={leaderMask}
                       width={width}
                       height={height}
                       labels={shownCallouts}
@@ -555,18 +600,6 @@ export const TimelinePanel = memo(function TimelinePanel({
                     margin={margin}
                     title="Intelligence Index"
                     compact={compact}
-                  />
-                  <CursorProjectionLayer
-                    projection={projection}
-                    bounds={plotBounds}
-                    stars={sky.stars}
-                    boxes={labelBoxes(
-                      shownCallouts.filter(({ key }) => litIds.has(key)),
-                      0,
-                    )}
-                    xLabel={projection == null ? "" : DATE_FORMAT.format(projection.xValue)}
-                    yLabel={projection == null ? "" : projection.yValue.toFixed(1)}
-                    color={active == null ? undefined : providerChartColor(active.provider)}
                   />
                   {frame == null ? null : (
                     <>
@@ -694,76 +727,16 @@ export const TimelinePanel = memo(function TimelinePanel({
                       ))}
                     </g>
                   </g>
-                  <g aria-label="Frontier model labels">
-                    {labelled.map((point) => {
-                      const cx = xPoint(point);
-                      const age = frame?.age(point.id);
-                      // A crowded-out name still renders unseen, so its text stays measured for when room opens.
-                      if (hidden(point.id)) {
-                        return (
-                          <g key={point.id} opacity={0} aria-hidden="true">
-                            <TextPointLabel
-                              label={timelinePointLabel(point, compact)}
-                              cx={cx}
-                              cy={y(point.score)}
-                              width={width}
-                              height={height}
-                              margin={margin}
-                            />
-                          </g>
-                        );
-                      }
-                      return (
-                        <g
-                          key={point.id}
-                          {...litName(point)}
-                          // In a replay a label fades in once its model arrives, out as its star leaves the plot, and out as the camera settles, when the placed labels take over; while a star or a lab is pointed at, the other names recede with their stars.
-                          opacity={
-                            frame == null || age == null
-                              ? dimmed(point)
-                                ? DIMMED_NAME_OPACITY
-                                : 1
-                              : easeOut((age - 120) / 300) *
-                                clamp01((cx - plotBounds.left) / 24) *
-                                (1 - frame.settle)
-                          }
-                        >
-                          <TextPointLabel
-                            label={timelinePointLabel(point, compact)}
-                            cx={cx}
-                            cy={y(point.score)}
-                            width={width}
-                            height={height}
-                            margin={margin}
-                            xOffset={markRadius(point) + 8}
-                            placement={labelPlacements.get(point.id)}
-                            leaderMask={leaderMask}
-                          />
-                        </g>
-                      );
-                    })}
-                    {added.map((point) => (
-                      // A crowded-out name still renders unseen, so its text stays measured for when room opens.
-                      <g
-                        key={`added-${point.id}`}
-                        {...litName(point)}
-                        opacity={
-                          addedCrowded.has(point.id) ? 0 : dimmed(point) ? DIMMED_NAME_OPACITY : 1
-                        }
-                      >
-                        <TextPointLabel
-                          label={timelinePointLabel(point, compact)}
-                          cx={xPoint(point)}
-                          cy={y(point.score)}
-                          width={width}
-                          height={height}
-                          margin={margin}
-                          xOffset={markRadius(point) + 8}
-                          placement={addedPlacements.get(point.id)}
-                          leaderMask={leaderMask}
-                        />
-                      </g>
-                    ))}
+                  <CursorProjectionLayer
+                    projection={projection}
+                    bounds={plotBounds}
+                    xLabel={projection == null ? "" : DATE_FORMAT.format(projection.xValue)}
+                    yLabel={projection == null ? "" : projection.yValue.toFixed(1)}
+                    color={active == null ? undefined : providerChartColor(active.provider)}
+                  />
+                  <g className={styles.skyNames} aria-label="Frontier model labels">
+                    {labelled.map((point) => renderName(point, "frontier"))}
+                    {added.map((point) => renderName(point, "added"))}
                   </g>
                 </svg>
               </SkyPlot>
@@ -878,3 +851,13 @@ const TimelineStar = memo(function TimelineStar({
     />
   );
 });
+
+/** The record a record beat and how many whole days later it arrived, naming that record where there is room. */
+function daysAfter(beaten: TimelinePoint, record: TimelinePoint) {
+  const days = Math.round(
+    (Date.parse(record.releaseDate) - Date.parse(beaten.releaseDate)) / DAY_MS,
+  );
+  if (days === 0) return { full: `over ${beaten.name} the same day`, short: "the same day" };
+  const span = `${days} ${days === 1 ? "day" : "days"}`;
+  return { full: `over ${beaten.name}, ${span} later`, short: `in ${span}` };
+}

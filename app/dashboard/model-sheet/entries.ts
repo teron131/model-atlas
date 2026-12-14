@@ -27,7 +27,6 @@ import { isModelSheetModel, type ModelSheetSlot } from "./open";
 /** One reasoning effort on its family's curve: Intelligence against median-relative cost on the family's shared benchmarks. */
 export type EffortPoint = {
   effort: string;
-  model: ModelAtlasModel;
   cost: number;
   intelligence: number;
 };
@@ -150,7 +149,6 @@ function effortCurve(
         ? [
             {
               effort: row.model.reasoning_effort,
-              model: row.model,
               cost: row.cost,
               intelligence: row.score,
             },

@@ -1,4 +1,4 @@
-/* The model search holds the rail's open middle, folding to an icon on the narrowest phones; profiles and additional filters follow it on wide screens and fold into a second ruled row on phones, while secondary choices use the top layer. */
+/* The rail folds filters into a second row before it collapses the model search to an icon. */
 /* Suggestions hang beneath the search on wide screens and span the whole rail on phones, where the search is narrow. */
 .query {
   position: relative;
@@ -20,6 +20,9 @@
 }
 .search:focus-within > svg {
   color: var(--ink);
+}
+.search:focus-within {
+  box-shadow: inset 0 -2px var(--selection-star);
 }
 .search input {
   flex: 1;
@@ -70,22 +73,28 @@
     display: none;
   }
 }
-/* Only phones fold the panel behind this toggle. */
 .trigger {
   position: relative;
   display: none;
-  place-items: center;
-  width: 40px;
-  padding: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  padding: 0 14px;
   border: 0;
   border-left: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
+  font: 500 var(--mono-chip) / 1.4 var(--font-mono);
   cursor: pointer;
 }
 .trigger:hover,
 .trigger[aria-expanded="true"] {
   color: var(--ink);
+}
+.trigger[aria-expanded="true"] svg:last-of-type,
+.panel [aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
 }
 .panel {
   display: flex;
@@ -127,11 +136,14 @@
 .profiles form {
   display: flex;
   align-items: stretch;
-  flex: 0 0 auto;
+  min-width: 0;
 }
 .profiles form input {
   width: 150px;
   padding: 0 10px;
+}
+.profiles .menuToggle {
+  flex-shrink: 1;
 }
 .panel .iconButton {
   display: grid;
@@ -141,19 +153,26 @@
   color: var(--muted);
   padding: 0;
 }
-.menuToggle {
+.menuToggle,
+.filters {
   display: flex;
   align-items: center;
   gap: 7px;
   white-space: nowrap;
   max-width: 210px;
 }
-.menuToggle span {
+.menuToggle span,
+.filters span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.menuToggle svg {
+.menuToggle svg,
+.filters svg {
   flex: 0 0 auto;
+}
+.panel .filters {
+  max-width: 190px;
+  border-left: 1px solid var(--line);
 }
 .menu {
   position: fixed;
@@ -165,9 +184,7 @@
   margin: 0;
   padding: 8px;
   border: 1px solid var(--line-strong);
-  background:
-    var(--horizon-gradient) top / 100% 1px no-repeat,
-    var(--paper);
+  background: var(--paper);
   color: var(--ink);
   box-shadow: var(--tooltip-shadow);
 }
@@ -213,45 +230,58 @@
   box-shadow: none;
   border-bottom: 1px solid var(--ink);
 }
-@media (max-width: 760px) {
+@media (max-width: 1080px) {
   .trigger {
-    display: grid;
+    display: flex;
   }
   .panel {
     display: none;
     grid-column: 1 / -1;
     height: 48px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
     border-top: 1px solid var(--line);
     border-left: 0;
   }
   .panel[data-open="true"] {
     display: flex;
   }
-  .search {
-    padding-inline: 10px;
+  .panel .filters {
+    margin-left: auto;
   }
-  .menuToggle {
-    max-width: 125px;
+  .panel .filters svg:first-child {
+    display: none;
   }
   .panel .iconButton {
-    width: 38px;
+    width: 44px;
+  }
+  .panel:has(form) > button {
+    display: none;
+  }
+  .panel:has(form) .profiles,
+  .profiles form {
+    flex: 1;
+  }
+  .profiles form input {
+    flex: 1;
+    width: 0;
+  }
+}
+@media (max-width: 600px) {
+  .trigger {
+    padding: 0;
+  }
+  .trigger > span:not(.activeDot),
+  .trigger > svg:last-of-type {
+    display: none;
   }
   .query {
     position: static;
   }
-}
-
-/* Below 940px the rail cannot fit its 420px of region links and a field wide enough for its placeholder side by side, so the search folds to its icon, with the field laid unseen over it to take the tap, and opens over the links while it has focus. */
-@media (max-width: 940px) {
   .search {
     position: relative;
     justify-content: center;
-    gap: 6px;
+    gap: 4px;
     min-width: 44px;
-    padding-inline: 14px;
+    padding-inline: 7px;
   }
   .search input {
     position: absolute;
@@ -291,22 +321,47 @@
   }
 }
 
-@media (max-width: 520px) {
-  .menuToggle span {
+@media (max-width: 560px) {
+  .panel .menuToggle,
+  .panel .filters {
+    gap: 4px;
+    padding-inline: 7px;
+    font-size: var(--type-caption-size);
+  }
+  .menuToggle svg:first-child {
     display: none;
   }
-  .panel:has(.profiles form) .profiles {
-    flex: 1;
-    min-width: 0;
+  .panel .filters {
+    flex: 0 1 auto;
+    min-width: 44px;
+    justify-content: center;
   }
-  .profiles form {
-    flex: 1;
-    min-width: 0;
+}
+@media (max-width: 440px) {
+  .panel .menuToggle,
+  .panel .filters {
+    gap: 2px;
+    padding-inline: 4px;
   }
-  .profiles form input {
-    flex: 1;
-    width: 0;
-    min-width: 0;
+  .panel .menuToggle {
+    min-width: 44px;
+    justify-content: center;
+  }
+  .panel:has(.filters + button) .profiles .menuToggle > :not(:first-child) {
+    display: none;
+  }
+  .panel:has(.filters + button) .profiles .menuToggle svg:first-child {
+    display: block;
+  }
+}
+@media (max-width: 370px) {
+  .profiles .menuToggle > :not(:first-child),
+  .panel:has(.filters + button) > .menuToggle span {
+    display: none;
+  }
+  .profiles .menuToggle svg:first-child,
+  .panel:has(.filters + button) > .menuToggle svg:first-child {
+    display: block;
   }
 }
 
@@ -346,6 +401,7 @@
   grid-template-columns: 14px minmax(0, 1fr) auto;
   column-gap: 9px;
   border-bottom: 0;
+  cursor: pointer;
 }
 .effortGrid {
   display: grid;
@@ -360,6 +416,8 @@
   border-bottom: 0;
 }
 @media (max-width: 520px) {
+  .menu .efforts .best,
+  .efforts .effortHeader,
   .menu .effortGrid > label {
     min-height: 44px;
   }
@@ -475,11 +533,12 @@
 .activeDot {
   position: absolute;
   top: 10px;
-  right: 8px;
+  right: 7px;
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--selection-star);
+  box-shadow: var(--selection-glow);
 }
 .error {
   display: flex;

@@ -23,7 +23,7 @@ import {
   SCATTER_CHART_MARGIN,
   scatterChartMargin,
 } from "../plot/Primitives";
-import { MUTED_STAR_GLOW, type SkyPlotScene, starBody } from "../plot/sky-renderer";
+import { FRONTIER_BODY_RADIUS, MUTED_STAR_GLOW, type SkyPlotScene } from "../plot/sky-renderer";
 import { DAY_MS, type TimelinePoint, timelinePointLabel, timelineScoreDomain } from "./chart-data";
 import { arrival, easeOut, RECORD_RISE_MS, type ReplayFrame } from "./replay";
 
@@ -371,6 +371,7 @@ export function addedNamesKey(
     : JSON.stringify({
         labels: added.map((point) => ({
           key: point.id,
+          hasGuides: point.id === scene.active?.id,
           label: timelinePointLabel(point, scene.compact),
           cx: xPoint(point),
           cy: y(point.score),
@@ -409,23 +410,20 @@ export function addedNameCallouts(
   return { addedCallouts, addedCrowded };
 }
 
-// A focused lab's records carry rays at full light, so its strokes stop at a frontier star's body.
-const RECORD_BODY = starBody({ role: "frontier", glow: 1 }, false);
-
 /** A stroke joining two of a lab's records, stopped short of each star, or `null` where the stars sit too close for one; a stroke entering at the window's edge starts there, where no star stands. */
 export function constellationStroke(
   segment: { x1: number; y1: number; x2: number; y2: number },
   fromEdge: boolean,
 ) {
   const length = Math.hypot(segment.x2 - segment.x1, segment.y2 - segment.y1);
-  const head = fromEdge ? 0 : RECORD_BODY;
-  if (length <= head + RECORD_BODY * 2) return null;
+  const head = fromEdge ? 0 : FRONTIER_BODY_RADIUS;
+  if (length <= head + FRONTIER_BODY_RADIUS * 2) return null;
   const ux = (segment.x2 - segment.x1) / length;
   const uy = (segment.y2 - segment.y1) / length;
   return {
     x1: segment.x1 + ux * head,
     y1: segment.y1 + uy * head,
-    x2: segment.x2 - ux * RECORD_BODY,
-    y2: segment.y2 - uy * RECORD_BODY,
+    x2: segment.x2 - ux * FRONTIER_BODY_RADIUS,
+    y2: segment.y2 - uy * FRONTIER_BODY_RADIUS,
   };
 }

@@ -1,8 +1,15 @@
 "use client";
 
-/** Model suggestions for a search field: the strongest models a query admits, offered as a combobox's options. The rail's global search, the sheet's compare search, and the charts' find fields share them; each caller decides what choosing one does. The table search's list of labels and benchmarks takes the same combobox behaviour and option. */
+/** Shared model lookup and keyboard navigation for the dashboard's search fields. Each surface decides what choosing a match does. */
 
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useState } from "react";
+import { Search } from "lucide-react";
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  useState,
+} from "react";
 
 import { canonicalModelKey } from "../../../src/model-atlas/identity/normalization";
 import { collapsedModels } from "../../../src/model-atlas/stats/model-variants";
@@ -12,7 +19,6 @@ import { formatScore } from "../table/format";
 import { modelLogo, modelName } from "./model-display";
 import { filterByGlobalModelFilters, type GlobalModelFilters } from "./model-filters";
 import { providerBrandColor } from "./provider-theme";
-import { hasSearchQuery } from "./search";
 
 import styles from "./model-suggestions.module.css";
 
@@ -38,16 +44,21 @@ export function modelSuggestionRow(model: ModelAtlasModel): ModelSuggestionRow {
   };
 }
 
-/**
- * The strongest collapsed models the search and filters admit, an exact name or id first.
- * Suggestions read the same filter pipeline as every view, so a list never offers a model those filters hide.
- */
+/** Search the whole snapshot even when a filter, such as the default release window, hides an older model from the charts. */
+export function catalogSuggestions(models: ModelAtlasModel[], q: string) {
+  return modelSuggestions(
+    models,
+    { q, provider: [], "max-cost": "all", rank: "all", days: "all", efforts: "best" },
+    null,
+  );
+}
+
+/** The strongest collapsed models the filters admit, with an exact name or id first. An empty query gives the Intelligence leaders. */
 export function modelSuggestions(
   models: ModelAtlasModel[],
   filters: GlobalModelFilters,
   fetchedAt: number | null,
 ): ModelAtlasModel[] {
-  if (!hasSearchQuery(filters.q)) return [];
   const query = filters.q.trim().toLocaleLowerCase("en");
   const exact = (model: ModelAtlasModel) =>
     model.id?.toLocaleLowerCase("en") === query || model.name?.toLocaleLowerCase("en") === query;
@@ -59,6 +70,8 @@ export function modelSuggestions(
     )
     .slice(0, MAX_SUGGESTIONS);
 }
+
+const optionId = (listId: string, index: number) => `${listId}-${index}`;
 
 /**
  * Combobox behaviour for a search that suggests models, keyed to the listbox `id`.
@@ -72,8 +85,9 @@ export function useModelSuggestions<T>(
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const listOpen = open && suggestions.length > 0;
+  const hide = () => setOpen(false);
   const pick = (item: T) => {
-    setOpen(false);
+    hide();
     setActive(-1);
     choose(item);
   };
@@ -92,51 +106,105 @@ export function useModelSuggestions<T>(
       pick(suggestions[active] ?? suggestions[0]!);
     } else if (event.key === "Escape" && listOpen) {
       event.preventDefault();
-      setOpen(false);
+      hide();
     }
   };
   return {
     listOpen,
-    /** Whether the field was typed in since the list last closed, which a caller reads to say why nothing matches. */
+    /** An open search with no suggestions can still show a message explaining why. */
     open,
     /** Typing reopens the list with nothing chosen yet. */
     show: () => {
       setOpen(true);
       setActive(-1);
     },
-    hide: () => setOpen(false),
+    hide,
     /** The search input's combobox attributes and handlers; the caller keeps its own value and change handler. */
     inputProps: {
       role: "combobox" as const,
       "aria-autocomplete": "list" as const,
       "aria-expanded": listOpen,
       "aria-controls": id,
-      "aria-activedescendant": listOpen && active >= 0 ? `${id}-${active}` : undefined,
+      "aria-activedescendant": listOpen && active >= 0 ? optionId(id, active) : undefined,
       autoComplete: "off",
       spellCheck: false,
       onKeyDown,
-      onBlur: () => setOpen(false),
+      onBlur: hide,
     },
-    /** The props for `ModelSuggestionList`, shown while `listOpen`. */
-    listProps: { id, suggestions, active, onActive: setActive, onPick: pick },
+    listProps: {
+      id,
+      suggestions,
+      active,
+      onActive: setActive,
+      onPick: pick,
+    },
   };
 }
 
-export function ModelSuggestionList<T>({
-  id,
-  suggestions,
-  active,
-  onActive,
-  onPick,
-  describe,
-}: {
-  id: string;
-  suggestions: readonly T[];
-  active: number;
-  onActive: (index: number) => void;
-  onPick: (item: T) => void;
-  describe: (item: T) => ModelSuggestionRow;
+type Suggestions<T> = ReturnType<typeof useModelSuggestions<T>>;
+export type SuggestionListProps<T> = Suggestions<T>["listProps"];
+
+export function SuggestionField<T>({
+  className,
+  iconSize = 15,
+  suggestion,
+  value,
+  onQueryChange,
+  showOnFocus = false,
+  children,
+  ...input
+}: Pick<
+  ComponentProps<"input">,
+  "className" | "id" | "title" | "aria-keyshortcuts" | "onKeyDown"
+> & {
+  iconSize?: number;
+  suggestion: Suggestions<T>;
+  "aria-label": string;
+  placeholder: string;
+  value: string;
+  onQueryChange: (query: string) => void;
+  showOnFocus?: boolean;
+  children?: ReactNode;
 }) {
+  const show = showOnFocus ? suggestion.show : undefined;
+  return (
+    <label className={className}>
+      <Search size={iconSize} aria-hidden="true" />
+      <input
+        type="search"
+        {...suggestion.inputProps}
+        {...input}
+        value={value}
+        onFocus={show}
+        onClick={show}
+        onChange={(event) => {
+          onQueryChange(event.currentTarget.value);
+          suggestion.show();
+        }}
+      />
+      {children}
+    </label>
+  );
+}
+
+export function ModelSuggestionList<T>({
+  suggestion,
+  describe,
+  empty,
+}: {
+  suggestion: Suggestions<T>;
+  describe: (item: T) => ModelSuggestionRow;
+  empty: ReactNode;
+}) {
+  if (!suggestion.open) return null;
+  if (!suggestion.listOpen) {
+    return empty == null ? null : (
+      <p className={`${styles.suggestions} ${styles.status}`} role="status">
+        {empty}
+      </p>
+    );
+  }
+  const { id, suggestions } = suggestion.listProps;
   return (
     <ul id={id} className={styles.suggestions} role="listbox" aria-label="Matching models">
       {suggestions.map((item, index) => {
@@ -144,11 +212,9 @@ export function ModelSuggestionList<T>({
         return (
           <SuggestionOption
             key={row.key}
-            id={`${id}-${index}`}
-            selected={index === active}
+            list={suggestion.listProps}
+            index={index}
             style={{ "--row-provider": providerBrandColor(row.provider) } as CSSProperties}
-            onActive={() => onActive(index)}
-            onPick={() => onPick(item)}
           >
             {row.logo ? (
               <img className={styles.logo} src={row.logo} alt="" width={16} height={16} />
@@ -168,40 +234,27 @@ export function ModelSuggestionList<T>({
   );
 }
 
-/** Says, in the suggestions' place, why a query offers nothing to choose. */
-export function ModelSuggestionStatus({ children }: { children: ReactNode }) {
-  return (
-    <p className={`${styles.suggestions} ${styles.status}`} role="status">
-      {children}
-    </p>
-  );
-}
-
-/** One option of a suggestion list: the pointer lights it and a click picks it, with focus kept in the search so choosing never blurs the field and closes the list first. */
-export function SuggestionOption({
-  id,
-  selected,
+/** Keep focus on the input until the click picks the option, so blur cannot close the list first. */
+export function SuggestionOption<T>({
+  list,
+  index,
   style,
-  onActive,
-  onPick,
   children,
 }: {
-  id: string;
-  selected: boolean;
+  list: SuggestionListProps<T>;
+  index: number;
   style?: CSSProperties;
-  onActive: () => void;
-  onPick: () => void;
   children: ReactNode;
 }) {
   return (
     <li
-      id={id}
+      id={optionId(list.id, index)}
       role="option"
-      aria-selected={selected}
+      aria-selected={index === list.active}
       style={style}
       onMouseDown={(event) => event.preventDefault()}
-      onMouseEnter={onActive}
-      onClick={onPick}
+      onMouseEnter={() => list.onActive(index)}
+      onClick={() => list.onPick(list.suggestions[index]!)}
     >
       {children}
     </li>

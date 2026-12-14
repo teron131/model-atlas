@@ -18,6 +18,8 @@ const SCROLL_PAGE_STEP_RATIO = 0.85;
 // Rail labels are measurement labels, estimated at this width per character to keep neighbours apart.
 const RAIL_LABEL_CHAR_PX = 8.1;
 const RAIL_LABEL_GAP_PX = 16;
+// Compact names use the phone score headers' sans, without numbers or letter spacing.
+const COMPACT_CHAR_PX = 5.4;
 
 /** A name scrolls its group to just after the pinned columns, or as near as the table's end allows; dragging anywhere on the track moves the star to the pointer. */
 export function TableScrollRail({
@@ -65,12 +67,24 @@ export function TableScrollRail({
   // The last group whose scroll position the table has reached, given each group's position in order.
   const lastReached = (scrolls: readonly number[]) =>
     scrolls.filter((scroll) => scroll <= snapshot.scrollLeft + 1).length - 1;
-  // A crowded rail keeps the name of the group at the reading line.
+  // Use whole pixels so nudging a name forward and back cannot put it just below zero.
+  const fullWidths = labels.map(({ name, count }) =>
+    Math.ceil(`${name} ${count}`.trim().length * RAIL_LABEL_CHAR_PX),
+  );
+  const gaps = Math.max(1, runs.length - 1);
+  const compact =
+    fullWidths.reduce((sum, width) => sum + width, 0) + gaps * RAIL_LABEL_GAP_PX >
+    snapshot.clientWidth;
+  const widths = compact
+    ? labels.map(({ name }) => Math.ceil(name.length * COMPACT_CHAR_PX))
+    : fullWidths;
+  const room = snapshot.clientWidth - widths.reduce((sum, width) => sum + width, 0);
   const placements = railLabelPlacements(
-    labels.map(({ name, count }) => `${name} ${count}`.trim().length),
+    widths,
     starts,
     snapshot.clientWidth,
     lastReached(reach),
+    clamp(Math.floor(room / gaps), 4, RAIL_LABEL_GAP_PX),
   );
   // As on the research rail, each waypoint sits under its name rather than at the exact column, so the two never drift apart.
   const waypoints = placements.map((placement) => placement.center);
@@ -162,23 +176,33 @@ export function TableScrollRail({
   );
 
   return (
-    <div className="table-scrollbar" data-scrollable={canScroll} style={railStyle}>
+    <div
+      className="table-scrollbar"
+      data-scrollable={canScroll}
+      data-overflow-end={snapshot.scrollLeft < snapshot.maxScrollLeft - 1}
+      style={railStyle}
+    >
       {runs.length > 1 ? (
-        <div className="table-scrollbar-labels" role="group" aria-label="Column groups">
+        <div
+          className="table-scrollbar-labels"
+          data-compact={compact || undefined}
+          role="group"
+          aria-label="Column groups"
+        >
           {labels.map(({ name, count }, index) => (
             <button
               key={runs[index]!.group}
               type="button"
               className="table-scrollbar-label"
               style={{ left: `${placements[index]!.center * 100}%` }}
-              data-active={index === active}
+              aria-current={index === active ? "location" : undefined}
               data-crowded={placements[index]!.crowded}
               aria-controls={regionId}
               title={`Show the ${name.toLowerCase()} columns`}
               onClick={() => onScrollTo(Math.max(0, reach[index]!), { smooth: true })}
             >
               {name}
-              {count ? <b>{count}</b> : null}
+              {count ? <b className={compact ? "visually-hidden" : undefined}>{count}</b> : null}
             </button>
           ))}
         </div>
@@ -308,12 +332,12 @@ function smoothFlight(knots: readonly FlightKnot[]) {
  * Only when the rail is too narrow for every name does the group being read keep its name while any other name that would crowd a placed one is hidden until it takes keyboard focus.
  */
 function railLabelPlacements(
-  lengths: readonly number[],
+  widths: readonly number[],
   starts: readonly number[],
   railWidth: number,
   active: number,
+  gap: number,
 ) {
-  const widths = lengths.map((length) => length * RAIL_LABEL_CHAR_PX);
   const anchors = starts.map((start, index) =>
     Math.max(0, Math.min(start * railWidth, railWidth - widths[index]!)),
   );
@@ -321,16 +345,13 @@ function railLabelPlacements(
     railWidth > 0 ? (left + widths[index]! / 2) / railWidth : 0;
   const nudged = [...anchors];
   for (let index = 1; index < nudged.length; index += 1) {
-    nudged[index] = Math.max(
-      nudged[index]!,
-      nudged[index - 1]! + widths[index - 1]! + RAIL_LABEL_GAP_PX,
-    );
+    nudged[index] = Math.max(nudged[index]!, nudged[index - 1]! + widths[index - 1]! + gap);
   }
   for (let index = nudged.length - 1; index >= 0; index -= 1) {
     const limit =
       index === nudged.length - 1
         ? railWidth - widths[index]!
-        : nudged[index + 1]! - RAIL_LABEL_GAP_PX - widths[index]!;
+        : nudged[index + 1]! - gap - widths[index]!;
     nudged[index] = Math.min(nudged[index]!, limit);
   }
   if (nudged.every((left) => left >= 0)) {
@@ -343,12 +364,7 @@ function railLabelPlacements(
       continue;
     }
     const box = { left: anchors[index]!, right: anchors[index]! + widths[index]! };
-    if (
-      placed.some(
-        (other) =>
-          box.left < other.right + RAIL_LABEL_GAP_PX && box.right + RAIL_LABEL_GAP_PX > other.left,
-      )
-    ) {
+    if (placed.some((other) => box.left < other.right + gap && box.right + gap > other.left)) {
       crowded.add(index);
     } else {
       placed.push(box);

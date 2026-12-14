@@ -1,7 +1,7 @@
 /* Duels' own marks; frames, controls, readouts, stars, and shared marks come from the dashboard's chart styles. */
 
-/* The pointed duel's row and column, lit and ruled as the evidence table's rows are. */
-.row {
+/* Trace the opponent's column down to the selected cell. */
+.opponent {
   fill: var(--hover);
 }
 
@@ -9,14 +9,50 @@
   stroke: var(--line);
 }
 
+.win {
+  fill: var(--ink);
+  filter: drop-shadow(0 0 1px var(--ink));
+}
+
+.loss {
+  fill: none;
+  stroke: rgb(var(--ink-rgb) / 0.34);
+}
+
+.focus {
+  fill: var(--selection-star);
+  filter: drop-shadow(0 0 1.5px var(--horizon-violet));
+}
+
+.score {
+  fill: var(--ink);
+  font: 620 var(--type-readout-size) var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.segment circle {
+  fill: currentColor;
+  filter: drop-shadow(0 0 1.5px currentColor);
+}
+
+.segment line {
+  opacity: 0.5;
+}
+
+.segment[data-open] circle {
+  fill: var(--ink);
+}
+
+:global(html[data-model-atlas-theme="light"]) :is(.focus, .segment circle, .win) {
+  filter: none;
+}
+
 /* A drawn duel is an unlit point, in both models' rows. */
 .draw {
   fill: rgb(var(--ink-rgb) / 0.5);
 }
 
-/* An opponent's name over its dot column turns ink and bold while one of its duels is shown, as a hovered benchmark's header does in the evidence table. */
 .column[data-pointed] {
-  fill: var(--ink);
   font-weight: 800;
 }
 

@@ -16,21 +16,14 @@ import {
 import type { ModelAtlasModel } from "../../../../src/model-atlas/stats/types";
 import { openModelSheet } from "../../model-sheet/open";
 import { modelName } from "../../shared/model-display";
+import { providerChartColor } from "../../shared/provider-theme";
 import { labelBoxes, type PlacedLabel } from "./label-placement";
 import type { AxisReadingAt, PlotBounds } from "./Primitives";
-import { lineBehind, type LineStar } from "./star-marks";
 
 import styles from "../graphs.module.css";
 
 // The pointer picks the nearest point within this many plot units, and none farther away.
 const SNAP_DISTANCE = 24;
-
-type CursorProjection = {
-  x: number;
-  y: number;
-  xValue: number;
-  yValue: number;
-};
 
 type PlotPoint = { x: number; y: number };
 
@@ -80,9 +73,13 @@ export function pickNames(labels: readonly PlacedLabel[]): PickName[] {
   return labelBoxes(labels, NAME_PICK_PADDING);
 }
 
-/** The style giving the guides, readings, and lit names inside it the pointed model's lab colour. */
-export function projectionColor(color: string): CSSProperties {
+function projectionColor(color: string): CSSProperties {
   return { "--projection-color": color } as CSSProperties;
+}
+
+/** A highlighted label's leader shares the lab colour of the axis guides. */
+export function markHighlight(active: boolean, provider: string | null) {
+  return active ? projectionColor(providerChartColor(provider)) : undefined;
 }
 
 /** What the pointer at `at` picks, as Pareto picks: a name under it picks its own star, so a name away from its star is read back to it; elsewhere the nearest star within reach, and in empty sky nothing. */
@@ -98,33 +95,28 @@ export function pickAt(
   return named?.key ?? nearestPoint(at, plot, stars)?.key ?? null;
 }
 
-/** An SVG's handlers for pointing and picking by `pickAt`: a mouse points as it moves, a touch only by tapping; a click or tap on a mark picks it and goes no further, while one in empty sky picks nothing, letting any pick go as Pareto's does, and passes on to the page. */
-export function pickHandlers({
-  plot,
-  stars,
-  names,
+/** A mouse previews as it moves and touch picks only on tap. Only clicks in empty sky bubble up to release a pin. */
+export function pickHandlers<T>({
+  hitAt,
   onPoint,
   onPick,
 }: {
-  plot: PlotBounds;
-  stars: readonly PickStar[];
-  names: readonly PickName[];
-  onPoint: (key: string | null) => void;
-  onPick: (key: string | null) => void;
+  hitAt: (at: PlotPoint) => T | null;
+  onPoint: (hit: T | null, at: PlotPoint) => void;
+  onPick: (hit: T | null) => void;
 }) {
-  const keyAt = (event: ReactMouseEvent<SVGSVGElement>) =>
-    pickAt(pointerPosition(event), plot, stars, names);
   return {
     onPointerMove: (event: ReactPointerEvent<SVGSVGElement>) => {
       if (event.pointerType === "touch") return;
-      const key = keyAt(event);
-      event.currentTarget.style.cursor = key == null ? "" : "pointer";
-      onPoint(key);
+      const at = pointerPosition(event);
+      const hit = hitAt(at);
+      event.currentTarget.style.cursor = hit == null ? "" : "pointer";
+      onPoint(hit, at);
     },
     onClick: (event: ReactMouseEvent<SVGSVGElement>) => {
-      const key = keyAt(event);
-      if (key != null) event.stopPropagation();
-      onPick(key);
+      const hit = hitAt(pointerPosition(event));
+      if (hit != null) event.stopPropagation();
+      onPick(hit);
     },
   };
 }
@@ -141,20 +133,16 @@ export function CursorCapture({ bounds }: { bounds: PlotBounds }) {
   );
 }
 
-/** Pareto's pointer for an XY plot: dashed guides from the pointed star to both axes, behind every star in `stars` and the lit names' text in `boxes` but on through dimmed names, and readings on the axes over the tick labels, outside the plot where model names never go. */
+/** Guides run straight through the field to both axes. Readings replace the ticks they overlap. */
 export function CursorProjectionLayer({
   projection,
   bounds,
-  stars,
-  boxes,
   xLabel,
   yLabel,
   color,
 }: {
-  projection: CursorProjection | null;
+  projection: PlotPoint | null;
   bounds: PlotBounds;
-  stars: readonly LineStar[];
-  boxes: readonly PlotBounds[];
   xLabel: string;
   yLabel: string;
   color?: string;
@@ -167,18 +155,8 @@ export function CursorProjectionLayer({
       className={styles.cursorProjection}
       style={color == null ? undefined : projectionColor(color)}
     >
-      <Guide
-        from={projection}
-        to={{ x: projection.x, y: bounds.bottom }}
-        stars={stars}
-        boxes={boxes}
-      />
-      <Guide
-        from={projection}
-        to={{ x: bounds.left, y: projection.y }}
-        stars={stars}
-        boxes={boxes}
-      />
+      <Guide from={projection} to={{ x: projection.x, y: bounds.bottom }} />
+      <Guide from={projection} to={{ x: bounds.left, y: projection.y }} />
       <AxisReading x={projection.x} y={bounds.bottom + 24} textAnchor="middle">
         {xLabel}
       </AxisReading>
@@ -189,25 +167,21 @@ export function CursorProjectionLayer({
   );
 }
 
-/** Pareto's pointer for a row chart: dashed guides in `color` from stars straight down to the x-axis at `bottom`, behind every star in `stars` and text in `boxes`, each reading its value there over the tick labels, which `XAxisTicks` clears when given the same readings. */
+/** Row charts drop a guide from each picked star to its reading. Pass the same readings to `XAxisTicks` so overlapping tick labels give way. */
 export function XAxisGuides({
   color,
   bottom,
-  stars,
-  boxes,
   guides,
 }: {
   color: string;
   bottom: number;
-  stars: readonly LineStar[];
-  boxes: readonly PlotBounds[];
   guides: readonly AxisGuide[];
 }) {
   return (
     <g className={styles.cursorProjection} style={projectionColor(color)}>
       {guides.map(({ x, y, reading }) => (
         <g key={reading.x}>
-          <Guide from={{ x, y }} to={{ x, y: bottom }} stars={stars} boxes={boxes} />
+          <Guide from={{ x, y }} to={{ x, y: bottom }} />
           <AxisReading x={reading.x} y={bottom + 24} textAnchor={reading.anchor}>
             {reading.text}
           </AxisReading>
@@ -222,21 +196,17 @@ export function starGuide(x: number, y: number, text: string): AxisGuide {
   return { x, y, reading: { x, text, anchor: "middle" } };
 }
 
-/** A dashed guide straight from the pointed star at `from` to `to`, meeting the pointed star's flaring body and running behind every other star in `stars` and text in `boxes`. */
-function Guide({
-  from,
-  to,
-  stars,
-  boxes,
-}: {
-  from: PlotPoint;
-  to: PlotPoint;
-  stars: readonly LineStar[];
-  boxes: readonly PlotBounds[];
-}) {
-  return lineBehind(from, to, stars, boxes, from).map((piece) => (
-    <line key={`${piece.x1},${piece.y1}`} {...piece} />
-  ));
+function Guide({ from, to }: { from: PlotPoint; to: PlotPoint }) {
+  const vertical = from.x === to.x;
+  return (
+    <g>
+      <line className={styles.guideDots} x1={from.x} y1={from.y} x2={to.x} y2={to.y} />
+      <path
+        className={styles.guideTick}
+        d={vertical ? `M${to.x - 5},${to.y}h10` : `M${to.x},${to.y - 5}v10`}
+      />
+    </g>
+  );
 }
 
 // A reading's backdrop reaches this far past its text on either side.

@@ -1,21 +1,21 @@
 "use client";
 
-/** Labs, beneath the Timeline, set on the row grid it shares with Lookback: the leading labs ranked by their strongest supported model released by the window's end, each row the lab's strongest models as stars on one Intelligence Index scale, the leader named at its star. Rows also steer the Timeline: the pointer picks a star as Pareto does, which drops a dashed guide reading its index on the axis and is named with its score, while the chart draws its lab and its readout follows; pressing picks that model, and a focused row points at its leader. */
+/** Each lab's best supported model sets its rank at the end of the Timeline window. Pointing at any of its stars previews that model and the lab's record history on the Timeline. */
 
 import { scaleLinear } from "d3-scale";
-import { memo, useMemo, useState } from "react";
+import { memo, useId, useMemo, useState } from "react";
 
 import { providerChartColor, providerDisplayName } from "../../shared/provider-theme";
 import { starGuide, XAxisGuides } from "../plot/Interaction";
-import { CHART_WIDTH, monoWidth, plotBoundsFor, StarMark, XAxisTicks } from "../plot/Primitives";
-import { noteBox, QUIET, rowChartRows, RowLabel, rowTextBoxes, Trail } from "../plot/RowChart";
-import { MUTED_STAR_GLOW, type SkyPlotStar } from "../plot/sky-renderer";
-import { SkyFigure } from "../plot/SkyFigure";
+import { CHART_WIDTH, RankCurve, RankTrailGradient, XAxisTicks } from "../plot/Primitives";
+import { QUIET } from "../plot/RowChart";
+import { MUTED_STAR_GLOW } from "../plot/sky-renderer";
+import { SkyFigure, StarMarks } from "../plot/SkyFigure";
 import { useChartLayout } from "../use-chart-layout";
 import type { TimelinePoint } from "./chart-data";
 import { hasRecordSupport, LAB_MINIMUM_MODELS, LEADING_LAB_COUNT, leadingLabs } from "./frontier";
+import { ROW_STAR, TimelineRow, timelineRows } from "./Rows";
 
-import graphs from "../graphs.module.css";
 import timeline from "./timeline.module.css";
 
 // Each lab's row shows its strongest few models, enough to read the depth behind its leader without reaching back through its history.
@@ -41,30 +41,31 @@ export const TimelineLabs = memo(function TimelineLabs({
   onPick: (model: TimelinePoint | null) => void;
 }) {
   const layout = useChartLayout(CHART_WIDTH);
+  const trailId = useId();
   const [hovered, setHovered] = useState<string | null>(null);
   const [focusedRow, setFocusedRow] = useState<number | null>(null);
   const labRows = useMemo(() => rankLabs(points, end), [points, end]);
   if (labRows.length === 0) return null;
 
-  const { width, compact } = layout;
-  const { margin, rowHeight, rowTop, markY, textY } = rowChartRows(width, compact);
-  const height = margin.top + labRows.length * rowHeight + margin.bottom;
-  const bounds = plotBoundsFor(width, height, margin);
+  const grid = timelineRows(layout.width, labRows.length, "labs");
+  const { bounds, height, markY, labelBox } = grid;
   // Every row reads one index scale, spanning the listed labs' models, so the rows compare as the chart's y-axis does.
   const scores = labRows.flatMap(({ models }) => models.map((model) => model.score));
   const x = scaleLinear()
     .domain([Math.min(...scores), Math.max(...scores)])
     .nice()
-    .range([bounds.left + 16, Math.max(bounds.left + 17, bounds.right - 16)]);
-  const ticks = x.ticks(4);
+    .range(grid.range);
+  const ticks = x.ticks(bounds.right - bounds.left < 220 ? 3 : 5);
   const quiet = (provider: string) => focusLab != null && focusLab !== provider;
-  const byId = new Map(labRows.flatMap(({ models }) => models.map((model) => [model.id, model])));
+  const byId = new Map(
+    labRows.flatMap(({ models }, row) =>
+      models.map((model) => [model.id, { model, row }] as const),
+    ),
+  );
   // The star under the pointer, else the leader of a row the keyboard focuses, else the Timeline's pick while a row lists it, so a tap on a phone holds its guide.
   const focusedLeader = focusedRow == null ? undefined : labRows[focusedRow]?.leader;
   const pointedId = hovered ?? focusedLeader?.id ?? pickedId;
-  const pointed = labRows
-    .flatMap(({ models }, row) => models.map((model) => ({ model, row })))
-    .find(({ model }) => model.id === pointedId);
+  const pointed = pointedId == null ? undefined : byId.get(pointedId);
   // The pointed model's index, read on the axis under its star.
   const guide =
     pointed == null
@@ -74,54 +75,49 @@ export const TimelineLabs = memo(function TimelineLabs({
     setHovered(model?.id ?? null);
     onPoint(model);
   };
-  // A lab's other models are dimmed stars, as Lookback dims the record a model passes, so the leader and a pointed model read in front of them.
-  const stars: SkyPlotStar[] = labRows.flatMap(({ leader, models }, index) =>
-    models.map((model) => ({
-      key: model.id,
-      x: x(model.score),
-      y: markY(index),
-      color: providerChartColor(model.provider),
-      role: "star",
-      glow:
-        (model === leader || model === pointed?.model) && !quiet(model.provider)
-          ? 1
-          : MUTED_STAR_GLOW,
-    })),
+  const stars = labRows.flatMap(({ leader, models }, index) =>
+    models.map((model) => {
+      const cx = x(model.score);
+      const prominent = model === leader || model === pointed?.model;
+      const crowded =
+        !prominent &&
+        models.some(
+          (other) => other !== model && Math.abs(x(other.score) - cx) < 2 * ROW_STAR.star.radius,
+        );
+      return {
+        key: model.id,
+        x: cx,
+        y: markY(index),
+        color: providerChartColor(model.provider),
+        ...(model === leader ? ROW_STAR.frontier : crowded ? ROW_STAR.crowded : ROW_STAR.star),
+        glow: quiet(model.provider) ? MUTED_STAR_GLOW : prominent ? 1 : 0.78,
+      };
+    }),
   );
-  // A row's note names its leader at rest and its pointed model with that model's score, reading over the trail to end at the star, or past the star where the plot's start comes first.
-  const notes = labRows.map(({ leader }, index) => {
-    const subject = pointed?.row === index ? pointed.model : null;
-    const text = subject == null ? leader.name : `${subject.name} ${subject.score.toFixed(1)}`;
-    const star = x((subject ?? leader).score);
-    const anchor: "start" | "end" =
-      star - 7 - monoWidth(text, "micro") >= bounds.left ? "end" : "start";
-    return { subject, text, star, anchor, x: anchor === "end" ? star - 7 : star + 7 };
-  });
-  // Every row's name, index, and note: the name and index pick the row's leader, and the note the model it names; as on Pareto, a pointer's guide passes behind a lit row's and runs on through the quieted rows'.
-  const textBoxes = labRows.flatMap(({ leader }, index) => [
-    ...rowTextBoxes(
-      textY(index),
-      providerDisplayName(leader.provider),
-      leader.score.toFixed(1),
-      width,
-    ).map((box) => ({ key: leader.id, row: index, ...box })),
-    {
-      key: (notes[index]!.subject ?? leader).id,
-      row: index,
-      ...noteBox(notes[index]!.x, markY(index) - 6, notes[index]!.text, notes[index]!.anchor),
-    },
-  ]);
+  const leaders = labRows.map(({ leader }, row) => ({ x: x(leader.score), y: markY(row) }));
+  const labels = leaders.map((star, index) => ({
+    key: labRows[index]!.leader.id,
+    ...labelBox(star, leaders[index - 1]),
+  }));
 
   return (
     <div className={timeline.rowChart} data-capture-exclude>
-      <p className={timeline.rowChartHead}>
-        <span>
-          <span className={timeline.rowChartName}>Labs</span>
-          {labRows.length === LEADING_LAB_COUNT ? `Top ${LEADING_LAB_COUNT}` : "All"} with more than{" "}
-          {LAB_MINIMUM_MODELS} models
-        </span>
-        <span aria-hidden="true">Index</span>
-      </p>
+      <div className={timeline.rowChartHead}>
+        <h3>Labs</h3>
+        <p aria-live="polite">
+          {pointed ? (
+            <>
+              <strong>{pointed.model.name}</strong> · {pointed.model.score.toFixed(1)}
+            </>
+          ) : (
+            <>
+              {labRows.length === LEADING_LAB_COUNT && `Top ${LEADING_LAB_COUNT} with `}
+              {LAB_MINIMUM_MODELS + 1}+ models · Best {MODELS_PER_LAB} per lab
+            </>
+          )}
+        </p>
+        <span>Intelligence Index</span>
+      </div>
       <SkyFigure
         layout={layout}
         height={height}
@@ -131,10 +127,10 @@ export const TimelineLabs = memo(function TimelineLabs({
         stars={stars}
         pick={{
           stars,
-          names: textBoxes,
-          onPoint: (key) => point(key == null ? null : byId.get(key)!),
+          names: labels,
+          onPoint: (key) => point(key == null ? null : byId.get(key)!.model),
           onPick: (key) => {
-            const model = key == null ? null : byId.get(key)!;
+            const model = key == null ? null : byId.get(key)!.model;
             point(model);
             onPick(model);
           },
@@ -143,102 +139,85 @@ export const TimelineLabs = memo(function TimelineLabs({
         label="Labs: each leading lab's strongest models by Intelligence Index"
         role="group"
         onLeave={() => point(null)}
-        // Each lab's trail runs from its weakest listed model to its leader beneath the stars, so every star on it lies over the line.
-        underlay={labRows.map(({ leader, models }, index) => (
-          <g key={leader.provider} opacity={quiet(leader.provider) ? QUIET.mark : 1}>
-            <Trail
-              from={x(models.at(-1)!.score)}
-              to={x(leader.score)}
-              y={markY(index)}
-              color={providerChartColor(leader.provider)}
-              kind="span"
-            />
-          </g>
-        ))}
+        underlay={
+          <>
+            {leaders.length > 1 && (
+              <g opacity={focusLab == null ? 1 : QUIET.mark}>
+                <RankCurve
+                  stars={leaders}
+                  start={bounds.left}
+                  top={bounds.top}
+                  bottom={bounds.bottom}
+                />
+              </g>
+            )}
+            <defs>
+              <RankTrailGradient id={trailId} />
+              {focusLab != null && (
+                <RankTrailGradient
+                  id={`${trailId}-active`}
+                  highlight={providerChartColor(focusLab)}
+                />
+              )}
+            </defs>
+            {leaders.map(({ x, y }, index) => {
+              const { provider } = labRows[index]!.leader;
+              return (
+                <rect
+                  key={provider}
+                  x={bounds.left}
+                  y={y - 0.5}
+                  width={x - bounds.left}
+                  height={1}
+                  shapeRendering="crispEdges"
+                  fill={focusLab === provider ? `url(#${trailId}-active)` : `url(#${trailId})`}
+                  opacity={quiet(provider) ? QUIET.mark : 1}
+                />
+              );
+            })}
+          </>
+        }
       >
-        {ticks.map((tick) => (
-          <line
-            key={tick}
-            className={graphs.scaleGrid}
-            x1={x(tick)}
-            x2={x(tick)}
-            y1={bounds.top}
-            y2={bounds.bottom}
-          />
-        ))}
         <XAxisTicks
           ticks={ticks}
           xPoint={x}
           y={bounds.bottom}
           format={String}
           readings={guide == null ? [] : [guide.reading]}
+          labelMinGap={30}
           keyPrefix="labs"
         />
+        <StarMarks stars={stars} />
         {pointed == null || guide == null ? null : (
           <XAxisGuides
             color={providerChartColor(pointed.model.provider)}
             bottom={bounds.bottom}
-            stars={stars}
-            boxes={textBoxes.filter(({ row }) => !quiet(labRows[row]!.leader.provider))}
             guides={[guide]}
           />
         )}
         {labRows.map(({ leader, models }, index) => {
-          const y = markY(index);
-          const to = x(leader.score);
-          const dimmed = quiet(leader.provider);
           const lab = providerDisplayName(leader.provider);
-          const score = leader.score.toFixed(1);
-          const note = notes[index]!;
           return (
-            <g key={leader.provider} className={graphs.partedText}>
-              <RowLabel y={textY(index)} name={lab} provider={leader.provider} dimmed={dimmed} />
-              <g opacity={dimmed ? QUIET.mark : 1}>
-                <text className={graphs.plotNote} x={note.x} y={y - 6} textAnchor={note.anchor}>
-                  {note.text}
-                </text>
-              </g>
-              <StarMark cx={to} cy={y} provider={leader.provider} />
-              {note.subject == null || note.subject === leader ? null : (
-                <StarMark cx={note.star} cy={y} provider={note.subject.provider} />
-              )}
-              <text
-                className={graphs.plotValue}
-                x={width}
-                y={textY(index)}
-                dy="0.34em"
-                textAnchor="end"
-                opacity={dimmed ? QUIET.text : 1}
-              >
-                {score}
-              </text>
-              <rect
-                className={`${graphs.hit} ${timeline.labRow}`}
-                x={0}
-                y={rowTop(index)}
-                width={width}
-                height={rowHeight}
-                role="button"
-                tabIndex={0}
-                aria-pressed={models.some((model) => model.id === pickedId)}
-                aria-label={`${lab}: ${leader.name}, Intelligence Index ${score}`}
-                // The row is the keyboard's; pointers pick through the plot, as on Pareto.
-                pointerEvents="none"
-                onFocus={() => {
-                  setFocusedRow(index);
-                  onPoint(leader);
-                }}
-                onBlur={() => {
-                  setFocusedRow(null);
-                  point(null);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" && event.key !== " ") return;
-                  event.preventDefault();
-                  onPick(pointed?.row === index ? pointed.model : leader);
-                }}
-              />
-            </g>
+            <TimelineRow
+              key={leader.provider}
+              box={labels[index]!}
+              point={leader}
+              name={lab}
+              label={`${lab}, ${leader.name}, Intelligence Index ${leader.score.toFixed(1)}`}
+              dimmed={quiet(leader.provider)}
+              pressed={models.some((model) => model.id === pickedId)}
+              onFocus={() => {
+                setFocusedRow(index);
+                onPoint(leader);
+              }}
+              onBlur={() => {
+                setFocusedRow(null);
+                point(null);
+              }}
+              onPick={() => onPick(leader)}
+            >
+              <span className={timeline.model}>{leader.name}</span>
+            </TimelineRow>
           );
         })}
       </SkyFigure>

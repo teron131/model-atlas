@@ -8,11 +8,9 @@ import {
   Check,
   ChevronDown,
   CopyPlus,
-  Ellipsis,
   Gauge,
   RotateCcw,
   Save,
-  Search,
   SlidersHorizontal,
   Trash2,
   X,
@@ -31,7 +29,8 @@ import type { ModelAtlasModel } from "../../src/model-atlas/stats/types";
 import { matchingProfileModelCount, sameProfileFilters, useModelProfiles } from "./model-profiles";
 import { openModelSheet } from "./model-sheet/open";
 import { regionElement } from "./research-index";
-import { Checklist } from "./shared/Checklist";
+import { holdDashboardPosition } from "./ResearchRegions";
+import { Checklist, ChecklistBox } from "./shared/Checklist";
 import { modelName } from "./shared/model-display";
 import {
   costFilterOptions,
@@ -47,10 +46,11 @@ import {
   UNSPECIFIED_EFFORT,
 } from "./shared/model-filters";
 import {
+  catalogSuggestions,
   ModelSuggestionList,
   modelSuggestionRow,
   modelSuggestions,
-  ModelSuggestionStatus,
+  SuggestionField,
   useModelSuggestions,
 } from "./shared/ModelSuggestions";
 import { providerLogo } from "./shared/provider-theme";
@@ -132,17 +132,13 @@ export function GlobalModelControls({
     [models, fetchedAt, filters],
   );
   const suggestions = useMemo(
-    () => modelSuggestions(models, filters, fetchedAt),
+    () => (hasSearchQuery(filters.q) ? modelSuggestions(models, filters, fetchedAt) : []),
     [models, fetchedAt, filters],
   );
   // A search the other filters empty names its strongest match and what hides it, so an empty view never reads as a missing model.
   const searchStatus = useMemo(() => {
     if (suggestions.length > 0 || !hasSearchQuery(filters.q)) return null;
-    const [hidden] = modelSuggestions(
-      models,
-      { q: filters.q, provider: [], "max-cost": "all", rank: "all", days: "all", efforts: "best" },
-      fetchedAt,
-    );
+    const [hidden] = catalogSuggestions(models, filters.q);
     if (hidden == null) return "No model matches.";
     const hiding = hidingFilters(hidden, filters, fetchedAt);
     return `${modelName(hidden)} is hidden by the ${FILTER_LIST.format(hiding)} ${hiding.length > 1 ? "filters" : "filter"}.`;
@@ -187,6 +183,10 @@ export function GlobalModelControls({
   } = useModelProfiles(filters, matchedCount);
   const isDefault = sameProfileFilters(filters, DEFAULT_GLOBAL_MODEL_FILTERS);
   const activeFilters = activeFilterLabels(filters, providerChoices);
+  const filterSummary =
+    activeFilters.length > 1
+      ? `${activeFilters.length} filters`
+      : (activeFilters[0] ?? "All dates");
   useModelSearchShortcut();
 
   useEffect(() => {
@@ -211,9 +211,15 @@ export function GlobalModelControls({
   useEffect(() => {
     if (!open && !saveOpen) return;
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || menuRef.current?.matches(":popover-open")) return;
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        menuRef.current?.matches(":popover-open")
+      )
+        return;
       if (saveOpen) setSaveOpen(false);
       else {
+        holdDashboardPosition();
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -272,24 +278,20 @@ export function GlobalModelControls({
   return (
     <>
       <div className={styles.query}>
-        <label className={styles.search}>
-          <Search size={15} aria-hidden="true" />
-          {/* Typing filters every view and also lists the strongest matches; arrows choose one and Enter opens its sheet, the first match when none is chosen. */}
-          <input
-            id={MODEL_SEARCH_ID}
-            type="search"
-            aria-label="Filter models"
-            aria-keyshortcuts="/"
-            placeholder="Filter models …"
-            title="Use * as a wildcard; separate alternatives with commas. Press / to filter from anywhere."
-            {...suggestion.inputProps}
-            value={filters.q}
-            onChange={(event) => {
-              updateDashboardUrl({ q: event.target.value }, true);
-              suggestion.show();
-              clearFeedback();
-            }}
-          />
+        <SuggestionField
+          className={styles.search}
+          id={MODEL_SEARCH_ID}
+          aria-label="Filter models"
+          aria-keyshortcuts="/"
+          placeholder="Filter models…"
+          title="Use * as a wildcard; separate alternatives with commas. Press / to filter from anywhere."
+          suggestion={suggestion}
+          value={filters.q}
+          onQueryChange={(q) => {
+            updateDashboardUrl({ q }, true);
+            clearFeedback();
+          }}
+        >
           {/* The count stays mounted as a live region; while no filter applies, the "/" keycap takes its place on screen. */}
           <output
             className={isDefault ? "visually-hidden" : undefined}
@@ -304,12 +306,12 @@ export function GlobalModelControls({
               /
             </kbd>
           ) : null}
-        </label>
-        {suggestion.listOpen ? (
-          <ModelSuggestionList {...suggestion.listProps} describe={modelSuggestionRow} />
-        ) : suggestion.open && searchStatus != null ? (
-          <ModelSuggestionStatus>{searchStatus}</ModelSuggestionStatus>
-        ) : null}
+        </SuggestionField>
+        <ModelSuggestionList
+          suggestion={suggestion}
+          describe={modelSuggestionRow}
+          empty={searchStatus}
+        />
       </div>
       <button
         ref={triggerRef}
@@ -321,13 +323,14 @@ export function GlobalModelControls({
         aria-expanded={open}
         onClick={() => {
           menuRef.current?.hidePopover();
+          holdDashboardPosition();
           setOpen(!open);
         }}
       >
-        <Ellipsis size={18} aria-hidden="true" />
-        {activeProfile != null || activeFilters.length || filters.efforts !== "best" ? (
-          <span className={styles.activeDot} />
-        ) : null}
+        <SlidersHorizontal size={16} aria-hidden="true" />
+        <span>Filters</span>
+        <ChevronDown size={12} aria-hidden="true" />
+        {activeProfile != null || !isDefault ? <span className={styles.activeDot} /> : null}
       </button>
       <div
         id="global-model-filters"
@@ -452,8 +455,9 @@ export function GlobalModelControls({
         </span>
         <button
           type="button"
-          className={styles.iconButton}
+          className={styles.filters}
           aria-label="Additional filters"
+          aria-description={activeFilters.join(", ") || "All dates"}
           title={activeFilters.length ? activeFilters.join(" / ") : "Provider, cost, date and rank"}
           aria-expanded={menuOpen && menu === "filters"}
           aria-controls="global-filter-menu"
@@ -464,7 +468,8 @@ export function GlobalModelControls({
           }}
         >
           <SlidersHorizontal size={16} aria-hidden="true" />
-          {activeFilters.length ? <span className={styles.activeDot} /> : null}
+          <span>{filterSummary}</span>
+          <ChevronDown size={12} aria-hidden="true" />
         </button>
         {!isDefault ? (
           <button
@@ -620,9 +625,9 @@ function activeFilterLabels(filters: GlobalModelFilters, providerChoices: Provid
   const cost = filters["max-cost"];
   const { days, rank } = filters;
   return [
+    ...(days === "all" ? [] : [`Last ${days} days`]),
     ...providers,
     ...(cost === "all" ? [] : [`Cost ≤ $${cost.toFixed(2)}`]),
-    ...(days === "all" ? [] : [days === 365 ? "1y" : `${days}d`]),
     ...(rank === "all" ? [] : [`Top ${rank}`]),
   ];
 }
@@ -705,14 +710,10 @@ function EffortChecklist({
   selected: EffortFilter;
   onChange: (selection: EffortFilter) => void;
 }) {
-  const bulkRef = useRef<HTMLInputElement>(null);
   const keys = options.map((option) => option.key);
   const active = new Set(selected === "all" ? keys : selected === "best" ? [] : selected);
   const all = keys.every((key) => active.has(key));
   const some = keys.some((key) => active.has(key));
-  useEffect(() => {
-    if (bulkRef.current) bulkRef.current.indeterminate = !all && some;
-  }, [all, some]);
   const choose = (chosen: string[]) =>
     onChange(chosen.length === 0 ? "best" : chosen.length === keys.length ? "all" : chosen);
   return (
@@ -725,25 +726,22 @@ function EffortChecklist({
         className={`${checklist.row} ${styles.best}`}
         title="One entry per model at its strongest effort, with results from its other efforts where that one has none"
       >
-        <input type="checkbox" checked={selected === "best"} onChange={() => onChange("best")} />
-        <span className={checklist.mark} aria-hidden="true" />
+        <ChecklistBox checked={selected === "best"} onChange={() => onChange("best")} />
         <span className={checklist.label}>Best effort per model</span>
         <span className={checklist.figure}>{bestCount}</span>
       </label>
-      <div className={`${checklist.header} ${styles.effortHeader}`}>
-        <label className={checklist.bulk}>
-          <input
-            ref={bulkRef}
-            type="checkbox"
-            aria-label="All efforts"
+      <label className={`${checklist.header} ${styles.effortHeader}`}>
+        <span className={checklist.bulk}>
+          <ChecklistBox
+            label="All efforts"
             checked={all}
+            mixed={!all && some}
             onChange={() => choose(all ? [] : keys)}
           />
-          <span className={checklist.mark} aria-hidden="true" />
-        </label>
-        <span>Each effort</span>
+        </span>
+        <span>All efforts</span>
         <span className={checklist.figure}>#Variants</span>
-      </div>
+      </label>
       <div
         className={styles.effortGrid}
         style={{ "--rows": Math.ceil(options.length / 2) } as CSSProperties}
@@ -758,19 +756,13 @@ function EffortChecklist({
                 : undefined
             }
           >
-            <input
-              type="checkbox"
-              aria-label={option.key}
+            <ChecklistBox
+              label={option.key}
               checked={active.has(option.key)}
-              onChange={(event) =>
-                choose(
-                  keys.filter((key) =>
-                    key === option.key ? event.target.checked : active.has(key),
-                  ),
-                )
+              onChange={(next) =>
+                choose(keys.filter((key) => (key === option.key ? next : active.has(key))))
               }
             />
-            <span className={checklist.mark} aria-hidden="true" />
             <span className={checklist.label}>{option.key}</span>
             <span className={checklist.figure}>{option.count}</span>
           </label>

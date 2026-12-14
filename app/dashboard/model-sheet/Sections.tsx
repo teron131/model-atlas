@@ -2,7 +2,14 @@
 
 /** The model sheet's stateless content sections: facts, scores, and resources for one model or an aligned comparison of two, one model's benchmark evidence, how a benchmark's row asks for the card its leaderboard header opens, and the rule that names the better of two compared values. */
 
-import { type CSSProperties, type FocusEvent, type MouseEvent, type ReactNode } from "react";
+import { ChevronDown, Clock3, Coins, Layers } from "lucide-react";
+import {
+  type CSSProperties,
+  type FocusEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 
 import {
   BENCHMARK_DISPLAY_GROUPS,
@@ -19,6 +26,7 @@ import {
 } from "../../shared/resource-ratio-display";
 import { benchmarkLabels } from "../shared/benchmark-display";
 import { providerBrandColor } from "../shared/provider-theme";
+import { BenchmarkDetails, BenchmarkHeading } from "../table/BenchmarkTooltip";
 import {
   benchmarkMetricColumns,
   isAmountColumn,
@@ -43,6 +51,7 @@ import {
   type TableRow,
 } from "../table/leaderboard-rows";
 import { type SortDirection } from "../table/sort";
+import type { DashboardColumnTooltip } from "../table/tooltips";
 import type { SheetEntry } from "./entries";
 
 import styles from "./model-sheet.module.css";
@@ -54,29 +63,32 @@ type Lead = "better" | "worse";
 type Difference = "points" | "proportion";
 /** One compared value: whether it leads, and for the better value its margin over the other. */
 type Comparison = { lead?: Lead; delta?: string };
-/** The sheet's benchmark cards: the benchmark whose card is open, and how a row asks for its own and lets it go. */
-export type BenchmarkCards = {
-  open: TableColumnKey | undefined;
-  show: (event: MouseEvent<Element> | FocusEvent<Element>, key: TableColumnKey) => void;
-  end: () => void;
-};
+export type BenchmarkCards = { open: TableColumnKey | undefined } & (
+  | {
+      content: DashboardColumnTooltip | undefined;
+      toggle: (event: MouseEvent<Element>, key: TableColumnKey) => void;
+    }
+  | {
+      show: (event: MouseEvent<Element> | FocusEvent<Element>, key: TableColumnKey) => void;
+      end: () => void;
+    }
+);
 
 // The exported card's benchmark lists take this many columns.
 const CARD_COLUMNS = 3;
 
-// Each price beside the leaderboard column that holds it, whose median its bar is drawn from.
+const RESOURCE_ICONS = { cost: Coins, time: Clock3, tokens: Layers };
+const SPEED_LABELS = {
+  throughput: "Tokens/sec",
+  latency: "First token",
+  e2eLatency: "Full response",
+};
+
 const PRICES: {
   label: string;
   column: TableColumnKey;
   value: (model: ModelAtlasModel) => number | null | undefined;
-  range?: (model: ModelAtlasModel) => string;
 }[] = [
-  {
-    label: "Blended",
-    column: "blend",
-    value: (model) => model.cost?.blended_price,
-    range: blendRange,
-  },
   { label: "Input", column: "inputPrice", value: (model) => model.cost?.weighted_input },
   {
     label: "Cache read",
@@ -86,30 +98,45 @@ const PRICES: {
   { label: "Output", column: "outputPrice", value: (model) => model.cost?.weighted_output },
 ];
 
-function Fact({
-  label,
-  hint,
-  values,
-  comparisons,
+/** The section IDs also locate the change history and position sections in saved images. */
+export function SheetSection({
+  id,
+  title,
+  detail,
+  children,
+  ref,
+  busy,
 }: {
-  label: string;
-  hint?: string;
-  values: ReactNode[];
-  comparisons?: Comparison[];
+  id: string;
+  title: string;
+  detail?: ReactNode;
+  children: ReactNode;
+  ref?: Ref<HTMLElement>;
+  busy?: boolean;
 }) {
   return (
+    <section ref={ref} className={styles.section} aria-labelledby={id} aria-busy={busy}>
+      <h3 id={id}>
+        {title}
+        {detail == null ? null : (
+          <>
+            {" "}
+            <small>{detail}</small>
+          </>
+        )}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+function Fact({ label, values }: { label: string; values: ReactNode[] }) {
+  return (
     <div className={styles.fact}>
-      <dt title={hint}>{label}</dt>
-      {values.map((value, index) => {
-        const comparison = comparisons?.[index];
-        return (
-          <dd key={index} data-lead={comparison?.lead}>
-            {value}
-            {comparison?.delta == null ? null : <Delta comparison={comparison} />}
-            <BetterNote lead={comparison?.lead} />
-          </dd>
-        );
-      })}
+      <dt>{label}</dt>
+      {values.map((value, index) => (
+        <dd key={index}>{value}</dd>
+      ))}
     </div>
   );
 }
@@ -178,19 +205,14 @@ export function Scores({ entries }: { entries: readonly SheetEntry[] }) {
   const populations = [...new Set(entries.map(populationLabel))].join(" · ");
   const comparing = entries.length > 1;
   return (
-    <section className={styles.section} aria-labelledby="model-sheet-scores">
-      <h3 id="model-sheet-scores">
-        Scores <small>Rank among {populations}</small>
-      </h3>
+    <SheetSection id="model-sheet-scores" title="Scores" detail={<>Rank among {populations}</>}>
       <div className={styles.scoreHead} aria-hidden="true">
         <span />
         {entries.map((entry) => (
           <span key={entry.slot} className={styles.scoreCell}>
             <span />
-            {comparing ? <span /> : null}
-            <span />
             <span>Rank</span>
-            <span>Support</span>
+            <span className={styles.support}>Support</span>
           </span>
         ))}
       </div>
@@ -216,17 +238,14 @@ export function Scores({ entries }: { entries: readonly SheetEntry[] }) {
                 const rank = scoreRank(entry.rows, value, score);
                 return (
                   <span key={entry.slot} className={styles.scoreCell} data-lead={comparison.lead}>
-                    <ComparedValue
-                      text={formatScore(value)}
-                      comparison={comparison}
-                      comparing={comparing}
-                      className={styles.scoreValue}
-                    />
-                    {value == null ? (
-                      <span />
-                    ) : (
-                      <ScoreMeter score={value} color={providerBrandColor(model.provider)} />
-                    )}
+                    <span className={styles.scoreReading}>
+                      <ComparedValue
+                        text={formatScore(value)}
+                        comparison={comparison}
+                        comparing={comparing}
+                        className={styles.scoreValue}
+                      />
+                    </span>
                     <span className={styles.rank}>
                       {rank == null ? "-" : `#${rank.rank}`}
                       {rank == null ? null : (
@@ -234,6 +253,9 @@ export function Scores({ entries }: { entries: readonly SheetEntry[] }) {
                       )}
                     </span>
                     <span className={styles.support}>{formatEvidenceSupport(support(model))}</span>
+                    {value != null && (
+                      <ScoreMeter score={value} color={providerBrandColor(model.provider)} />
+                    )}
                   </span>
                 );
               })}
@@ -241,7 +263,7 @@ export function Scores({ entries }: { entries: readonly SheetEntry[] }) {
           );
         })}
       </ul>
-    </section>
+    </SheetSection>
   );
 }
 
@@ -249,12 +271,10 @@ export function Resources({ entries }: { entries: readonly SheetEntry[] }) {
   const models = entries.map((entry) => entry.row.model);
   const comparing = entries.length > 1;
   return (
-    <section className={styles.section} aria-labelledby="model-sheet-resources">
-      <h3 id="model-sheet-resources">
-        Resources <small>1× is the benchmark median</small>
-      </h3>
-      <ul className={styles.ratios}>
+    <SheetSection id="model-sheet-resources" title="Resources" detail="1× is the benchmark median">
+      <dl className={styles.ratios}>
         {resourceRatioColumns.map(({ kind, name, better }) => {
+          const Icon = RESOURCE_ICONS[kind];
           const ratios = entries.map((entry) => entry.row.resourceRatios[kind].ratio);
           const comparisons = compareValues(
             ratios,
@@ -263,67 +283,62 @@ export function Resources({ entries }: { entries: readonly SheetEntry[] }) {
             "proportion",
           );
           return (
-            <li key={kind}>
-              <span>{name}</span>
+            <div key={kind}>
+              <dt className={styles.scoreLabel}>
+                <Icon aria-hidden="true" />
+                <span>{name}</span>
+              </dt>
               {entries.map((entry, index) => {
                 const summary = entry.row.resourceRatios[kind];
-                const ratio = summary?.ratio;
-                const comparison = comparisons[index]!;
                 return (
-                  <span
+                  <BarredValue
                     key={entry.slot}
-                    className={styles.ratioCell}
-                    data-lead={comparison.lead}
-                    title={
-                      summary == null
-                        ? undefined
-                        : `${summary.benchmarkCount} measured benchmarks · ${summary.sourceCount} source measurements`
-                    }
-                  >
-                    <BarredValue
-                      text={formatResourceRatio(ratio)}
-                      comparison={comparison}
-                      comparing={comparing}
-                      ratio={ratio}
-                      entry={entry}
-                    />
-                  </span>
+                    title={`${summary.benchmarkCount} measured benchmarks · ${summary.sourceCount} source measurements`}
+                    text={formatResourceRatio(summary.ratio)}
+                    comparison={comparisons[index]!}
+                    comparing={comparing}
+                    ratio={summary.ratio}
+                    entry={entry}
+                  />
                 );
               })}
-            </li>
+            </div>
           );
         })}
-      </ul>
+      </dl>
       <div className={styles.amounts}>
         <div>
           <h4 className={styles.amountsTitle}>Price per million tokens</h4>
+          <dl className={styles.blend}>
+            <Fact
+              label="Long sessions"
+              values={models.map((model) => formatCost(model.cost?.blended_price_long_sessions))}
+            />
+            <Amount
+              label="Blended"
+              column="blend"
+              entries={entries}
+              amounts={models.map((model) => model.cost?.blended_price)}
+              format={formatCost}
+              direction="ascending"
+            />
+            <Fact
+              label="Short tasks"
+              values={models.map((model) => formatCost(model.cost?.blended_price_short_tasks))}
+            />
+          </dl>
           <dl>
-            {PRICES.flatMap(({ label, column, value, range }) => {
-              const fact = (
-                <Amount
-                  key={label}
-                  label={label}
-                  column={column}
-                  entries={entries}
-                  amounts={models.map(value)}
-                  format={formatCost}
-                  direction="ascending"
-                />
-              );
-              return range == null
-                ? [fact]
-                : [
-                    fact,
-                    <Fact
-                      key={`${label} range`}
-                      label="Range"
-                      hint="From long agent sessions to short agent tasks"
-                      values={models.map((model) => (
-                        <span className={styles.priceRange}>{range(model)}</span>
-                      ))}
-                    />,
-                  ];
-            })}
+            {PRICES.map(({ label, column, value }) => (
+              <Amount
+                key={column}
+                label={label}
+                column={column}
+                entries={entries}
+                amounts={models.map(value)}
+                format={formatCost}
+                direction="ascending"
+              />
+            ))}
           </dl>
         </div>
         <div>
@@ -332,7 +347,7 @@ export function Resources({ entries }: { entries: readonly SheetEntry[] }) {
             {speedMetricColumns.map((column) => (
               <Amount
                 key={column.key}
-                label={column.label}
+                label={SPEED_LABELS[column.key]}
                 column={column.key}
                 entries={entries}
                 amounts={models.map((model) => dashboardMetricValue(model, column))}
@@ -343,11 +358,11 @@ export function Resources({ entries }: { entries: readonly SheetEntry[] }) {
           </dl>
         </div>
       </div>
-    </section>
+    </SheetSection>
   );
 }
 
-/** One price or speed row. A comparison sets each model's amount on the table's bar from its column's median, as the ratio rows above it are, so the two models read against the field as well as each other; the single sheet's two short columns keep the amount alone. */
+/** Comparisons show each amount against its column median as well as the other model. */
 function Amount<T>({
   label,
   column,
@@ -364,43 +379,38 @@ function Amount<T>({
   direction: SortDirection;
 }) {
   const texts = amounts.map(format);
+  if (entries.length === 1) return <Fact label={label} values={texts} />;
   const comparisons = compareValues(amounts, texts, direction, "proportion");
-  if (entries.length === 1) return <Fact label={label} values={texts} comparisons={comparisons} />;
   return (
     <div className={styles.fact}>
       <dt>{label}</dt>
       {entries.map((entry, index) => {
         const ratio = entry.row.metricRatios[column];
-        const comparison = comparisons[index]!;
         return (
-          <dd
+          <BarredValue
             key={entry.slot}
-            className={styles.ratioCell}
-            data-lead={comparison.lead}
             title={columnMedianNote(ratio)}
-          >
-            <BarredValue
-              text={texts[index]!}
-              comparison={comparison}
-              comparing
-              ratio={ratio}
-              entry={entry}
-            />
-          </dd>
+            text={texts[index]!}
+            comparison={comparisons[index]!}
+            comparing
+            ratio={ratio}
+            entry={entry}
+          />
         );
       })}
     </div>
   );
 }
 
-/** A value with its margin and the table's bar from the median in its model's colour, or an empty track where the ratio cannot be drawn. */
 function BarredValue({
+  title,
   text,
   comparison,
   comparing,
   ratio,
   entry,
 }: {
+  title: string | undefined;
   text: string;
   comparison: Comparison;
   comparing: boolean;
@@ -408,14 +418,12 @@ function BarredValue({
   entry: SheetEntry;
 }) {
   return (
-    <>
+    <dd className={styles.ratioCell} data-lead={comparison.lead} title={title}>
       <ComparedValue text={text} comparison={comparison} comparing={comparing} />
-      {isDrawableRatio(ratio) ? (
+      {isDrawableRatio(ratio) && (
         <RatioTrack ratio={ratio} color={providerBrandColor(entry.row.model.provider)} />
-      ) : (
-        <span />
       )}
-    </>
+    </dd>
   );
 }
 
@@ -449,8 +457,7 @@ export function BenchmarkEvidence({ entry, cards }: { entry: SheetEntry; cards: 
     return { key, label: TABLE_COLUMN_GROUP_LABELS[key], rows, total: columns.length };
   }).filter((group) => group.total > 0);
   return (
-    <section className={styles.section} aria-labelledby="model-sheet-benchmarks">
-      <h3 id="model-sheet-benchmarks">Benchmarks</h3>
+    <SheetSection id="model-sheet-benchmarks" title="Benchmarks">
       {groups.map((group) => (
         <div key={group.key} className={styles.benchmarkGroup}>
           <h4>
@@ -469,24 +476,24 @@ export function BenchmarkEvidence({ entry, cards }: { entry: SheetEntry; cards: 
               }
             >
               {group.rows.map(({ key, label, domain, result }) => (
-                <li key={key} {...cardRow(cards, key)}>
-                  <span className={styles.benchmarkName} {...cardName(cards, key)}>
-                    {domain == null ? null : (
-                      <DomainChip domain={domain.domain} name={domain.name} />
-                    )}
-                    {label}
-                  </span>
+                <BenchmarkRow
+                  key={key}
+                  column={key}
+                  cards={cards}
+                  name={label}
+                  chip={domain && <DomainChip domain={domain.domain} name={domain.name} />}
+                >
                   <span className={styles.benchmarkCell} title={columnMedianNote(result.ratio)}>
                     <strong>{result.text}</strong>
                     <BenchmarkTrack result={result} color={color} />
                   </span>
-                </li>
+                </BenchmarkRow>
               ))}
             </ul>
           ) : null}
         </div>
       ))}
-    </section>
+    </SheetSection>
   );
 }
 
@@ -502,20 +509,65 @@ export function BenchmarkTrack({
   return result.ratio != null ? <RatioTrack ratio={result.ratio} color={color} /> : <span />;
 }
 
-/** A benchmark row stays lit while its card is open. */
-export function cardRow(cards: BenchmarkCards, key: TableColumnKey) {
-  return { "data-open": cards.open === key || undefined };
-}
-
-/** A benchmark's name asks for its card under the pointer, on a tap, or with keyboard focus; the results beside it do not, so reading along a row never raises one. */
-export function cardName(cards: BenchmarkCards, key: TableColumnKey) {
-  return {
-    tabIndex: 0,
-    onMouseEnter: (event: MouseEvent<Element>) => cards.show(event, key),
-    onMouseLeave: cards.end,
-    onFocus: (event: FocusEvent<Element>) => cards.show(event, key),
-    onBlur: cards.end,
-  };
+/** Only the benchmark name opens its card so reading across the results never triggers a preview. */
+export function BenchmarkRow({
+  column,
+  cards,
+  name,
+  chip,
+  className,
+  children,
+}: {
+  column: TableColumnKey;
+  cards: BenchmarkCards;
+  name: string;
+  chip: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  const open = cards.open === column;
+  const content = open && "toggle" in cards ? cards.content : undefined;
+  return (
+    <li className={className} data-open={open || undefined}>
+      {"toggle" in cards ? (
+        <button
+          type="button"
+          className={styles.benchmarkName}
+          aria-expanded={open}
+          onClick={(event) => cards.toggle(event, column)}
+        >
+          <span className={styles.benchmarkLabel}>
+            {chip}
+            {name}
+          </span>
+          {content?.benchmark && (
+            <span className={styles.expandedHeading} data-capture-exclude>
+              <BenchmarkHeading title={content.title} facts={content.benchmark} />
+            </span>
+          )}
+          <ChevronDown size={14} aria-hidden="true" data-capture-exclude />
+        </button>
+      ) : (
+        <span
+          className={styles.benchmarkName}
+          tabIndex={0}
+          onMouseEnter={(event) => cards.show(event, column)}
+          onMouseLeave={cards.end}
+          onFocus={(event) => cards.show(event, column)}
+          onBlur={cards.end}
+        >
+          {chip}
+          {name}
+        </span>
+      )}
+      {children}
+      {content?.benchmark && (
+        <div className={styles.benchmarkDetails} data-capture-exclude>
+          <BenchmarkDetails body={content.body} facts={content.benchmark} />
+        </div>
+      )}
+    </li>
+  );
 }
 
 export function benchmarkResult(
@@ -532,14 +584,6 @@ export function benchmarkResult(
     // A result reported as an amount draws the table's bar from the column median rather than a score track.
     ratio: isDrawableRatio(ratio) ? ratio : null,
   };
-}
-
-function blendRange(model: ModelAtlasModel): string {
-  const longSessions = model.cost?.blended_price_long_sessions;
-  const shortTasks = model.cost?.blended_price_short_tasks;
-  return longSessions == null || shortTasks == null
-    ? "-"
-    : `${formatCost(longSessions)}–${formatCost(shortTasks)}`;
 }
 
 /**

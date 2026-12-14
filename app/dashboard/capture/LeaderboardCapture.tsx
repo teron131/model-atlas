@@ -65,15 +65,13 @@ export function LeaderboardCapture({
               <thead>
                 <tr>
                   {scoreSortableColumns.map((column) => (
-                    <th
-                      className={column.className}
-                      data-sort-state={
-                        column.key === sortState.key ? sortState.direction : undefined
-                      }
-                      key={column.key}
-                      scope="col"
-                    >
-                      <span className={styles.captureHeader}>
+                    <th className={column.className} key={column.key} scope="col">
+                      <span
+                        className={`sort-button ${styles.captureHeader}`}
+                        data-sort-state={
+                          column.key === sortState.key ? sortState.direction : "none"
+                        }
+                      >
                         {column.label}
                         <span className="sort-indicator" aria-hidden="true" />
                       </span>

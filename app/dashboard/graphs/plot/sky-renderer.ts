@@ -1,5 +1,5 @@
 /**
- * Draws a chart's plot as the hero's sky in raw WebGL: open sky above the frontier's rim, the rim lit with its stipple band and pulse, the planet's dark body below it, and every model as a hero star.
+ * A WebGL chart shares the hero's sky and stars, with a pulse along the frontier and a soft reflection beneath it.
  * Geometry arrives in the chart's SVG coordinates: CSS pixels, y down.
  * It also renders a plotted star alone as a still image, the one star every HTML mark for a model outside the plots shows.
  */
@@ -36,17 +36,6 @@ export type SkyPlotStar = {
   /** Size multiplier, such as a replay's arrival swell. */
   scale?: number;
 };
-
-/** How far from a plotted star's centre its visible body reaches, where a line drawn over the stars stops so it meets the star without crossing it. */
-export function starBody(
-  { role, glow, scale = 1 }: Pick<SkyPlotStar, "role" | "glow" | "scale">,
-  flaring: boolean,
-): number {
-  const size =
-    role === "leader" ? LEADER_SIZE : role === "frontier" ? FRONTIER_SIZE : STAR_SIZE.high;
-  const light = 0.6 + 0.4 * Math.min(1, glow);
-  return size * STAR_SPRITE * BODY_REACH * light * scale * (flaring ? FLARE_BODY : 1);
-}
 
 export type SkyPlotScene = {
   width: number;
@@ -96,9 +85,8 @@ const SATURATION = 0.75;
 const RAY_REACH = 0.55;
 // An explored star's flare, whatever the star's role, spans as far as a frontier star's own rays, so pointing at a star never reaches further across its neighbours and their names than the frontier already does.
 const FLARE_SPAN = FRONTIER_SIZE * FRONTIER_SPRITE * RAY_REACH;
-// A star's visible body, its core and the bright inside of its corona, reaches about this share of its sprite from its centre at full light, where the shader's falloff fades it into the halo; a dimmed star's body is smaller, and a flaring one reads this much wider.
-const BODY_REACH = 0.125;
-const FLARE_BODY = 1.25;
+/** Radius in CSS pixels of a frontier star's bright centre at full light, excluding its rays. */
+export const FRONTIER_BODY_RADIUS = FRONTIER_SIZE * STAR_SPRITE * 0.125;
 // A located star's flare opens at `1 + reach` times an explored flare's size and `1 + light` times its light, fading out over `ms`: long enough to catch the eye in a dense field, short enough to be over before the reader starts reading.
 const FOUND_FLARE = { reach: 2.4, light: 0.6, ms: 900 };
 // Distance along x, in CSS pixels at the reference plot height, over which a trail's light falls to about a third.
@@ -106,6 +94,7 @@ const TRAIL_FADE = 40;
 
 const DEFINES = `
 precision highp float;
+#define CHART_STARS
 #define SKY_STRENGTH ${SKY_STRENGTH.toFixed(2)}
 #define SATURATION ${SATURATION.toFixed(2)}
 #define MAX_RIM ${MAX_RIM}
@@ -159,7 +148,6 @@ void main() {
   vec2 beforeLast = first;
   float toRim = 1e6;
   float along = 0.0;
-  float nearestX = first.x;
   float rimY = first.y;
   for (int i = 0; i < MAX_RIM - 1; i++) {
     if (i >= rimCount - 1) break;
@@ -173,7 +161,6 @@ void main() {
     if (d < toRim) {
       toRim = d;
       along = rimArc[i] + t * len;
-      nearestX = q.x;
     }
     if (p.x >= a.x && p.x <= b.x) rimY = mix(a.y, b.y, (p.x - a.x) / max(b.x - a.x, 1e-3));
     if (p.x > b.x) rimY = b.y;
@@ -186,29 +173,41 @@ void main() {
   body *= mix(step(first.x, p.x), smoothstep(first.x - 1.0, first.x + 18.0 * reach, p.x), rimCut.x);
   body *= mix(step(p.x, last.x), smoothstep(last.x + 1.0, last.x - 18.0 * reach, p.x), rimCut.y);
   // Past the closed end the rim only guesses the frontier's trend: the planet carries on sideways instead of ending in a wall, and only the rim's light fades.
-  float past = max((nearestX - trail.x) * trail.y, 0.0);
+  // Sample across the sky itself so colour and falloff stay continuous where two stretches of rim are equally close.
+  float past = max((p.x - trail.x) * trail.y, 0.0);
   float guessed = exp(-past * past / (${(TRAIL_FADE * TRAIL_FADE).toFixed(1)} * reach * reach));
-  vec3 light = horizonLight(clamp((nearestX - plot.x) / (plot.z - plot.x), 0.0, 1.0));
+  vec3 light = horizonLight(clamp((p.x - plot.x) / (plot.z - plot.x), 0.0, 1.0));
   light = mix(vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), light, SATURATION);
   float behind = max(
     rimCut.x * max(-dot(p - first, normalize(second - first)), 0.0),
     rimCut.y * max(dot(p - last, normalize(last - beforeLast)), 0.0)
   );
   float begun = exp(-behind * behind / (1600.0 * reach * reach)) * guessed;
-  float pulseOffset = (along / rimLength + 0.05 - rimPulse() * 1.1) * rimLength / (40.0 * reach);
-  float limbLight = 1.0 + exp(-toRim / (14.0 * reach)) * exp(-pulseOffset * pulseOffset) * 1.1;
-  float lit = begun * limbLight * rimStrength;
+  float depth = toRim / reach;
+  float lit = begun * rimStrength;
+  float visible;
+  float pulse = rimPulse(visible);
+  float spark = 0.0;
+  if (visible > 0.0) {
+    // Arc length keeps the narrow spark on the moving glow even when the frontier climbs vertically.
+    float offset = abs(along - pulse * rimLength) / reach;
+    float warmth = exp(-depth / 14.0 - offset * offset / 1600.0) * visible;
+    light = mix(light, mix(AMBER, vec3(1.0), 0.2), warmth);
+    lit *= 1.0 + warmth * 1.1;
+    spark = exp(-offset / 10.0 - depth / 3.0) * visible;
+  }
   // Past a cut end the sky counts as far from the rim, so an empty corner stays deep.
   float skyDistance = toRim + behind * behind / (18.0 * reach);
   // The open sky is translucent, so the panel's charcoal shows through it; light only adds, and the planet's body is opaque.
   vec3 sky = mix(SKY_NEAR, SKY_DEEP, smoothstep(0.0, 440.0 * reach, skyDistance)) * SKY_STRENGTH;
-  sky += light * exp(-toRim / (95.0 * reach)) * 0.34 * lit;
-  float band = exp(-toRim / (32.0 * reach));
-  float stipple = step(grainHash(gl_FragCoord.xy), band * 0.85);
-  vec3 mound = PLANET_BODY + light * (0.11 * band + 0.44 * stipple * band) * lit;
-  vec3 colour = mix(sky, mound, body);
-  colour += light * exp(-toRim / (5.0 * reach)) * 0.6 * lit;
-  colour += mix(light, vec3(1.0), 0.35) * (1.0 - smoothstep(0.25, 1.1, toRim)) * 0.45 * lit;
+  sky += light * exp(-depth / 95.0) * 0.34 * lit;
+  float reflection = exp(-depth / 38.0);
+  float dust = grainHash(gl_FragCoord.xy) - 0.5;
+  vec3 ground = PLANET_BODY + light * (0.19 + 0.10 * dust) * reflection * lit;
+  vec3 colour = mix(sky, ground, body);
+  colour += light * exp(-depth / 4.0) * 0.48 * lit;
+  colour += mix(light, vec3(1.0), 0.5) * (1.0 - smoothstep(0.25, 1.1, toRim)) * 0.6 * lit;
+  colour += AMBER * spark * 0.48 * lit;
   gl_FragColor = vec4(colour + dither(gl_FragCoord.xy), mix(SKY_STRENGTH, 1.0, body)) * inPlot;
 }
 `;
@@ -499,7 +498,7 @@ export function stillStarImage(color: string, role: SkyStarRole): string | null 
   }
   const { gl, stars, buffer } = still;
   const span = stillStarSpan(role);
-  const pixelRatio = skyPixelRatio();
+  const pixelRatio = skyPixelRatio("chart");
   const pixels = Math.ceil(span * pixelRatio);
   gl.canvas.width = pixels;
   gl.canvas.height = pixels;

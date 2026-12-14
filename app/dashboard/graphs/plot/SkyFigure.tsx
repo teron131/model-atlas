@@ -5,21 +5,33 @@
  * A plot drawn wider than its host scrolls sideways inside it, as the leaderboard's table does, instead of squeezing; a mouse, which has no sideways scroll, pans it by dragging any mark tagged `data-pans`.
  */
 
-import { type CSSProperties, type ReactNode, useLayoutEffect, useRef } from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 
 import { useDragPan } from "../../shared/use-drag-pan";
 import type { useChartLayout } from "../use-chart-layout";
-import { pickHandlers, type PickName, type PickStar } from "./Interaction";
-import { CHART_WIDTH, type PlotBounds } from "./Primitives";
+import { pickAt, pickHandlers, type PickName, type PickStar } from "./Interaction";
+import { CHART_WIDTH, type PlotBounds, StarMark } from "./Primitives";
 import type { SkyPlotScene, SkyPlotStar } from "./sky-renderer";
 import { SkyPlot } from "./SkyPlot";
 
 import styles from "../graphs.module.css";
 
+/** WebGL scales the whole sprite. The SVG fallback measures only the disc in pixels. */
+export type FigureStar = SkyPlotStar & { radius: number };
+
+export function StarMarks({ stars }: { stars: readonly FigureStar[] }) {
+  return stars.map(({ key, x, y, color, radius, glow }) => (
+    <g key={key} opacity={glow}>
+      <StarMark cx={x} cy={y} color={color} radius={radius} />
+    </g>
+  ));
+}
+
 export function SkyFigure({
   layout,
   width = layout.width,
   pinned,
+  overview,
   textEdges,
   height,
   bounds,
@@ -41,6 +53,8 @@ export function SkyFigure({
   width?: number;
   /** Marks in the plot's coordinates that hold the left edge while the plot scrolls, on an opaque strip `width` wide; they are drawn here and not in `children`. */
   pinned?: { width: number; marks: ReactNode };
+  /** A fixed overview can pan a wide plot through its native scroller. */
+  overview?: (scroller: RefObject<HTMLDivElement | null>) => ReactNode;
   /** Set where names stand at both of the plot's edges, as a row chart's do: on a phone the plot then keeps the panel's text inset, so they line up under its head, where other plots take the page gutters; a pinned strip keeps the left inset on its own. */
   textEdges?: "both";
   height: number;
@@ -117,6 +131,7 @@ export function SkyFigure({
       // The cap fits a plot to its host; a plot drawn wider than the cap keeps its own width and scrolls rather than shrinking into it.
       style={{ "--chart-max-width": `${Math.max(width, CHART_WIDTH)}px` } as CSSProperties}
     >
+      {scrolls && overview?.(scrollerRef)}
       <div
         className={styles.scroller}
         data-scrolls={scrolls || undefined}
@@ -129,7 +144,13 @@ export function SkyFigure({
               viewBox={`0 0 ${width} ${height}`}
               role={role}
               aria-label={label}
-              {...(pick == null ? {} : pickHandlers({ plot: bounds, ...pick }))}
+              {...(pick == null
+                ? {}
+                : pickHandlers({
+                    hitAt: (at) => pickAt(at, bounds, pick.stars, pick.names),
+                    onPoint: pick.onPoint,
+                    onPick: pick.onPick,
+                  }))}
               onPointerLeave={onLeave}
             >
               {children}

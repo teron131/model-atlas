@@ -103,9 +103,7 @@ try {
   const open = async (url: string) => {
     await page.goto(url);
     await page.waitForSelector('[data-sky="webgl"]', { timeout: 30_000 });
-    await page.waitForFunction(
-      () => getComputedStyle(document.querySelector(".dashboard-main")!).opacity === "1",
-    );
+    await page.waitForSelector('[aria-label="Frontier roles"] > li');
     // Masked values blur past reading while keeping their shape; a number input's value is not text the highlight can reach, and a plot would cut off the blur of a value flush with its edge.
     // Headless Chromium's software renderer drops the sky above a panel where a plot's opaque pinned strip lies, and a plot this wide never scrolls beneath its strip, so the strip goes without its background.
     await page.addStyleTag({

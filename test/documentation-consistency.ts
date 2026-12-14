@@ -207,16 +207,18 @@ function headingIds(markdown: string): Set<string> {
   return new Set([...markdown.matchAll(/^#{2,4} (.+)$/gm)].map(([, label]) => headingId(label!)));
 }
 
-/** Display math sits between lines of `$$`; inline math is a single-line `$…$` span. */
+/** Display math sits between lines of `$$`. Inline math skips escaped currency, so `Pay \$5 for $x$.` yields only `x`. */
 function mathExpressions(markdown: string): { tex: string; display: boolean }[] {
   const display = [...markdown.matchAll(/\$\$\n([\s\S]*?)\n\$\$/g)].map(([, tex]) => ({
     tex: tex!,
     display: true,
   }));
   const withoutDisplay = markdown.replace(/\$\$\n[\s\S]*?\n\$\$/g, "");
-  const inline = [...withoutDisplay.matchAll(/(?<!\$)\$([^$\n]+)\$(?!\$)/g)].map(([, tex]) => ({
-    tex: tex!,
-    display: false,
-  }));
+  const inline = [...withoutDisplay.matchAll(/(?<![\\$])\$((?:[^$\\\n]|\\.)+)\$(?!\$)/g)].map(
+    ([, tex]) => ({
+      tex: tex!,
+      display: false,
+    }),
+  );
   return [...display, ...inline];
 }

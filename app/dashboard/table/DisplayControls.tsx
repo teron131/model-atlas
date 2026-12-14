@@ -61,7 +61,11 @@ export function DisplayControls({
       <legend className="visually-hidden">Leaderboard display</legend>
       {/* The bars choose their own models, so the row limit belongs to the table alone. */}
       {showBars ? null : (
-        <label className={styles.limit} htmlFor="leaderboard-model-limit">
+        <label
+          className={styles.limit}
+          htmlFor="leaderboard-model-limit"
+          title={`Keep the top ${itemKind} by Intelligence before sorting`}
+        >
           <span>Top</span>
           <input
             id="leaderboard-model-limit"

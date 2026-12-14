@@ -1,5 +1,6 @@
 /* Shared typography, controls, and research surfaces keep model evidence legible above the frontier sky. */
 :root {
+  --font-display: "Iowan Old Style", Georgia, "Times New Roman", serif;
   --font-sans: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
   --font-mono: "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
   --type-display-size: clamp(58px, 6.4vw, 92px);
@@ -74,7 +75,6 @@
   --tooltip-surface: rgb(var(--paper-rgb) / 0.97);
   --tooltip-shadow: 0 18px 48px rgb(1 3 16 / 0.62);
   --score-track: rgb(var(--ink-rgb) / 0.12);
-  --table-edge-fade: rgb(var(--paper-rgb) / 0);
   /* Shared horizontal inset for every dashboard region. */
   --page-gutter: clamp(24px, 4.2vw, 72px);
   --header-height: 66px;
@@ -97,17 +97,21 @@ html[data-model-atlas-theme="light"] {
   --paper-rgb: 242 244 242;
   --ink: #202724;
   --ink-rgb: 32 39 36;
-  --muted: #5f665d;
-  --faint: #656d63;
-  --line: rgb(var(--ink-rgb) / 0.095);
-  --line-strong: rgb(var(--ink-rgb) / 0.18);
+  --muted: #505a70;
+  --faint: #646e82;
+  --line: rgb(var(--ink-rgb) / 0.11);
+  --line-strong: rgb(var(--ink-rgb) / 0.22);
+  --score-track: rgb(var(--ink-rgb) / 0.16);
+  /* Cap OKLCH lightness for small lab marks on paper without tinting darker providers. */
+  --mark-lightness-limit: 0.6;
   --focus-ring: rgb(var(--ink-rgb) / 0.55);
   --scrollbar-track: rgb(var(--ink-rgb) / 0.055);
   --row-alt: color-mix(in srgb, var(--paper) 98.2%, var(--ink));
   --loading-sheen: rgb(var(--ink-rgb) / 0.105);
   --loading-fill: rgb(var(--ink-rgb) / 0.055);
   --tooltip-surface: rgb(var(--paper-rgb) / 0.98);
-  --tooltip-shadow: 0 18px 48px rgb(var(--ink-rgb) / 0.16);
+  --tooltip-shadow:
+    0 12px 32px -8px rgb(var(--ink-rgb) / 0.18), 0 2px 6px rgb(var(--ink-rgb) / 0.06);
   --status-warning: #865321;
   --capability-intelligence: #6b47e0;
   --capability-agentic: #c93f78;
@@ -152,15 +156,18 @@ html[data-model-atlas-theme="light"] {
   display: none;
 }
 
-.horizontal-choice-strip[data-overflow-end="true"] {
+.horizontal-choice-strip[data-overflow-end="true"],
+.document-main article [data-overflow-end="true"] {
   mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
 }
 
-.horizontal-choice-strip[data-overflow-start="true"] {
+.horizontal-choice-strip[data-overflow-start="true"],
+.document-main article [data-overflow-start="true"] {
   mask-image: linear-gradient(90deg, transparent, #000 14px);
 }
 
-.horizontal-choice-strip[data-overflow-start="true"][data-overflow-end="true"] {
+.horizontal-choice-strip[data-overflow-start="true"][data-overflow-end="true"],
+.document-main article [data-overflow-start="true"][data-overflow-end="true"] {
   mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
 }
 
@@ -225,11 +232,6 @@ html {
     animation: none;
     transition: none;
   }
-
-  /* Only the fade stops: `animation: none` above would also cancel the dashboard's sky-wait safety net. */
-  .dashboard-main {
-    transition: none;
-  }
 }
 
 body {
@@ -286,9 +288,9 @@ html:has(.document-main) body {
   /* One gap of sky sets every region apart, from the rail to the first region's name and from each plane to the next name, well over the space between a name and its own plane. */
   --research-gap: clamp(48px, 7svh, 80px);
   --research-edge: rgb(222 230 255 / 0.16);
-  /* Planes float in the sky: a deep drop beneath and a faint violet bloom along the lit top edge. */
+  /* Planes float in the sky: a deep drop beneath and a faint violet bloom in the surrounding sky. */
   --research-shadow:
-    0 -14px 44px -26px rgb(143 107 255 / 0.4), 0 48px 96px -40px rgb(0 2 14 / 0.92),
+    0 -14px 44px -26px rgb(143 107 255 / 0.22), 0 48px 96px -40px rgb(0 2 14 / 0.92),
     0 18px 44px -20px rgb(0 2 14 / 0.7);
   /* Type and controls set directly on the sky use the scene's ink, never the surface palette. */
   --scene-ink: #eef2ff;
@@ -312,33 +314,19 @@ html:has(.document-main) body {
   position: relative;
   isolation: isolate;
   padding-bottom: var(--research-gap);
-  transition: opacity 1200ms ease;
-}
-
-/* Nothing shows until the hero has its models and its sky can draw, in WebGL or in CSS where WebGL cannot run; if either never comes, as without scripts or data, the page shows anyway after ten seconds. */
-.dashboard-main:not(:has([data-sky="webgl"], [data-sky="static"])),
-.dashboard-main:has([aria-busy="true"] [data-sky]) {
-  opacity: 0;
-  animation: sky-wait 0s 10s forwards;
-}
-
-@keyframes sky-wait {
-  to {
-    opacity: 1;
-  }
 }
 
 html[data-model-atlas-theme="light"] .dashboard-main,
 html[data-model-atlas-theme="light"] .document-main {
-  --selection-star: color-mix(in srgb, var(--horizon-violet) 78%, var(--ink));
-  --selection-glow: 0 0 6px 1px color-mix(in srgb, var(--selection-star) 70%, transparent);
-  --selection-bloom: 0 0 20px 9px rgb(143 107 255 / 0.15);
-  --flight-lit-from: var(--selection-star);
+  --selection-star: #603dce;
+  --selection-glow: 0 0 0 2px rgb(96 61 206 / 0.13);
+  --selection-bloom: 0 0 7px 1px rgb(96 61 206 / 0.12);
+  --flight-lit-from: color-mix(in srgb, var(--selection-star) 48%, transparent);
   --flight-lit-to: var(--selection-star);
-  --flight-lit-glow: 0 0 8px color-mix(in srgb, var(--selection-star) 55%, transparent);
+  --flight-lit-glow: none;
   --flight-passed: var(--selection-star);
-  --research-edge: rgb(255 255 255 / 0.62);
-  --research-shadow: 0 48px 96px -40px rgb(0 2 14 / 0.8), 0 18px 44px -20px rgb(0 2 14 / 0.5);
+  --research-edge: var(--line-strong);
+  --research-shadow: 0 16px 42px -14px rgb(11 18 44 / 0.22), 0 3px 10px -4px rgb(11 18 44 / 0.1);
 }
 
 /* Research planes are the opaque surfaces floating in the sky: the leaderboard deck, each analysis panel, and the documentation. */
@@ -350,21 +338,6 @@ html[data-model-atlas-theme="light"] .document-main {
   box-shadow: var(--research-shadow);
 }
 
-/* Each research plane catches the horizon light along its top edge. */
-.research-plane::before {
-  position: absolute;
-  top: 0;
-  right: 18%;
-  left: 0;
-  height: 1px;
-  background: var(--horizon-gradient);
-  box-shadow: 0 0 14px rgb(143 107 255 / 0.55);
-  content: "";
-  -webkit-mask-image: linear-gradient(90deg, #000 55%, transparent);
-  mask-image: linear-gradient(90deg, #000 55%, transparent);
-  pointer-events: none;
-}
-
 /* The header rests on the sky, so it carries scene ink instead of the page palette. */
 .dashboard-main > .dashboard-header,
 .document-main > .dashboard-header {
@@ -372,7 +345,6 @@ html[data-model-atlas-theme="light"] .document-main {
   --muted: var(--scene-muted);
   --focus-ring: rgb(238 242 255 / 0.6);
   padding-inline: var(--research-inset);
-  border-bottom-color: rgb(222 230 255 / 0.16);
   color: var(--ink);
 }
 
@@ -384,7 +356,6 @@ html[data-model-atlas-theme="light"] .document-main {
   gap: 20px;
   width: 100%;
   padding-top: env(safe-area-inset-top);
-  border-bottom: 1px solid var(--line-strong);
 }
 
 .brand-lockup {
@@ -414,7 +385,7 @@ html[data-model-atlas-theme="light"] .document-main {
 .brand-lockup h1,
 .brand-title {
   margin: 0;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: var(--type-display-weight);
   line-height: 1;
   letter-spacing: -0.025em;
@@ -434,12 +405,9 @@ html[data-model-atlas-theme="light"] .document-main {
   min-height: var(--dashboard-icon-button-size);
   padding: 0 8px;
   color: color-mix(in srgb, var(--ink) 74%, var(--muted));
-  font-family: var(--font-mono);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
-  letter-spacing: var(--type-label-tracking);
+  font-size: var(--type-note-size);
+  font-weight: var(--type-heading-weight);
   text-decoration: none;
-  text-transform: uppercase;
   transition:
     color 0.18s ease,
     transform 0.18s ease;
@@ -539,16 +507,16 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
 /* One even gap of sky separates the rail from the first region's name and each plane from the next name. */
 .dashboard-research-section {
   margin-top: var(--research-gap);
-  scroll-margin-top: calc(var(--dashboard-rail-height, 48px) + 8px);
+  scroll-margin-top: calc(var(--dashboard-rail-height, 48px) + 18px);
 }
 
 /* Each research region opens on the sky the way the hero does: its name at display size and its actions. */
 .dashboard-section-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 16px;
-  margin: 0 0 clamp(18px, 2.4vw, 30px);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(24px, 4vw, 56px);
+  margin: 0 0 clamp(14px, 1.6vw, 24px);
   padding: 0 var(--research-inset);
 }
 
@@ -558,25 +526,13 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
   min-width: 0;
   margin: 0;
   color: var(--scene-ink);
-  font-family: var(--font-sans);
-  font-size: clamp(34px, 8.8vw, 136px);
-  font-weight: 500;
+  font: 500 clamp(42px, 5.3vw, 66px) / 1.12 var(--font-sans);
   letter-spacing: -0.054em;
-  line-height: 0.86;
-  /* Avenir Next kerns T and i so closely that at this tracking the i's dot meets the T's arm, so the name is set unkerned. */
+  /* Avenir Next's Ti kerning brings the dot of the i into the T at this spacing. */
   font-kerning: none;
 }
 
-/* A stacked region's title shares its line with the index of its charts, the index's last name on the title's baseline at every title size, and the index drops beneath the title where both do not fit. */
-.dashboard-section-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: last baseline;
-  gap: 12px clamp(18px, 2.8vw, 40px);
-  min-width: 0;
-}
-
-/* A stacked region's chart names, in its title and its rail link, share one place with only the shown one visible. */
+/* A stacked region's chart names share one place with only the shown one visible. */
 .chart-names {
   display: grid;
 }
@@ -589,39 +545,64 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
   visibility: hidden;
 }
 
-/* The index is a plain column of names: the shown chart's glows in horizon violet and the others stay faint until pointed at, so the glow alone says which chart is up. */
 .dashboard-section-index {
+  --view-height: 30px;
+  position: relative;
   display: grid;
-  justify-items: start;
-  gap: 11px;
-  padding: 4px 0;
+  justify-self: start;
+}
+
+.dashboard-section-index::before {
+  position: absolute;
+  inset: calc(var(--view-height) / 2) auto calc(var(--view-height) / 2) 0;
+  width: 1px;
+  background: var(--scene-line);
+  content: "";
 }
 
 .dashboard-section-index button {
-  padding: 0;
+  position: relative;
+  min-height: var(--view-height);
+  padding: 0 4px 0 14px;
   border: 0;
   background: none;
-  color: var(--scene-faint);
+  color: var(--scene-muted);
   font: var(--type-label-weight) var(--type-label-size) / 1 var(--font-mono);
   letter-spacing: var(--type-label-tracking);
+  text-align: left;
   text-transform: uppercase;
   cursor: pointer;
-  transition:
-    color 0.18s ease,
-    text-shadow 0.18s ease;
 }
 
-.dashboard-section-index button:is(:hover, :focus-visible) {
+.dashboard-section-index button::before {
+  position: absolute;
+  left: 0.5px;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--scene-faint);
+  content: "";
+}
+
+.dashboard-section-index button:is(:hover, :focus-visible, [aria-pressed="true"]) {
   color: var(--scene-ink);
 }
 
 .dashboard-section-index button[aria-pressed="true"] {
-  color: #fff;
-  text-shadow:
-    0 0 8px rgb(176 150 255 / 0.95),
-    0 0 22px rgb(143 107 255 / 0.75),
-    0 0 46px rgb(143 107 255 / 0.5);
   cursor: default;
+  text-shadow:
+    0 0 8px #b096ff,
+    0 0 20px rgb(143 107 255 / 0.85),
+    0 0 34px #8f6bff99;
+}
+
+.dashboard-section-index button[aria-pressed="true"]::before {
+  width: 5px;
+  height: 5px;
+  background: color-mix(in srgb, var(--horizon-violet) 40%, #fff);
+  box-shadow: var(--selection-glow), var(--selection-bloom);
 }
 
 .dashboard-section-index button:focus-visible {
@@ -630,6 +611,7 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
 }
 
 .dashboard-section-actions {
+  grid-column: -2;
   --ink: var(--scene-ink);
   --muted: var(--scene-muted);
   --hover: rgb(222 230 255 / 0.08);
@@ -767,16 +749,22 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
 }
 
 /* The table's group rail is the research rail's flight path laid over its columns: the same measurement labels above a hairline track, a waypoint under each group's name, and the selection star with the path behind it lit in horizon light. */
-/* The names sit as far below the toolbar's rule as above their track. */
 .table-scrollbar {
   display: grid;
-  gap: 2px;
-  padding: 8px 0 10px;
+  padding: 8px 0 2px;
 }
 
 .table-scrollbar-labels {
   position: relative;
-  height: 20px;
+  height: 24px;
+}
+
+.table-scrollbar-labels[data-compact] .table-scrollbar-label {
+  font-family: var(--font-sans);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-heading-weight);
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 /* Each name is centred on its waypoint, as the region links are. */
@@ -787,7 +775,7 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
   display: flex;
   align-items: baseline;
   gap: 7px;
-  height: 20px;
+  height: 24px;
   padding: 0;
   border: 0;
   background: none;
@@ -796,7 +784,7 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
   font-size: var(--type-label-size);
   font-weight: var(--type-label-weight);
   letter-spacing: var(--type-label-tracking);
-  line-height: 20px;
+  line-height: 24px;
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
@@ -811,12 +799,12 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
 }
 
 .table-scrollbar-label:hover,
-.table-scrollbar-label[data-active="true"] {
+.table-scrollbar-label[aria-current] {
   color: var(--ink);
 }
 
 .table-scrollbar-label:hover b,
-.table-scrollbar-label[data-active="true"] b {
+.table-scrollbar-label[aria-current] b {
   color: var(--muted);
 }
 
@@ -1249,17 +1237,28 @@ td:last-child {
   border-top: 4px solid currentColor;
 }
 
-th[data-sort-state="ascending"] .sort-indicator::before,
-th[data-sort-state="descending"] .sort-indicator::after {
-  opacity: 1;
+/* Reserve the indicator's width so sorting never moves a header or resizes the table. */
+.sort-button[data-sort-state="none"]:not(:hover, :focus-visible) .sort-indicator {
+  visibility: hidden;
+}
+
+.sort-button:not([data-sort-state="none"]) {
   color: var(--ink);
 }
 
-.header-button:hover .sort-indicator::before,
-.header-button:hover .sort-indicator::after,
-.header-button:focus-visible .sort-indicator::before,
-.header-button:focus-visible .sort-indicator::after {
-  color: currentColor;
+.sort-button:not([data-sort-state="none"]) .sort-indicator {
+  grid-template-rows: 1fr;
+  color: var(--selection-star);
+}
+
+.sort-button[data-sort-state="ascending"] .sort-indicator::after,
+.sort-button[data-sort-state="descending"] .sort-indicator::before {
+  display: none;
+}
+
+[data-sort-state="ascending"] .sort-indicator::before,
+[data-sort-state="descending"] .sort-indicator::after {
+  opacity: 1;
 }
 
 .metric-head {
@@ -1292,9 +1291,7 @@ th[data-sort-state="descending"] .sort-indicator::after {
   overscroll-behavior: contain;
   padding: 12px 13px 13px;
   border: 1px solid rgb(var(--ink-rgb) / 0.2);
-  background:
-    var(--horizon-gradient) top / 100% 1px no-repeat,
-    var(--paper);
+  background: var(--paper);
   color: var(--ink);
   text-align: left;
   pointer-events: none;
@@ -1808,9 +1805,19 @@ html[data-model-atlas-theme="light"] .blend-mix {
   gap: 12px;
 }
 
+.benchmark-tooltip-head .column-tooltip-title {
+  margin-bottom: 6px;
+  font: var(--type-heading-weight) 19px / 1.15 var(--font-sans);
+  letter-spacing: -0.025em;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
 .benchmark-tooltip-version {
   margin-left: 7px;
   color: var(--faint);
+  font: 500 var(--type-label-size) var(--font-mono);
+  white-space: nowrap;
   text-transform: none;
 }
 
@@ -1831,19 +1838,20 @@ html[data-model-atlas-theme="light"] .blend-mix {
 }
 
 .benchmark-tooltip-details {
-  display: grid;
-  gap: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
   margin: 9px 0 0;
   font-family: var(--font-mono);
-  font-size: var(--mono-label);
-  font-weight: 600;
+  font-size: var(--type-caption-size);
+  font-weight: 500;
   line-height: 1.3;
 }
 
 .benchmark-tooltip-details div {
-  display: grid;
-  grid-template-columns: 58px minmax(0, 1fr);
-  gap: 8px;
+  display: flex;
+  gap: 6px;
 }
 
 .benchmark-tooltip-details dt {
@@ -1852,7 +1860,8 @@ html[data-model-atlas-theme="light"] .blend-mix {
 
 .benchmark-tooltip-details dd {
   margin: 0;
-  color: var(--ink);
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .benchmark-tooltip-alert {
@@ -1886,6 +1895,8 @@ html[data-model-atlas-theme="light"] .blend-mix {
 
 .benchmark-tooltip-block-label > :last-child:not(:first-child) {
   color: var(--ink);
+  font-size: var(--type-caption-size);
+  font-weight: 500;
   text-align: right;
 }
 
@@ -1898,6 +1909,10 @@ html[data-model-atlas-theme="light"] .blend-mix {
 
 .benchmark-tooltip-bar[data-kind="coverage"] > span {
   background: var(--ink);
+}
+
+.benchmark-tooltip-block .benchmark-tooltip-bar {
+  height: 4px;
 }
 
 .benchmark-tooltip-bar [data-capability="intelligence"],
@@ -1954,9 +1969,10 @@ html[data-model-atlas-theme="light"] .blend-mix {
   color: var(--ink);
 }
 
-.benchmark-tooltip-leaders {
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+.benchmark-tooltip-scale {
+  margin: 0 0 8px;
+  font: 500 13px / 1.35 var(--font-sans);
+  color: var(--muted);
 }
 
 .benchmark-tooltip-leaders svg {
@@ -1983,23 +1999,46 @@ html[data-model-atlas-theme="light"] .blend-mix {
   font-size: 10px;
 }
 
-.leaders-track {
-  stroke: rgb(var(--ink-rgb) / 0.12);
+.leaders-row[data-state="lit"] .leaders-track {
+  fill: var(--star);
 }
 
 .leaders-error {
   fill: none;
-  stroke: var(--star);
+  stroke: var(--muted);
   stroke-opacity: 0.7;
   stroke-width: 1.25;
 }
 
 .leaders-name {
   fill: var(--muted);
+  font: var(--type-heading-weight) 12px var(--font-sans);
 }
 
-.leaders-value {
+.leaders-value,
+.leaders-row:nth-child(1 of .leaders-row) .leaders-name,
+.leaders-row[data-state="lit"] .leaders-name {
   fill: var(--ink);
+}
+
+.leaders-star {
+  fill: color-mix(in srgb, var(--star) 58%, var(--ink));
+  stroke: var(--star);
+  stroke-width: 0.8;
+}
+
+.leaders-row[data-state="lit"] .leaders-error {
+  stroke: var(--star);
+}
+
+.leaders-row[data-state="lit"] .leaders-star,
+.leaders-star[data-state="lit"] {
+  fill: var(--ink);
+  stroke-width: 2;
+}
+
+.leaders-star[data-state="dim"] {
+  opacity: 0.35;
 }
 
 /* A tall graph, a score column's model graph, a score's weights map or a benchmark's leaders inset, may grow its card past the usual cap on wider screens rather than scroll. */
@@ -2036,16 +2075,16 @@ html[data-model-atlas-theme="light"] .blend-mix {
   fill: transparent;
 }
 
-/* A provider without an icon, and each benchmark leader, is marked by the leaderboard's score star: a pale core in its provider's light inside the same soft bloom. SVG has no spread shadow, so three chained glows stand in for the score star's spread box-shadow; two read as a flat dot beside the table's stars. */
-.column-tooltip-graph-star,
-.leaders-star {
+/* A provider without an icon gets the leaderboard's score star. SVG has no spread shadow, so three chained glows stand in for the score star's spread box-shadow. */
+.column-tooltip-graph-star {
   fill: color-mix(in srgb, var(--star) 45%, #fff);
   filter: drop-shadow(0 0 1.5px var(--star)) drop-shadow(0 0 3.5px var(--star))
     drop-shadow(0 0 7px color-mix(in srgb, var(--star) 70%, transparent));
 }
 
-html[data-model-atlas-theme="light"] :is(.column-tooltip-graph-star, .leaders-star) {
-  fill: color-mix(in srgb, var(--star) 85%, var(--ink));
+html[data-model-atlas-theme="light"] .column-tooltip-graph-star {
+  fill: oklch(from var(--star) min(l, var(--mark-lightness-limit)) c h);
+  filter: none;
 }
 
 /* The same treatment as the table's provider logos. */
@@ -2232,6 +2271,7 @@ tbody tr:nth-child(-n + 3) .rank {
   width: 52px;
   height: 9px;
   margin: 4px 0 0 auto;
+  background: linear-gradient(var(--score-track), var(--score-track)) 50% 50% / 1px 7px no-repeat;
 }
 
 .score-meter::before {
@@ -2242,8 +2282,13 @@ tbody tr:nth-child(-n + 3) .rank {
   left: 0;
   height: 1px;
   background:
-    linear-gradient(90deg, transparent, var(--score-color, var(--ink))) 0 0 /
-      calc(var(--score, 0) * 1%) 100% no-repeat,
+    linear-gradient(
+        90deg,
+        var(--score-track),
+        var(--line-strong) 52%,
+        var(--score-color, var(--ink))
+      )
+      0 0 / calc(var(--score, 0) * 1%) 100% no-repeat,
     var(--score-track);
   transform: translateY(-50%);
 }
@@ -2261,13 +2306,14 @@ tbody tr:nth-child(-n + 3) .rank {
   height: var(--score-star-size);
   border-radius: 50%;
   background: color-mix(in srgb, var(--score-color, var(--ink)) 45%, #fff);
-  box-shadow: 0 0 7px 1px color-mix(in srgb, var(--score-color, var(--ink)) 70%, transparent);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--score-color, var(--ink)) 55%, transparent);
   transform: translate(-50%, -50%);
 }
 
-/* On paper, deeper provider-coloured cores retain the same bloom as the night sky. */
+/* The end of a measurement needs a hard edge against paper. */
 html[data-model-atlas-theme="light"] .score-meter::after {
-  background: color-mix(in srgb, var(--score-color, var(--ink)) 85%, var(--ink));
+  background: oklch(from var(--score-color, var(--ink)) min(l, var(--mark-lightness-limit)) c h);
+  box-shadow: none;
 }
 
 /* On phones the four scores ride under each model's name instead of in columns, so a row reads whole without a sideways scroll; the model header sorts by them from the same four tracks. */
@@ -2280,6 +2326,9 @@ html[data-model-atlas-theme="light"] .score-meter::after {
 /* The MODEL header keeps its place while the score marks take the same line beside it. */
 .table-shell[data-score-strip="true"] th[data-column-key="model"] > .sort-button {
   position: absolute;
+  top: 50%;
+  margin-block: 0;
+  transform: translateY(-50%);
 }
 
 /* The scores take their own line under the name, which keeps the logo beside it as on wider screens; logo and gap put the name 32px into the cell, so the scores move on to the marks' indent. */
@@ -2314,11 +2363,6 @@ html[data-model-atlas-theme="light"] .score-meter::after {
   padding-top: calc(var(--table-row-padding-y) + 1px);
 }
 
-/* The model header grows a second line of score marks, so every column name keeps to its first line instead of centring against it. */
-.table-shell[data-score-strip="true"] thead th {
-  vertical-align: top;
-}
-
 .score-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2342,47 +2386,40 @@ html[data-model-atlas-theme="light"] .score-meter::after {
 
 /* The header's score marks sit over the strips, past the provider logo's column. */
 .score-strip-head {
-  margin: 0 0 0 var(--score-strip-indent);
+  gap: 0;
+  margin: -8px 0 -8px var(--score-strip-indent);
 }
 
-/* Each mark ends its cell, over the number it sorts, as the score columns' headers end over their numbers. */
+/* Keep the same short names as the wider table so a touch reader can identify each score without a tooltip. */
 .score-strip-sort {
-  display: flex;
-  justify-self: end;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 3px;
+  position: relative;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 0;
   margin: 0;
   padding: 0;
+  font: 600 clamp(10px, 2.9vw, 12px) var(--font-sans);
+  text-transform: none;
+}
+
+.score-strip-sort .metric-head {
+  flex-direction: column;
+  gap: 2px;
 }
 
 .score-strip-sort svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
 }
 
-.score-strip-sort[data-sort-state] .sort-indicator::before,
-.score-strip-sort[data-sort-state] .sort-indicator::after {
-  opacity: 0.3;
-  color: inherit;
+.score-strip-sort .sort-indicator {
+  position: absolute;
+  top: 7px;
+  right: 2px;
 }
 
-.score-strip-sort[data-sort-state="ascending"] .sort-indicator::before,
-.score-strip-sort[data-sort-state="descending"] .sort-indicator::after {
-  opacity: 1;
-  color: var(--ink);
-}
-
-/* Every meter sits beneath its number, so the readout carries the row and columns stay narrow; tracks keep one width, so they still line up down each column. A half-way tick on every score track is a faint guide at 50. */
-.score-cell .score-meter {
-  background: linear-gradient(var(--score-track), var(--score-track)) 50% 50% / 1px 7px no-repeat;
-}
-
-@media (min-width: 761px) {
-  .score-cell .score-meter {
-    --score-star-size: 6px;
-    --score-star-inset: 3px;
-  }
+.score-strip-sort[aria-pressed="false"] .sort-indicator {
+  display: none;
 }
 
 .benchmark-cell {
@@ -2412,28 +2449,70 @@ html[data-model-atlas-theme="light"] .score-meter::after {
   letter-spacing: 0.01em;
 }
 
-/* Ratios read as a bar rather than a star: from the 1× median tick a solid bar in the score trail's provider colour grows toward the model's ratio, so the columns never echo the score stars. The track runs a little longer than the score tracks so overspends of 6× and 11× still draw apart while small savings stay visible. */
+/* The bright end of a ratio bar faces the measured value on either side of the 1× median. */
 .ratio-track {
+  --bar-color: var(--row-provider, var(--ink));
+  --median-tick: var(--muted);
   position: relative;
   display: block;
   width: 60px;
   height: 10px;
   margin: 4px 0 0 auto;
   background:
-    linear-gradient(var(--line-strong), var(--line-strong)) 50% 50% / 1px 8px no-repeat,
+    linear-gradient(var(--median-tick), var(--median-tick)) 50% 50% / 1px 9px no-repeat,
     linear-gradient(var(--score-track), var(--score-track)) 0 50% / 100% 1px no-repeat;
 }
 
-.ratio-track::before {
+html[data-model-atlas-theme="light"] .ratio-track {
+  --bar-color: oklch(from var(--row-provider, var(--ink)) min(l, var(--mark-lightness-limit)) c h);
+}
+
+.ratio-track::before,
+.ratio-track::after {
   content: "";
   position: absolute;
   top: 50%;
+}
+
+.ratio-track::before {
   left: var(--ratio-bar-start);
-  /* A model at the median still shows a stub on the tick, so a measured value never reads as missing. */
-  width: max(2px, var(--ratio-bar-width));
-  height: 4px;
-  background: var(--row-provider, var(--ink));
+  width: var(--ratio-bar-width);
+  height: 2px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--bar-color) 34%, transparent),
+    var(--bar-color)
+  );
   transform: translateY(-50%);
+}
+
+.ratio-track[data-below]::before {
+  transform: translateY(-50%) scaleX(-1);
+}
+
+/* The cap stays visible even at exactly 1×, when the bar has no length. */
+.ratio-track::after {
+  left: calc(var(--ratio-bar-start) + var(--ratio-bar-width));
+  width: 2px;
+  height: 7px;
+  background: color-mix(in srgb, var(--bar-color) 75%, var(--ink));
+  transform: translate(-50%, -50%);
+}
+
+.ratio-track[data-below]::after {
+  left: var(--ratio-bar-start);
+}
+
+/* On the table's short tracks the median can sit only a pixel from the cap. */
+.ratio-cell .ratio-track {
+  --median-tick: rgb(var(--ink-rgb) / 0.36);
+  background-size:
+    1px 6px,
+    100% 1px;
+}
+
+.ratio-cell .ratio-track::after {
+  height: 6px;
 }
 
 .evidence-support-cell {
@@ -2451,7 +2530,7 @@ html[data-model-atlas-theme="light"] .score-meter::after {
 .score-change-button {
   display: inline-flex;
   gap: 4px;
-  align-items: baseline;
+  align-items: center;
   padding: 0;
   border: 0;
   background: none;
@@ -2678,15 +2757,25 @@ html[data-model-atlas-theme="light"] .score-meter::after {
   font-variant-numeric: tabular-nums;
 }
 
+.score-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+  font: var(--type-heading-weight) var(--type-data-size) var(--font-sans);
+}
+
+.score-legend > span,
 .evidence-support-values > span {
   display: inline-flex;
+  align-items: center;
   gap: 4px;
 }
 
-.score-letter {
+:is(.score-change-button, .evidence-support-values, .score-legend) svg {
+  width: 14px;
+  height: 14px;
   color: var(--muted);
-  font-size: 0.85em;
-  font-weight: 600;
 }
 
 .modality-cell {
@@ -2802,6 +2891,7 @@ td.modality-cell {
     margin-top: 0;
     padding-right: 0;
     padding-left: 0;
+    font-size: var(--type-data-size);
   }
 
   .dashboard-section-head {
@@ -2810,16 +2900,8 @@ td.modality-cell {
     padding: 0;
   }
 
-  .table-shell::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 2px;
-    z-index: 8;
-    width: 26px;
-    background: linear-gradient(to left, var(--paper), var(--table-edge-fade));
-    pointer-events: none;
+  .table-scrollbar[data-overflow-end="true"] ~ :is(.table-sticky-head, .table-wrap) {
+    mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
   }
 }
 
@@ -2887,11 +2969,60 @@ td.modality-cell {
   }
 
   .evidence-support-cell {
-    min-width: 114px;
+    min-width: 104px;
   }
 
   .evidence-support-values {
-    gap: 8px;
+    display: inline-grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 5px 6px;
+  }
+
+  .table-shell .change-cell {
+    min-width: 62px;
+  }
+
+  .score-change-meta {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    margin-top: 2px;
+  }
+}
+
+@media (max-width: 720px), (pointer: coarse) {
+  .dashboard-section-index {
+    --view-height: 44px;
+  }
+}
+
+@media (max-width: 560px) {
+  .dashboard-section-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px 10px;
+  }
+
+  .dashboard-section-head .dashboard-section-title {
+    font-size: clamp(31px, 10vw, 44px);
+  }
+
+  .dashboard-section-head:has(.dashboard-section-index) {
+    margin-bottom: 0;
+  }
+
+  .dashboard-section-index {
+    grid-area: 1 / 2 / 3 / 3;
+  }
+
+  .dashboard-section-head:has(.dashboard-section-index) .dashboard-section-title {
+    align-self: end;
+  }
+
+  .dashboard-section-index + .dashboard-section-actions {
+    grid-area: 2 / 1;
+    align-self: start;
+    margin-left: -8px;
+    gap: 2px;
   }
 }
 
@@ -2908,5 +3039,9 @@ td.modality-cell {
   .brand-mark {
     width: 27px;
     height: 27px;
+  }
+
+  .dashboard-main > .dashboard-header {
+    padding-inline: 0;
   }
 }

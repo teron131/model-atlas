@@ -107,6 +107,7 @@ export function useLivePayload() {
   return {
     payload,
     errorMessage,
+    refreshPayload,
   };
 }
 

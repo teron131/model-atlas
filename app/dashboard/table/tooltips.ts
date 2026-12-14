@@ -43,6 +43,7 @@ import {
   type TaskMetricColumn,
   taskMetricColumns,
 } from "./column-registry";
+import { scoreMetricColumns } from "./Columns";
 import { formatBenchmarkSourceValue, formatBenchmarkSpread, formatRefreshDate } from "./format";
 
 const limitedEvidenceRow = [
@@ -348,6 +349,16 @@ export function tableColumnTooltip(
   }
   const tooltip = appColumnTooltips[key] ?? columnTooltips[key];
   if (!tooltip) return tooltip;
+  if (context != null && (key === "evidenceSupport" || key === "change")) {
+    // The displayed key pairs each icon with its score name. Keep the original initials searchable.
+    return {
+      ...tooltip,
+      scoreLegend: true,
+      rows: tooltip.rows?.filter(
+        ([label]) => !scoreMetricColumns.some(({ name }) => name[0] === label),
+      ),
+    };
+  }
   const ratio = ratioKinds[key];
   if (ratio != null) {
     return context?.scoring == null
@@ -528,12 +539,14 @@ export type BenchmarkTooltipLeaders = {
   /** Every direct result in view, drawn faintly against the leaders. */
   field: readonly number[];
   stars: readonly { name: string; value: number; valueLabel: string; color: string }[];
-  gapLabel: string | null;
+  spreadLabel: string | null;
+  rescaled: boolean;
   standardError: number | null;
   standardErrorLabel: string | null;
 };
 
 export type DashboardColumnTooltip = ModelAtlasColumnTooltip & {
+  scoreLegend?: boolean;
   /** The label a card is about, whose chip leads its title. */
   domain?: BenchmarkDomain;
   benchmark?: BenchmarkTooltipFacts;
@@ -649,7 +662,8 @@ function benchmarkLeaders(
         color: provider == null ? "var(--muted)" : providerChartColor(provider),
       };
     }),
-    gapLabel: topRange == null ? null : formatBenchmarkSpread(topRange, column.format),
+    spreadLabel: topRange == null ? null : formatBenchmarkSpread(topRange, column.format),
+    rescaled: column.format === "score",
     standardError,
     standardErrorLabel:
       standardError == null ? null : formatBenchmarkSpread(standardError, column.format),

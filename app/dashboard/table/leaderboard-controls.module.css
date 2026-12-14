@@ -1,4 +1,4 @@
-/* Table configuration is secondary to global model search and occupies one ruled toolbar by default, its table search folding to an icon on phones. */
+/* Table search takes the free space beside the column picker, row limit and view glyphs. */
 .controls {
   position: relative;
   min-width: 0;
@@ -10,33 +10,49 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  min-height: 48px;
+  gap: 0 24px;
+  min-height: 44px;
 }
 .presets {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 12px;
+  position: relative;
+  font: inherit;
+  letter-spacing: normal;
+  text-transform: none;
 }
-.presets > svg {
-  flex: 0 0 auto;
+.presets summary {
+  min-height: 36px;
+  border: 0;
+  padding: 0;
+  gap: 8px;
+}
+.presets summary span {
+  color: var(--ink);
+}
+.presets .menu {
+  right: 0;
+  left: auto;
+  top: calc(100% + 4px);
+  width: 160px;
+  padding: 6px;
 }
 .presets button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
   min-height: 36px;
-  padding: 4px 2px;
+  padding: 0 10px;
   border: 0;
-  border-bottom: 2px solid transparent;
   background: transparent;
-  color: var(--muted);
+  color: var(--ink);
   font: inherit;
-  font-weight: var(--type-label-weight);
-  letter-spacing: var(--type-label-tracking);
-  text-transform: uppercase;
   cursor: pointer;
 }
-.presets button[aria-pressed="true"] {
-  color: var(--ink);
+.presets button:hover {
+  background: var(--hover);
+}
+.presets button svg {
+  color: var(--selection-star);
 }
 
 .controls input[type="search"] {
@@ -49,19 +65,18 @@
   color: var(--ink);
   font: inherit;
 }
-/* The field fills the toolbar's free width and shrinks toward its 100px basis before the row controls wrap; its suggestions hang from it. */
 .query {
   position: relative;
   display: grid;
-  flex: 1 1 100px;
-  min-width: 100px;
-  margin: 0 12px;
+  flex: 1 1 0;
+  min-width: 0;
 }
 .search {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
+  cursor: text;
 }
 /* The list clears the toolbar's rule, and a heading over each kind of suggestion takes none of a row's pointer or height. */
 .suggestions {
@@ -109,86 +124,77 @@
 }
 .controls input::placeholder {
   color: var(--faint);
+  font-size: var(--type-label-size);
   opacity: 1;
 }
 .result {
   color: var(--muted);
   font-size: var(--type-caption-size);
 }
-.display {
-  flex: 0 0 auto;
-  margin-left: auto;
-}
 .controls button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-/* Focus matches the rail's model search: the icon brightens and no line is drawn. */
 .controls input[type="search"]:focus-visible {
   outline: none;
+}
+.search:focus-within {
+  box-shadow: inset 0 -2px var(--selection-star);
 }
 .search:focus-within > svg {
   color: var(--ink);
 }
-@media (max-width: 600px) {
+@media (max-width: 760px) {
   .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-    padding-block: 4px;
+    column-gap: 14px;
   }
-  .presets {
-    flex: 1 0 100%;
-    justify-content: space-between;
-  }
-  .presets button {
-    min-height: 44px;
-  }
-  /* A phone folds the table search to its icon beside the row controls, with the field laid unseen over it to take the tap; while it has focus the field takes the line and the row controls step aside. */
-  .query {
-    flex: 0 0 44px;
-    min-width: 44px;
-    margin: 0;
-  }
-  .search {
-    position: relative;
-    justify-content: center;
-  }
-  .search input[type="search"] {
-    position: absolute;
-    inset: 0;
-    color: transparent;
-  }
-  .search input[type="search"]::placeholder {
-    color: transparent;
-  }
-  .search input[type="search"]::-webkit-search-cancel-button {
-    -webkit-appearance: none;
-  }
-  .query:focus-within {
-    flex: 1 1 auto;
-  }
-  .search:focus-within {
-    justify-content: flex-start;
-  }
-  .search:focus-within input[type="search"] {
-    position: static;
-    color: var(--ink);
-  }
-  .search:focus-within input[type="search"]::placeholder {
-    color: var(--faint);
-  }
-  .search:focus-within input[type="search"]::-webkit-search-cancel-button {
-    -webkit-appearance: searchfield-cancel-button;
-  }
-  .row:has(.search:focus-within) .display {
-    display: none;
-  }
-  .display {
-    flex: 0 0 auto;
-    margin-left: auto;
-  }
+  .presets button,
+  .presets summary,
   .controls input[type="search"] {
     min-height: 44px;
+  }
+  .result {
+    order: 1;
+    flex-basis: 100%;
+    padding-bottom: 8px;
+  }
+}
+@media (max-width: 640px) {
+  .row {
+    position: relative;
+    column-gap: 8px;
+  }
+  .query,
+  .presets {
+    position: static;
+  }
+  .presets summary {
+    min-width: 44px;
+    justify-content: center;
+    gap: 2px;
+  }
+  .presets .menu {
+    width: 100%;
+    box-shadow: var(--tooltip-shadow);
+  }
+  .search {
+    gap: 4px;
+  }
+  /* Expand over the adjacent controls without removing them from the keyboard tab order. */
+  .search:focus-within {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 9;
+    background: var(--paper);
+  }
+  .suggestions {
+    top: 44px;
+  }
+}
+@media (max-width: 360px) {
+  .search:not(:focus-within) svg {
+    display: none;
   }
 }

@@ -13,7 +13,6 @@ import {
   MAX_SUGGESTIONS,
   ModelSuggestionList,
   type ModelSuggestionRow,
-  ModelSuggestionStatus,
   useModelSuggestions,
 } from "../shared/ModelSuggestions";
 import { filterSearchDocuments, hasSearchQuery, type SearchDocument } from "../shared/search";
@@ -258,11 +257,15 @@ export function ChartFind<T>({
           }}
         />
       </div>
-      {suggestion.listOpen ? (
-        <ModelSuggestionList {...suggestion.listProps} describe={describe} />
-      ) : suggestion.open && hasSearchQuery(find.draft) && typed.length === 0 ? (
-        <ModelSuggestionStatus>{nothingFound(find.draft.trim())}</ModelSuggestionStatus>
-      ) : null}
+      <ModelSuggestionList
+        suggestion={suggestion}
+        describe={describe}
+        empty={
+          suggestion.open && hasSearchQuery(find.draft) && typed.length === 0
+            ? nothingFound(find.draft.trim())
+            : null
+        }
+      />
     </div>
   );
 }

@@ -19,7 +19,8 @@ import type {
 } from "../../../src/model-atlas/config/tooltips";
 import { clamp } from "../../../src/model-atlas/math-utils";
 import { DomainChip } from "../../shared/DomainShares";
-import { BenchmarkTooltipBody } from "./BenchmarkTooltip";
+import { BenchmarkDetails, BenchmarkHeading } from "./BenchmarkTooltip";
+import { scoreMetricColumns } from "./Columns";
 import { ColumnWeightsMap } from "./ColumnWeightsMap";
 import { InequalityGraph, layoutInequalityGraph } from "./InequalityGraph";
 import type { DashboardColumnTooltip } from "./tooltips";
@@ -31,8 +32,8 @@ const tooltipInset = 28;
 const headerGap = 12;
 // A weights map takes a card this wide where the screen leaves room for it.
 const weightsWidth = 520;
-// The pointer rests this long on a header before its card opens, so crossing headers on the way to a click opens none.
-const openDelayMs = 800;
+// A benchmark name is a dedicated target. Sortable headers wait longer so a click needn't open their card.
+const openDelayMs = { beside: 320, under: 800 };
 // A card stays live this long after its header loses the pointer, enough for the pointer to cross the gap into it.
 const leaveGraceMs = 100;
 // The `.leaving` fade in globals.css.
@@ -86,7 +87,7 @@ export function useColumnTooltip<TKey extends string>(
         cancel(timer);
         open();
       } else {
-        schedule(timer, openDelayMs, open);
+        schedule(timer, openDelayMs[side], open);
       }
     },
     [hasTooltip, side],
@@ -121,8 +122,8 @@ export function useColumnTooltip<TKey extends string>(
 }
 
 /**
- * A list's rows opening their cards beside it, as a duel's benchmarks and the model sheet's do.
- * `content` resolves a row's key to its card and keeps its identity while its answers hold; `open` is the key whose row stays lit, `show` takes the list as its third argument, and `card` is the open card to render.
+ * `show` takes the list as its third argument to place the floating card beside it.
+ * Compact sheets render the same content inline and use the same open key for Escape and row highlighting.
  */
 export function useRowCards<TKey extends string>(
   content: (key: TKey) => DashboardColumnTooltip | undefined,
@@ -140,7 +141,7 @@ export function useRowCards<TKey extends string>(
         onMouseLeave={end}
       />
     );
-  return { open, show, end, close, card };
+  return { open, show, end, close, card, content: shown };
 }
 
 export function ColumnTooltip({
@@ -202,7 +203,10 @@ export function ColumnTooltip({
       }}
     >
       {content.benchmark != null ? (
-        <BenchmarkTooltipBody body={content.body} facts={content.benchmark} title={content.title} />
+        <>
+          <BenchmarkHeading title={content.title} facts={content.benchmark} />
+          <BenchmarkDetails body={content.body} facts={content.benchmark} />
+        </>
       ) : (
         <>
           <div className="column-tooltip-title">
@@ -211,6 +215,16 @@ export function ColumnTooltip({
           </div>
           <p className="column-tooltip-body">{content.body}</p>
         </>
+      )}
+      {content.scoreLegend && (
+        <div className="score-legend">
+          {scoreMetricColumns.map(({ key, icon, name }) => (
+            <span key={key}>
+              {icon}
+              {name}
+            </span>
+          ))}
+        </div>
       )}
       {content.weights != null && (
         <>

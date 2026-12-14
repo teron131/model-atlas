@@ -23,6 +23,7 @@ import { providerChartColor } from "../shared/provider-theme";
 import { formatScore } from "../table/format";
 import type { TableRow } from "../table/leaderboard-rows";
 import type { SheetEntry } from "./entries";
+import { SheetSection } from "./Sections";
 import {
   LABEL_MARGIN,
   LIT_STAR_RADIUS,
@@ -162,10 +163,11 @@ export function FrontierInset({
   ].join(" ");
 
   return (
-    <section className={styles.section} aria-labelledby="model-sheet-frontier">
-      <h3 id="model-sheet-frontier">
-        Frontier <small>{comparing ? "Intelligence against cost" : statuses[0]}</small>
-      </h3>
+    <SheetSection
+      id="model-sheet-frontier"
+      title="Frontier"
+      detail={comparing ? "Intelligence against cost" : statuses[0]}
+    >
       <div {...plot.plotHost} className={`${graphStyles.chartTokens} ${styles.plot}`}>
         <SkyPlot scene={sky}>
           <svg
@@ -214,7 +216,7 @@ export function FrontierInset({
           </div>
         </dl>
       ) : null}
-    </section>
+    </SheetSection>
   );
 }
 

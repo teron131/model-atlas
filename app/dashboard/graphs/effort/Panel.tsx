@@ -9,7 +9,7 @@ import { memo, useMemo, useState } from "react";
 import { strongestVariant } from "../../../../src/model-atlas/stats/model-variants";
 import { formatRatioTick, formatResourceRatio } from "../../../shared/resource-ratio-display";
 import { UNSPECIFIED_EFFORT } from "../../shared/model-filters";
-import { providerChartColor, providerLogo } from "../../shared/provider-theme";
+import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
 import type { DashboardUrlState } from "../../url-state";
 import { useUrlState } from "../../use-url-state";
 import {
@@ -28,15 +28,15 @@ import {
   lastLocated,
   useChartFind,
 } from "../ChartFind";
-import { ChartReadout, type ReadoutEntry } from "../ChartReadout";
+import { InstrumentReadout, type ReadoutFigure } from "../ChartReadout";
 import { FigureRegion } from "../FigureRegion";
 import { formatTooltipScore } from "../format";
 import { GraphToggle } from "../GraphToggle";
 import { starGuide, usePick, XAxisGuides } from "../plot/Interaction";
-import { CHART_WIDTH, monoWidth, plotBoundsFor, StarMark, XAxisTicks } from "../plot/Primitives";
-import { clippedName, QUIET, RowLabel, rowNameBox, Trail, valueBox } from "../plot/RowChart";
-import { MUTED_STAR_GLOW, type SkyPlotStar } from "../plot/sky-renderer";
-import { SkyFigure } from "../plot/SkyFigure";
+import { CHART_WIDTH, monoWidth, plotBoundsFor, XAxisTicks } from "../plot/Primitives";
+import { BAR_STAR_SCALE, clippedName, QUIET, RowLabel, rowNameBox, Trail } from "../plot/RowChart";
+import { MUTED_STAR_GLOW } from "../plot/sky-renderer";
+import { type FigureStar, SkyFigure, StarMarks } from "../plot/SkyFigure";
 import { useChartLayout } from "../use-chart-layout";
 
 import graphs from "../graphs.module.css";
@@ -87,9 +87,9 @@ const TOKENS: Metric = {
 const METRICS = [INTELLIGENCE, AGENTIC, COST, TIME, TOKENS];
 
 // Each effort is a row `pitch` tall with its star on the row's centre line; groups stand `groupGap` apart, and on a phone a group's rows sit under its name's line, `label` tall; with no group the plot keeps `leastBody` for its message.
-const ROWS = { pitch: 11, label: 18, groupGap: 12, leastBody: 48 };
+const ROWS = { pitch: 14, label: 22, groupGap: 15, leastBody: 48 };
 // Beside the plot a model's logo and name take a column this wide, the name clipped to about `characters` of the row name's characters; the effort names stand between it and the plot, ending `EFFORT_GAP` short of it, and on a phone, where the name sits over its rows, they alone take the left margin.
-const NAME = { column: 172, characters: 19 };
+const NAME = { column: 200, characters: 24 };
 const EFFORT_GAP = 6;
 // The top margin holds the median's name and the bottom one the axis, as the other row charts set theirs.
 const MARGIN = { top: 18, right: 8, bottom: 30 };
@@ -162,12 +162,15 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
       model: family[0]!,
       family,
       label: compact ? top - ROWS.label / 2 : top + ROWS.pitch / 2,
-      bars: [...family].reverse().map((variant, row) => ({
-        variant,
-        y: top + row * ROWS.pitch + ROWS.pitch / 2,
-        end: scale(metric.read(variant)!),
-        value: formatValue(metric, metric.read(variant)!),
-      })),
+      bars: [...family].reverse().map((variant, row) => {
+        const value = metric.read(variant)!;
+        return {
+          variant,
+          y: top + row * ROWS.pitch + ROWS.pitch / 2,
+          end: scale(value),
+          value: formatValue(metric, value),
+        };
+      }),
     };
   });
   type Bar = (typeof groups)[number]["bars"][number];
@@ -180,21 +183,33 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
   const foundLast = lastLocated(find.located);
   const restingId = foundLast == null ? undefined : familyByRow.get(foundLast);
   const resting = groups.find((each) => each.id === restingId) ?? groups[0];
-  // With nothing pointed, a query in the find field quiets the models it does not name, as in Duels; a pointed bar quiets every other bar, value, and effort, and every other model's name, as Pareto dims every name but the pointed one.
-  const outsideFind = (id: string) => pointed == null && matches != null && !matches.has(id);
-  const quiet = (id: string, bar: Bar) => outsideFind(id) || (pointed != null && bar !== pointed);
-  const stars: SkyPlotStar[] = groups.flatMap(({ id, bars: modelBars }) =>
-    modelBars.map((bar) => ({
+  // Other efforts of the pointed model stay readable so the change in cost or capability can be compared in place.
+  const dimmed = (id: string) =>
+    pointed == null ? matches != null && !matches.has(id) : pointed.variant.family !== id;
+  const light = (bar: Bar) =>
+    dimmed(bar.variant.family) ? MUTED_STAR_GLOW : pointed == null || bar === pointed ? 1 : 0.62;
+  const stars: FigureStar[] = groups.flatMap(({ bars: modelBars }) =>
+    modelBars.map((bar, index) => ({
       key: bar.variant.key,
       x: bar.end,
       y: bar.y,
       color: providerChartColor(bar.variant.provider),
-      role: "star",
-      glow: quiet(id, bar) ? MUTED_STAR_GLOW : 1,
+      role: pointed === bar ? "leader" : index === 0 ? "frontier" : "star",
+      glow: light(bar),
+      radius: pointed === bar || index === 0 ? 4 : 3,
+      scale: BAR_STAR_SCALE,
     })),
   );
   const rule = (at: number) => ({ x1: at, x2: at, y1: bounds.top, y2: bounds.bottom });
   const foundPhrase = foundModelsPhrase(foundFamilies.length);
+  const readout =
+    pointed != null
+      ? variantReadout(pointed.variant)
+      : resting == null
+        ? null
+        : resting.family.length === 1
+          ? variantReadout(resting.model)
+          : spanReadout(resting.family, metric);
 
   return (
     <FigureRegion
@@ -224,19 +239,7 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
         </p>
       }
     >
-      <ChartReadout
-        label="Effort details"
-        factRows={2}
-        entry={
-          pointed != null
-            ? variantEntry(pointed.variant)
-            : resting == null
-              ? null
-              : resting.family.length === 1
-                ? variantEntry(resting.model)
-                : spanEntry(resting.family, metric)
-        }
-      />
+      {readout && <InstrumentReadout label="Effort details" {...readout} />}
       <SkyFigure
         layout={layout}
         textEdges="both"
@@ -248,13 +251,13 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
         label={`${metric.label} by reasoning effort for ${families.length} models`}
         pick={{
           stars,
-          // A bar's effort picks its star, and a model's name its first.
+          // The whole trail, from effort name through value, picks its star.
           names: groups.flatMap(({ model, label, bars: modelBars }) => [
             { key: modelBars[0]!.variant.key, ...rowNameBox(label, shownName(model.name)) },
             ...modelBars.map((bar) => ({
               key: bar.variant.key,
               left: bounds.left - EFFORT_GAP - monoWidth(effortLabel(bar.variant.effort), "micro"),
-              right: bounds.left - EFFORT_GAP,
+              right: bar.end + VALUE_GAP + monoWidth(bar.value, "caption"),
               top: bar.y - ROWS.pitch / 2,
               bottom: bar.y + ROWS.pitch / 2,
             })),
@@ -273,23 +276,13 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
                   {...rule(scale(tick))}
                   strokeDasharray="3 4"
                 />
-              ) : (
-                <line key={tick} className={graphs.rowRule} {...rule(scale(tick))} />
-              ),
+              ) : null,
             )}
-            {groups.flatMap(({ id, bars: modelBars }) =>
-              modelBars.map((bar) => (
-                <g key={bar.variant.key} opacity={quiet(id, bar) ? QUIET.mark : 1}>
-                  <Trail
-                    from={bounds.left}
-                    to={bar.end}
-                    y={bar.y}
-                    color={providerChartColor(bar.variant.provider)}
-                    kind="bar"
-                  />
-                </g>
-              )),
-            )}
+            {stars.map(({ key, x, y, color, glow }) => (
+              <g key={key} opacity={glow}>
+                <Trail from={bounds.left} to={x} y={y} color={color} />
+              </g>
+            ))}
           </>
         }
       >
@@ -327,48 +320,41 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
             </text>
           ) : null,
         )}
+        <StarMarks stars={stars} />
         {groups.map(({ id, model, label, bars: modelBars }) => (
           <g key={id}>
-            {modelBars.map((bar) => (
-              <g key={bar.variant.key} opacity={quiet(id, bar) ? QUIET.mark : undefined}>
-                <StarMark cx={bar.end} cy={bar.y} provider={bar.variant.provider} />
-              </g>
-            ))}
             {modelBars.map((bar) => (
               <text
                 key={bar.variant.key}
                 className={graphs.plotNote}
+                data-pointed={bar === pointed || undefined}
                 x={bounds.left - EFFORT_GAP}
                 y={bar.y}
                 dy="0.35em"
                 textAnchor="end"
-                opacity={quiet(id, bar) ? QUIET.text : undefined}
+                opacity={dimmed(id) ? QUIET.text : undefined}
               >
                 {effortLabel(bar.variant.effort)}
               </text>
             ))}
-            {/* On a phone the grid runs through the name's line, so its outline parts them. */}
             <g className={graphs.partedText}>
               <RowLabel
                 y={label}
                 name={shownName(model.name)}
                 provider={model.provider}
-                dimmed={outsideFind(id) || (pointed != null && !modelBars.includes(pointed))}
+                dimmed={dimmed(id)}
               />
             </g>
           </g>
         ))}
-        {/* As on Pareto, the guide passes behind the lit value and runs on through the dimmed ones. */}
         {pointed == null ? null : (
           <XAxisGuides
             color={providerChartColor(pointed.variant.provider)}
             bottom={bounds.bottom}
-            stars={stars}
-            boxes={[valueBox(pointed.end + VALUE_GAP, pointed.y, pointed.value)]}
             guides={guides}
           />
         )}
-        {/* A paper outline parts each value from the guide and grid lines behind it. */}
+        {/* A paper outline parts each value from the guides behind it. */}
         <g className={graphs.partedText}>
           {groups.flatMap(({ id, bars: modelBars }) =>
             modelBars.map((bar) => (
@@ -378,7 +364,7 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
                 x={bar.end + VALUE_GAP}
                 y={bar.y}
                 dy="0.35em"
-                fillOpacity={quiet(id, bar) ? QUIET.text : undefined}
+                fillOpacity={dimmed(id) ? QUIET.text : undefined}
                 pointerEvents="none"
               >
                 {bar.value}
@@ -451,37 +437,38 @@ function peak(family: readonly ChartVariant[], metric: Metric): number {
   return Math.max(...family.map((variant) => metric.read(variant) ?? 0));
 }
 
-function variantEntry(variant: ChartVariant): ReadoutEntry {
+function variantReadout(variant: ChartVariant) {
   return {
     name: variant.name,
     logo: providerLogo(variant.provider),
-    facts: [
-      `${effortName(variant.effort)} effort`,
-      ...METRICS.flatMap((metric) => {
-        const value = metric.read(variant);
-        return value == null ? [] : [`${metric.word} ${formatValue(metric, value)}`];
-      }),
-    ],
+    detail: [providerDisplayName(variant.provider), `${effortName(variant.effort)} effort`],
+    figures: METRICS.flatMap((metric): ReadoutFigure[] => {
+      const value = metric.read(variant);
+      return value == null ? [] : [{ value: formatValue(metric, value), label: metric.word }];
+    }),
   };
 }
 
 /** A model from its highest effort to its lowest, as its rows run: the Intelligence and the measure shown at each end, or its Cost× while the measure is Intelligence. */
-function spanEntry(family: readonly ChartVariant[], metric: Metric): ReadoutEntry {
+function spanReadout(family: readonly ChartVariant[], metric: Metric) {
   const high = family.at(-1)!;
   const low = family[0]!;
   return {
     name: high.name,
     logo: providerLogo(high.provider),
-    facts: [
+    detail: [
+      providerDisplayName(high.provider),
       `${effortName(high.effort)} to ${effortName(low.effort)} effort`,
-      ...[INTELLIGENCE, metric === INTELLIGENCE ? COST : metric].flatMap((each) => {
+    ],
+    figures: [INTELLIGENCE, metric === INTELLIGENCE ? COST : metric].flatMap(
+      (each): ReadoutFigure[] => {
         const from = each.read(high);
         const to = each.read(low);
         return from == null || to == null
           ? []
-          : [`${each.word} ${formatValue(each, from)} → ${formatValue(each, to)}`];
-      }),
-    ],
+          : [{ value: `${formatValue(each, from)} → ${formatValue(each, to)}`, label: each.word }];
+      },
+    ),
   };
 }
 

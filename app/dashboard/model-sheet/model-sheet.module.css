@@ -1,6 +1,6 @@
 /* Styles for the model sheet panel, its comparison columns, its plots, and its saved card. */
 
-/* The model sheet floats over the dashboard as an opaque research plane at the viewport's edge, lit along its top edge like the other floating surfaces; it scrolls on its own so long benchmark lists never move the page. It starts below the header's height, so the header and the pinned rail stay usable while it is open. */
+/* The model sheet floats over the dashboard as an opaque research plane at the viewport's edge; it scrolls on its own so long benchmark lists never move the page. It starts below the header's height, so the header and the pinned rail stay usable while it is open. */
 .sheet {
   --sheet-inset: clamp(8px, 1.2vw, 16px);
   --sheet-pad: clamp(14px, 1.6vw, 20px);
@@ -95,7 +95,7 @@
   column-gap: 72px;
 }
 
-/* In those columns the name keeps a column a little wider than the plane's, a longer name wrapping, and the two models share the rest, so each value stays near its name; the tally and each group's heading keep their counts over the first column's results, a heading's rule still running the card's width. */
+/* Counts in an export align with the first column of results. */
 .sheet[data-capture-layout="artifact"] .compared .comparedRow {
   grid-template-columns: 224px repeat(2, minmax(0, 1fr));
 }
@@ -128,9 +128,7 @@
   gap: 10px;
   padding: var(--sheet-pad) var(--sheet-pad) 14px;
   border-bottom: 1px solid var(--line);
-  background:
-    var(--horizon-gradient) top / 100% 1px no-repeat,
-    var(--paper);
+  background: var(--paper);
 }
 
 .sheet[data-compare] .head {
@@ -168,7 +166,7 @@
 }
 
 .kicker,
-.section h3,
+.compareTally > :first-child,
 .benchmarkGroup h4,
 .fact dt,
 .amountsTitle,
@@ -271,7 +269,7 @@
   margin-right: 4px;
 }
 
-.compareSearch :global([role="listbox"]) {
+.compareSearch :is([role="listbox"], [role="status"]) {
   width: max(100%, min(300px, calc(100vw - 2 * var(--sheet-inset) - 2 * var(--sheet-pad))));
 }
 
@@ -313,7 +311,7 @@
 
 .body {
   display: grid;
-  gap: 44px;
+  gap: 32px;
   padding: 18px var(--sheet-pad) calc(var(--sheet-pad) + 6px);
 }
 
@@ -358,43 +356,52 @@
   margin: 0;
 }
 
-/* A section's title and a benchmark group's heading stand out from the labels inside them, in full ink on a strong rule, the title a size larger than the heading. */
+/* The section title follows the Timeline headings. Measurements stay on a separate type scale. */
 .section h3 {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
   margin: 0 0 10px;
   padding-bottom: 7px;
   border-bottom: 1px solid var(--line-strong);
   color: var(--ink);
-  font-size: var(--type-label-size);
+  font: 400 var(--type-readout-size) / 1.15 var(--font-display);
+  letter-spacing: -0.025em;
 }
 
 .section h3 small,
 .benchmarkGroup h4 small {
   color: var(--faint);
+  font-family: var(--font-mono);
   font-size: var(--type-caption-size);
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
 }
 
-/* Score rows mirror the leaderboard cell: the number carries the row and the provider star sits on its 0–100 track. */
+/* A track beneath each reading keeps both models on equal 0–100 scales even when space for ranks and margins varies. */
 .score,
 .scoreHead {
   display: grid;
   grid-template-columns: var(--sheet-columns);
-  align-items: center;
+  align-items: start;
   gap: 10px;
 }
 
 .scoreCell {
   display: grid;
-  grid-template-columns: 42px minmax(48px, 1fr) 40px 50px;
-  align-items: center;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) 40px 54px;
+  align-items: baseline;
+  gap: 2px 12px;
   min-width: 0;
+}
+
+.scoreReading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .scoreHead {
@@ -415,7 +422,7 @@
 }
 
 .scores {
-  gap: 9px;
+  gap: 12px;
 }
 
 .scoreLabel {
@@ -451,15 +458,22 @@
   text-align: right;
 }
 
+.scoreValue {
+  font-size: var(--type-body-size);
+}
+
+.scoreCell :global(.score-meter) {
+  grid-column: 1 / -1;
+}
+
 .scoreCell :global(.score-meter),
 .benchmarks :global(.score-meter) {
   width: 100%;
   margin: 0;
-  background: linear-gradient(var(--score-track), var(--score-track)) 50% 50% / 1px 7px no-repeat;
 }
 
 .rank,
-.support {
+.scores .support {
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: var(--type-caption-size);
@@ -469,28 +483,34 @@
 }
 
 .ratios {
-  gap: 8px;
+  gap: 12px;
 }
 
-.ratios li {
+.ratios > div {
   display: grid;
   grid-template-columns: var(--sheet-columns);
   align-items: center;
   gap: 10px;
-  font-size: 13px;
-  font-weight: 500;
+}
+
+.ratios strong {
+  font-size: var(--type-body-size);
+}
+
+.sheet:not([data-compare]) .ratios strong {
+  text-align: left;
 }
 
 .ratioCell {
   display: grid;
-  grid-template-columns: 52px minmax(60px, 1fr);
+  grid-template-columns: 52px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
+  margin: 0;
 }
 
-.ratios :global(.ratio-track),
-.amounts :global(.ratio-track),
+.ratioCell :global(.ratio-track),
 .benchmarks :global(.ratio-track) {
   width: 100%;
   margin: 0;
@@ -498,30 +518,32 @@
 
 .amounts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
-  margin-top: 16px;
+  margin-top: 20px;
 }
 
-.sheet[data-compare] .amounts {
-  grid-template-columns: minmax(0, 1fr);
+.amountsTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 10px;
+}
+
+.amountsTitle::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid var(--line);
 }
 
 .amounts dl {
   display: grid;
-  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: 8px;
   margin: 0;
 }
 
-.amounts .fact {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-
 .amounts .fact dt {
-  color: var(--ink);
+  color: var(--muted);
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 500;
@@ -529,20 +551,61 @@
   text-transform: none;
 }
 
-.amounts .fact dd {
-  margin: 0;
+.sheet:not([data-compare]) .amounts dd {
+  font-size: var(--type-note-size);
 }
 
-/* A heading over an unruled list takes a group heading's ink without its rule. */
-.amountsTitle {
-  margin: 0 0 9px;
+.amounts .blend {
+  margin-bottom: 14px;
+}
+
+.sheet:not([data-compare]) .amounts .fact:nth-child(2) {
+  text-align: center;
+}
+
+/* Long sessions and short tasks are the two ends of the blend, whose price is their midpoint. */
+.sheet:not([data-compare]) .blend dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sheet:not([data-compare]) .blend .fact:not(:first-child) dd::before,
+.sheet:not([data-compare]) .blend .fact:not(:last-child) dd::after {
+  content: "";
+  flex: 1;
+  border-top: 1px dotted var(--line-strong);
+}
+
+.sheet:not([data-compare]) .amounts .fact:last-child {
+  text-align: right;
+}
+
+.blend .fact:nth-child(2) dt {
   color: var(--ink);
 }
 
-/* The range details the blended price above it, so it steps back rather than competing with the compared prices. */
-.priceRange {
+.blend .fact:not(:nth-child(2)) dd {
   color: var(--muted);
   font-weight: 500;
+}
+
+.sheet[data-compare] .amounts dl {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sheet[data-compare] .amounts .fact dt {
+  color: var(--ink);
+}
+
+.sheet[data-compare] .blend .fact:nth-child(2) {
+  order: -1;
+}
+
+.sheet[data-compare] .blend dd:not(.ratioCell) {
+  justify-self: start;
+  min-width: 60px;
+  text-align: right;
 }
 
 /* The sheet's plots share the chart pigments and size to the sheet, never past it. */
@@ -582,43 +645,35 @@
   fill: rgb(var(--ink-rgb) / 0.3);
 }
 
-/* Where the frontier inset's sky draws, it carries the dust and the sheet's stars. */
-[data-sky] :is(.dust, .plotStar) {
+/* Only the selected efforts and the frontier use the canvas. Other efforts stay sharp SVG dots. */
+[data-sky] :is(.dust, .plotStar[data-lit]) {
   display: none;
 }
 
-/* The sheet's own models are drawn as the leaderboard's score star, not a chart's ringed mark: a solid core in the provider's light, and for a lit model the score star's soft bloom, so a lone star never reads as a ringed orb. */
 .plotStar {
   fill: color-mix(in srgb, var(--star) 45%, #fff);
   pointer-events: none;
   transition: opacity 0.12s ease;
 }
 
-/* A blurred shadow of so small a core is fainter than the score star's spread shadow, so a tight glare sits inside the wide bloom. */
 .plotStar[data-lit] {
-  filter: drop-shadow(0 0 1.5px var(--star))
-    drop-shadow(0 0 7px color-mix(in srgb, var(--star) 80%, transparent));
+  stroke: var(--star);
+  filter: drop-shadow(0 0 1.5px var(--star));
 }
 
 :global(html[data-model-atlas-theme="light"]) .plotStar {
-  fill: color-mix(in srgb, var(--star) 85%, var(--ink));
+  fill: oklch(from var(--star) min(l, var(--mark-lightness-limit)) c h);
+  filter: none;
 }
 
-/* Efforts are joined in effort order like the Pareto chart's variants, but always drawn and solid, since the curve is the section's subject. */
 .effortLine {
-  stroke-width: 1.2;
+  fill: none;
+  stroke-width: 1.15;
+  opacity: 0.78;
+  stroke-linejoin: round;
   stroke-linecap: round;
-  opacity: 0.8;
   pointer-events: none;
-  transition:
-    opacity 0.12s ease,
-    stroke-width 0.12s ease;
-}
-
-/* A series being pointed at reads as the Pareto chart's hovered family: its line strengthens and the other series steps back. */
-.effortLine[data-active] {
-  stroke-width: 1.7;
-  opacity: 1;
+  transition: opacity 0.12s ease;
 }
 
 .effortLine[data-muted],
@@ -643,59 +698,80 @@
   cursor: pointer;
 }
 
-.effortStep {
-  margin: 0 0 10px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--type-caption-size);
-  font-variant-numeric: tabular-nums;
-  font-weight: var(--type-label-weight);
-}
-
-/* One row of effort choices per model, in the dashboard's segmented style; a comparison names each row with its curve's star. */
 .effortChoices {
   display: grid;
-  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 20px 32px;
+  margin-top: 8px;
 }
 
 .effortChoiceRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
+  align-content: start;
+  gap: 6px;
   min-width: 0;
 }
 
-.sheet[data-compare] .effortChoiceRow {
-  grid-template-columns: var(--sheet-label) minmax(0, 1fr);
+.effortModel,
+.effortMetrics,
+.effortStep {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 10px;
+  color: var(--muted);
+  font: 500 var(--type-caption-size) / 1.5 var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .effortModel {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 13px;
-  font-weight: var(--type-heading-weight);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 5px;
 }
 
-.effortModel > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.effortModel strong {
+  font: var(--type-heading-weight) 14px / 1.35 var(--font-sans);
+  color: var(--ink);
+}
+
+.effortMetrics strong {
+  color: var(--ink);
+  margin-right: auto;
+  text-transform: uppercase;
+}
+
+.effortMetrics strong,
+.effortMetrics span,
+.effortStep > span:first-child {
   white-space: nowrap;
 }
 
-/* The same star the curve draws for this model, at label scale. */
-.effortModelStar {
-  flex: 0 0 auto;
-  width: 7px;
-  height: 7px;
+.effortMetrics strong::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 8px 1px 1px;
+  background: var(--star);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--star) 45%, #fff);
 }
 
-:global(html[data-model-atlas-theme="light"]) .effortModelStar {
-  background: color-mix(in srgb, var(--star) 85%, var(--ink));
+.effortMetrics b {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.effortChoiceRow > fieldset {
+  gap: clamp(4px, 1.6vw, 12px);
+  width: 100%;
+  padding-inline: 0;
+}
+
+.effortChoiceRow > fieldset > button {
+  flex-grow: 1;
+  min-height: 36px;
 }
 
 .effortNone {
@@ -706,97 +782,6 @@
   font-weight: var(--type-label-weight);
   letter-spacing: var(--type-label-tracking);
   text-transform: uppercase;
-}
-
-.hoverCard {
-  --chart-hover-card-bg: rgb(var(--paper-rgb) / 0.96);
-  --chart-hover-card-shadow: 0 18px 54px rgb(0 2 14 / 0.6);
-  --chart-hover-logo-backdrop: rgb(var(--paper-rgb) / 0.9);
-  position: fixed;
-  z-index: 40;
-  top: 0;
-  left: 0;
-  width: min(270px, calc(100vw - 28px));
-  padding: 12px;
-  border: 1px solid color-mix(in srgb, var(--hover-color) 52%, var(--line));
-  background:
-    var(--horizon-gradient) top / 100% 1px no-repeat,
-    var(--chart-hover-card-bg);
-  box-shadow: var(--chart-hover-card-shadow);
-  pointer-events: none;
-}
-
-:global(html[data-model-atlas-theme="light"]) .hoverCard {
-  --chart-hover-card-bg: rgb(var(--paper-rgb) / 0.98);
-  --chart-hover-card-shadow: 0 18px 54px rgb(var(--ink-rgb) / 0.16);
-}
-
-.hoverCardHead {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-}
-
-.hoverCardLogo {
-  display: grid;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border: 1px solid var(--line-strong);
-  border-radius: 3px;
-  background: var(--chart-hover-logo-backdrop);
-}
-
-.hoverCardLogo img {
-  width: 22px;
-  height: 22px;
-  object-fit: contain;
-  filter: saturate(0.96) contrast(1.08);
-}
-
-.hoverCardTitle {
-  color: var(--ink);
-  font-size: 15px;
-  font-weight: var(--type-heading-weight);
-  line-height: 1.2;
-}
-
-.hoverCardProvider {
-  margin-top: 3px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
-  text-transform: uppercase;
-}
-
-.hoverCardRows {
-  display: grid;
-  gap: 7px;
-  padding-top: 10px;
-}
-
-.hoverCardRow {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--type-label-size);
-  font-weight: var(--type-label-weight);
-}
-
-.hoverCardRow span:last-child {
-  color: var(--ink);
-  text-align: right;
-}
-
-/* In a comparison each cell gains a margin column after its value: the better value's lead over the other, by points on a score scale or by proportion for amounts. */
-.sheet[data-compare] .scoreCell {
-  grid-template-columns: 42px 44px minmax(40px, 1fr) 40px 50px;
 }
 
 /* The value column holds a price as well as a ratio, so the ratio rows and the price and speed rows beneath them share one right edge and one track. */
@@ -813,23 +798,20 @@
   white-space: nowrap;
 }
 
-.fact dd .delta {
-  margin-left: 8px;
-}
-
-.fact dd.ratioCell .delta {
-  margin-left: 0;
-}
-
 /* A comparison keeps each row's better value in full ink with its meter lit and steps the other back, so each column's wins read at a glance. */
-.sheet[data-compare] [data-lead="worse"] > strong,
+.sheet[data-compare] [data-lead="worse"] strong,
 .sheet[data-compare] dd[data-lead="worse"] {
   color: var(--faint);
   font-weight: 500;
 }
 
-.sheet[data-compare] [data-lead="worse"] > :global(.score-meter),
-.sheet[data-compare] [data-lead="worse"] > :global(.ratio-track) {
+.sheet[data-compare] .scoreCell[data-lead="worse"] :global(.score-meter),
+.sheet[data-compare] .ratioCell[data-lead="worse"] :global(.ratio-track) {
+  opacity: 0.72;
+}
+
+.sheet[data-compare] .benchmarkCell[data-lead="worse"] > :global(.score-meter),
+.sheet[data-compare] .benchmarkCell[data-lead="worse"] > :global(.ratio-track) {
   opacity: 0.4;
 }
 
@@ -848,7 +830,7 @@
   color: var(--ink);
 }
 
-.benchmarks li {
+.benchmarks > li {
   display: grid;
   grid-template-columns:
     minmax(0, 1fr)
@@ -869,6 +851,7 @@
 
 .benchmarkName {
   min-width: 0;
+  cursor: help;
   overflow: hidden;
   font-size: 13px;
   font-weight: 500;
@@ -877,7 +860,7 @@
 }
 
 /* A benchmark's row lights under the pointer, while its name holds keyboard focus, and while its card is open, a little past its ends so the wash clears the text; the light is the name's focus mark, so the browser's ring is dropped. */
-.benchmarks li:is(:hover, :has(:focus-visible), [data-open]) {
+.sheet:not([data-capture-layout]) .benchmarks > li:is(:hover, :has(:focus-visible), [data-open]) {
   background: var(--hover);
   box-shadow:
     -6px 0 var(--hover),
@@ -886,6 +869,16 @@
 
 .benchmarkName:focus-visible {
   outline: none;
+}
+
+button.benchmarkName {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .benchmarkName :global(.column-weights-chip),
@@ -932,23 +925,15 @@
 }
 
 .compareArrange {
-  margin: -4px 0 6px -6px;
+  margin: 6px 0 10px -6px;
 }
 
 .compareTally {
   margin: 0 0 14px;
+  font: 700 var(--type-data-size) var(--font-mono);
 }
 
-.compareTally > :first-child {
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--type-caption-size);
-  font-weight: var(--type-label-weight);
-  letter-spacing: var(--type-label-tracking);
-  text-transform: uppercase;
-}
-
-/* A count sits over its model's values, sharing their right edge. */
+/* Wide sheets align counts with the benchmark values. Phones line them up under the pinned names. */
 .compareCount {
   width: var(--benchmark-value);
   color: var(--ink);
@@ -959,12 +944,6 @@
 .compareCount[data-side="second"] {
   justify-self: end;
   margin-right: calc(var(--compare-margin) + var(--compare-gap));
-}
-
-.compareTally .compareCount {
-  font-family: var(--font-mono);
-  font-size: var(--type-data-size);
-  font-weight: 700;
 }
 
 /* A missing result and the smaller count step back, as a row's trailing result does. */
@@ -992,9 +971,14 @@
   line-height: 1.5;
 }
 
+.sheet:not([data-capture-layout]) .section[aria-labelledby="model-sheet-change"] {
+  min-height: var(--changes-height, 0);
+}
+
 /* Each score's path across the variant's updates, one column per update: faint drift between updates, a lit jump where an update moved it, and its current value as the provider star at the right edge. */
 .trails {
   position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: var(--sheet-label) minmax(0, 1fr) 40px;
   column-gap: 12px;
@@ -1005,18 +989,17 @@
   display: contents;
 }
 
-.section[aria-busy="true"] :is(.trails, .stepper) {
+.section[aria-busy="true"] :is(.trail > *, .trailColumns, .trailAxis) {
   visibility: hidden;
+}
+
+.section[aria-busy="true"] .trail {
+  background: linear-gradient(var(--score-track), var(--score-track)) 0 50% / 100% 1px no-repeat;
 }
 
 .trailLabel {
   align-self: center;
   color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--type-caption-size);
-  font-weight: var(--type-label-weight);
-  letter-spacing: var(--type-label-tracking);
-  text-transform: uppercase;
 }
 
 .trail {
@@ -1066,13 +1049,8 @@
   text-transform: none;
 }
 
-.trailCursor {
-  position: absolute;
-  top: -3px;
-  bottom: -3px;
-  width: 1px;
-  background: rgb(var(--ink-rgb) / 0.3);
-  transform: translateX(-50%);
+.trailRow:has(.trailDot[data-selected]) .trailLabel {
+  color: var(--ink);
 }
 
 .trailDot,
@@ -1092,17 +1070,27 @@
   background: rgb(var(--ink-rgb) / 0.55);
 }
 
+.trailDot[data-selected] {
+  z-index: 2;
+  width: 7px;
+  height: 7px;
+  background: var(--selection-star);
+  box-shadow: var(--selection-glow);
+  pointer-events: none;
+}
+
 .trailNow {
   left: 100%;
   width: 6px;
   height: 6px;
   background: color-mix(in srgb, var(--score-color, var(--ink)) 45%, #fff);
-  box-shadow: 0 0 7px 1px color-mix(in srgb, var(--score-color, var(--ink)) 70%, transparent);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--score-color, var(--ink)) 55%, transparent);
 }
 
 :global(html[data-model-atlas-theme="light"])
-  :is(.trailDot:not([data-direction="down"]), .trailNow) {
-  background: color-mix(in srgb, var(--score-color, var(--ink)) 85%, var(--ink));
+  :is(.trailDot:not([data-direction="down"], [data-selected]), .trailNow) {
+  background: oklch(from var(--score-color, var(--ink)) min(l, var(--mark-lightness-limit)) c h);
+  box-shadow: none;
 }
 
 .trailValue {
@@ -1121,11 +1109,14 @@
   inset: 0;
   z-index: 1;
   display: flex;
-  grid-column: 2;
+  grid-column: 2 / 3;
   grid-row: 1 / 5;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
 }
 
 .trailColumn {
+  position: relative;
   flex: 1;
   min-width: 0;
   padding: 0;
@@ -1134,8 +1125,24 @@
   cursor: pointer;
 }
 
-.trailColumn:hover {
-  background: rgb(var(--ink-rgb) / 0.045);
+.trailColumn::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto -4px 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, currentColor 0.8px, transparent 1px) center / 2px 5px repeat-y;
+  opacity: 0;
+}
+
+.trailColumn:hover::before {
+  color: var(--muted);
+  opacity: 0.35;
+}
+
+.trailColumn[aria-checked="true"]::before {
+  color: var(--selection-star);
+  opacity: 0.72;
 }
 
 .trailColumn:focus-visible {
@@ -1143,16 +1150,24 @@
   outline-offset: -1px;
 }
 
-.trailAxis {
-  position: relative;
-  display: flex;
-  grid-column: 2;
-  justify-content: space-between;
+.trailAxis,
+.trailPresent {
   padding-top: 13px;
   color: var(--faint);
   font-family: var(--font-mono);
   font-size: var(--type-caption-size);
   font-variant-numeric: tabular-nums;
+}
+
+.trailAxis {
+  position: relative;
+  display: flex;
+  grid-column: 2;
+  justify-content: space-between;
+}
+
+.trailPresent {
+  text-align: right;
 }
 
 .trailTicks {
@@ -1174,29 +1189,35 @@
 .trailTick[data-selected] {
   width: 5px;
   height: 5px;
-  background: var(--ink);
+  background: var(--selection-star);
+  box-shadow: var(--selection-glow);
 }
 
 .stepper {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 6px 0 12px;
+  justify-content: space-between;
+  margin: 10px 0 14px;
+  border-block: 1px solid var(--line);
   font-family: var(--font-mono);
-  font-size: var(--type-caption-size);
+  font-size: var(--type-label-size);
   font-variant-numeric: tabular-nums;
 }
 
 .stepButton {
-  width: 24px;
-  height: 24px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 40px;
   padding: 0;
-  border: 1px solid var(--line-strong);
+  border: 0;
   background: transparent;
   color: var(--ink);
-  font-size: 15px;
-  line-height: 1;
   cursor: pointer;
+}
+
+.stepper[data-single] .stepButton {
+  visibility: hidden;
 }
 
 .stepButton:hover:not(:disabled) {
@@ -1204,25 +1225,37 @@
 }
 
 .stepButton:disabled {
-  color: var(--faint);
-  border-color: var(--line);
+  opacity: 0.3;
   cursor: default;
 }
 
 .stepLabel {
+  display: flex;
+  gap: 14px;
   color: var(--ink);
   font-weight: 600;
 }
 
-/* Two columns too narrow for the full cells keep each value, its margin, and its rank; support and every meter or bar (each cell's third slot) stay on the single sheet. */
+.stepLabel > span {
+  color: var(--faint);
+  font-weight: 500;
+}
+
 @media (max-width: 720px) {
-  .sheet[data-compare] .scoreCell {
-    grid-template-columns: 38px minmax(30px, 1fr) 30px;
-    gap: 6px;
+  .sheet[data-compare] .scoreValue {
+    font-size: var(--type-data-size);
   }
 
-  .sheet[data-compare]
-    :is(.scoreCell > :nth-child(3), .scoreCell > :last-child, .ratioCell > :nth-child(3)) {
+  .sheet[data-compare] .scoreCell {
+    grid-template-columns: minmax(0, 1fr) 30px;
+    column-gap: 6px;
+  }
+
+  .sheet[data-compare] .scoreReading {
+    gap: 5px;
+  }
+
+  .sheet[data-compare] .support {
     display: none;
   }
 
@@ -1231,27 +1264,109 @@
     --benchmark-value: 70px;
   }
 
+  .compared {
+    --compare-gap: 4px;
+    --compare-margin: 38px;
+  }
+
   .sheet[data-compare] .ratioCell {
-    grid-template-columns: 44px minmax(0, 1fr);
-    gap: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 1px 6px;
+  }
+
+  .sheet[data-compare] .ratioCell strong {
+    font-size: var(--type-data-size);
+  }
+
+  .sheet[data-compare] .blend dd:not(.ratioCell) {
+    min-width: 0;
+  }
+
+  button.benchmarkName {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+  }
+
+  .benchmarkLabel {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .benchmarkName > svg {
+    flex: none;
+    margin-left: auto;
+    color: var(--faint);
+  }
+
+  .benchmarkName[aria-expanded="true"] {
+    grid-column: 1 / -1;
+    padding-top: 6px;
+    white-space: normal;
+  }
+
+  .benchmarkName[aria-expanded="true"] > svg {
+    transform: rotate(180deg);
+    color: var(--ink);
+  }
+
+  .benchmarkName[aria-expanded="true"] > .benchmarkLabel {
+    display: none;
+  }
+
+  .expandedHeading {
+    flex: 1;
+  }
+
+  .expandedHeading :global(.column-tooltip-title) {
+    margin-bottom: 0;
+  }
+
+  .benchmarkDetails {
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding: 6px 0 14px;
+  }
+
+  .sheet:not([data-compare]) .benchmarks > li[data-open] .benchmarkCell {
+    grid-column: 1 / -1;
+    grid-template-columns: max-content 1fr;
+  }
+
+  .sheet[data-compare] .compared :is(.compareTally, .compareHead) {
+    grid-template-columns: var(--sheet-columns);
+    gap: 10px;
+  }
+
+  .compared .compareCount {
+    width: auto;
+    justify-self: start;
+    margin-right: 0;
   }
 
   /* A comparison's benchmark rows give the name a line of its own, so each model's cell keeps room for its star. */
-  .compared .comparedRow {
+  .compared li.comparedRow {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .compared .comparedRow > :first-child {
+  .compared li.comparedRow > :first-child {
     grid-column: 1 / -1;
     margin-right: 0;
   }
 
-  .compared li.comparedRow {
-    padding-top: 7px;
-  }
-
   .compared .benchmarkCell {
     min-height: 26px;
+  }
+
+  .compared .benchmarkCell[data-side="first"] {
+    padding-right: 5px;
+  }
+
+  .compared .benchmarkCell[data-side="second"] {
+    padding-left: 5px;
   }
 }
 
@@ -1346,15 +1461,14 @@
 
   .score,
   .scoreHead,
-  .ratios li,
-  .sheet[data-compare] :is(.fact, .benchmarks li) {
+  .ratios > div,
+  .sheet[data-compare] :is(.fact, .benchmarks > li) {
     gap: 8px;
   }
 
-  /* Rank and support keep their headers over them: the support column is as wide as its header. */
   .scoreCell {
-    grid-template-columns: 40px minmax(26px, 1fr) 30px 50px;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 30px 50px;
+    column-gap: 8px;
   }
 
   .ratioCell {
@@ -1362,8 +1476,24 @@
     gap: 8px;
   }
 
-  .amounts {
-    grid-template-columns: minmax(0, 1fr);
+  .sheet:not([data-compare]) .amounts dd {
+    font-size: var(--type-data-size);
+  }
+}
+
+/* The query opens across the toolbar on a phone, leaving the sheet's close action in reach. */
+@media (max-width: 520px) {
+  .headControls {
+    position: relative;
+  }
+
+  .compareSearch[data-searching] {
+    position: absolute;
+    z-index: 1;
+    inset: 0 var(--dashboard-icon-button-size) 0 0;
+    display: grid;
+    align-items: center;
+    background: var(--paper);
   }
 }
 
@@ -1385,24 +1515,52 @@
 
 /* The narrowest phones close up the label column and the cells so value, margin, and rank still fit. */
 @media (max-width: 380px) {
+  /* A preview must fit before the tap lands or the effort buttons move out from under it. */
+  .effortMetrics,
+  .effortStep {
+    gap: 6px;
+    font-size: var(--type-micro-size);
+  }
+
+  .effortMetrics b {
+    font-size: var(--type-data-size);
+  }
+
+  .sheet[data-compare] .compareSearch:not([data-searching]) .compareField {
+    justify-content: center;
+    border-color: transparent;
+    height: var(--dashboard-icon-button-size);
+  }
+
+  .sheet[data-compare] .compareSearch:not([data-searching]) input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+
+  .sheet[data-compare] .compareField:has(input:focus-visible) {
+    outline: 1px solid var(--focus-ring);
+  }
+
   .sheet[data-compare] {
     --sheet-label: 92px;
-    --benchmark-value: 62px;
+    --benchmark-value: 60px;
   }
 
   .sheet[data-compare] .scoreCell {
-    gap: 4px;
+    column-gap: 4px;
   }
 }
 
 /* Below 350px two columns hold only each value and its margin, so ranks stay on the single sheet. */
 @media (max-width: 349px) {
-  .sheet[data-compare]
-    :is(.scoreHead, .scoreCell > :nth-child(4), [aria-labelledby="model-sheet-scores"] h3 small) {
+  .sheet[data-compare] :is(.scoreHead, .rank, [aria-labelledby="model-sheet-scores"] h3 small) {
     display: none;
   }
 
   .sheet[data-compare] .scoreCell {
-    grid-template-columns: 38px minmax(30px, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 }

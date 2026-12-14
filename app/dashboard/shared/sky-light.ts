@@ -1,4 +1,4 @@
-/** The sky's light, defined only here for the hero field and every chart sky so a star or a horizon looks the same wherever it is drawn: sprite spans, flare ease, and the chart reference height; the GLSL for the star, flare, grain, horizon colours, and rim pulse; each model's stable seed; and the one clock every sky on the page runs on. */
+/** The hero and charts share the sky's light and animation clock. Chart stars have defined edges so nearby results stay distinct. */
 
 // A star's sprite spans this many times its size; frontier sprites span more to hold their rays.
 export const STAR_SPRITE = 3;
@@ -27,6 +27,7 @@ export const HORIZON_LIGHT_GLSL = /* glsl */ `
 const vec3 SKY_NEAR = vec3(0.05, 0.09, 0.38);
 const vec3 SKY_DEEP = vec3(0.006, 0.01, 0.045);
 const vec3 PLANET_BODY = vec3(0.008, 0.01, 0.03);
+const vec3 AMBER = vec3(1.0, 0.39, 0.06);
 
 vec3 horizonLight(float t) {
   vec3 light = mix(vec3(0.42, 0.56, 1.0), vec3(0.64, 0.44, 1.0), smoothstep(0.1, 0.6, t));
@@ -37,10 +38,13 @@ vec3 horizonLight(float t) {
 // Light runs along every rim on the page together: across in `crossing` seconds, whatever the rim's length, then dark for `gap` seconds, which is what sets how often the light reads; the first pass starts `start` seconds into the sky clock as the hero's stars begin to light, and outlasts the hero's 3.6-second opening by about a second.
 const RIM_PULSE = { start: 0.7, crossing: 4, gap: 12 };
 
-// Includes `rimPulse`, how far the pulse has run along a rim: 0 at its start and 1 at its end, and above 1 while it waits past the far end for the next pass, as it does on a clock frozen at zero under reduced motion. Expects a `time` uniform from the sky clock.
+// The pulse runs just past both ends of the rim (0 to 1) so the glow enters and leaves smoothly. At time zero, including reduced motion, it rests beyond the far end.
 export const RIM_PULSE_GLSL = /* glsl */ `
-float rimPulse() {
-  return mod(time - ${RIM_PULSE.start.toFixed(1)}, ${(RIM_PULSE.crossing + RIM_PULSE.gap).toFixed(1)}) / ${RIM_PULSE.crossing.toFixed(1)};
+float rimPulse(out float visibility) {
+  float progress = mod(time - ${RIM_PULSE.start.toFixed(1)}, ${(RIM_PULSE.crossing + RIM_PULSE.gap).toFixed(1)}) / ${RIM_PULSE.crossing.toFixed(1)};
+  float position = progress * 1.1 - 0.05;
+  visibility = smoothstep(-0.05, 0.02, min(position, 1.0 - position));
+  return position;
 }
 `;
 
@@ -51,12 +55,26 @@ float twinkle(float seed) {
 }
 `;
 
-// A white-hot core in a corona of the provider's colour; frontier roles add long rays whose tips disperse red beyond blue and along which light runs slowly outward.
+// Model stars and faint sky points share the same light profile, measured in radii of a plain star.
+export const STAR_LIGHT_GLSL = /* glsl */ `
+vec3 starLight(vec3 tint, float r) {
+  float core = exp(-r * r * 60.0);
+  float corona = exp(-r * r * 10.0);
+  float halo = exp(-r * 3.4);
+  return mix(tint, vec3(1.0), 0.6) * core * 1.5 + tint * (corona * 0.45 + halo * 0.12);
+}
+`;
+
+// Frontier roles add long rays whose tips disperse red beyond blue and along which light runs slowly outward.
 // Expects `STAR_SPRITE` and `FRONTIER_SPRITE` defined to the constants above, and the vertex stage to fill every varying below.
 export const STAR_FRAGMENT = /* glsl */ `
 uniform float time;
 varying vec3 vTint;
 varying float vSize;
+#ifndef CHART_STARS
+varying float vSpan;
+${STAR_LIGHT_GLSL}
+#endif
 varying float vGlow;
 varying float vFlash;
 varying float vFrontier;
@@ -72,12 +90,25 @@ vec3 ray(vec2 q) {
 
 void main() {
   vec2 q = (gl_PointCoord - 0.5) * 2.0;
-  // Measure the disc in a plain star's units, so a frontier sprite's extra room goes to its rays.
-  float r = length(q) * mix(1.0, FRONTIER_SPRITE / STAR_SPRITE, vFrontier);
-  float core = exp(-r * r * 60.0);
-  float corona = exp(-r * r * 10.0);
-  float halo = exp(-r * 3.4);
-  vec3 colour = mix(vTint, vec3(1.0), 0.6) * core * 1.5 + vTint * (corona * 0.45 + halo * 0.12);
+  // Measure the disc in a plain star's units, so extending the rays leaves the core sharp.
+#ifdef CHART_STARS
+  float span = mix(1.0, FRONTIER_SPRITE / STAR_SPRITE, vFrontier);
+#else
+  float span = vSpan;
+#endif
+  float r = length(q) * span;
+#ifdef CHART_STARS
+  // A one-device-pixel edge keeps neighbouring scores distinct. Stars with rays taper into four points.
+  vec2 p = abs(q) * span;
+  float shape = mix(r, 0.68 * (p.x + p.y) + 3.0 * p.x * p.y, vFrontier);
+  const float radius = 0.11;
+  float core = clamp(0.5 + (radius - shape) * vSize / (2.0 * span), 0.0, 1.0);
+  float glint = 1.0 - smoothstep(0.0, radius, r);
+  float corona = exp(-r * r * 23.0);
+  vec3 colour = (vTint + 0.38 + 0.6 * glint) * core + vTint * corona * 0.58;
+#else
+  vec3 colour = starLight(vTint, r);
+#endif
   colour += mix(vTint, vec3(1.0), 0.5) * exp(-r * r * 3.0) * vFlash * 0.9;
   float run = 0.85 + 0.15 * sin(length(q) * 16.0 - time * 1.4 + vSeed * 6.283);
   colour += mix(vec3(0.9, 0.94, 1.0), vTint, 0.3) * (ray(q) + ray(q.yx)) * run * vFrontier * 0.75;
@@ -85,14 +116,14 @@ void main() {
 }
 `;
 
-// The explored star flares in its provider's light: a wide halo and long tapered rays, never a ring or sight.
+// Chart stars keep a separate flare so a search can light a whole trace at once.
 export const FLARE_FRAGMENT = /* glsl */ `
 uniform vec3 flareTint;
 varying float vGlow;
 void main() {
   vec2 p = gl_PointCoord - 0.5;
   float radius = length(p) * 2.0;
-  float halo = exp(-radius * 4.2) * 0.5;
+  float halo = exp(-radius * 7.0) * 0.3;
   float rays = (exp(-abs(p.x) * 150.0) + exp(-abs(p.y) * 150.0)) * pow(max(1.0 - radius, 0.0), 1.6);
   vec3 light = mix(vec3(0.84, 0.88, 1.0), flareTint, 0.35);
   gl_FragColor = vec4(light * (halo + rays * 0.8) * smoothstep(1.0, 0.6, radius) * vGlow, 1.0);
@@ -121,12 +152,9 @@ export function restartSkyClock(now: number) {
   clockAt = now;
 }
 
-// A sky draws at most this many device pixels per CSS pixel, so dense screens keep its frame cost bounded.
-const MAX_PIXEL_RATIO = 1.5;
-
-/** Device pixels per CSS pixel for a sky's renderer; star sprites share it, so they keep their size in device pixels. */
-export function skyPixelRatio(): number {
-  return Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
+/** The full-width hero caps its frame cost earlier than charts, whose small marks sit beside sharp SVG lines. */
+export function skyPixelRatio(surface: "hero" | "chart" = "hero"): number {
+  return Math.min(window.devicePixelRatio || 1, surface === "chart" ? 2 : 1.5);
 }
 
 // Light ink, since a sky is dark wherever it draws.

@@ -2,6 +2,7 @@
 
 /** The dashboard's research regions: the pinned rail that indexes them and follows the reader, the frame each region opens with, its name on the sky over one opaque plane, and the chart a stacked region shows. */
 
+import { ArrowDown } from "lucide-react";
 import {
   type ReactNode,
   type RefObject,
@@ -56,11 +57,13 @@ export function ResearchRail({ children }: { children: ReactNode }) {
     const rail = railRef.current;
     const atlas = rail?.parentElement;
     if (!rail || !atlas) return;
-    const measure = () =>
+    const measure = () => {
       atlas.style.setProperty(
         "--dashboard-rail-height",
         `${Math.ceil(rail.getBoundingClientRect().height)}px`,
       );
+      placeAgain();
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(rail);
@@ -68,7 +71,7 @@ export function ResearchRail({ children }: { children: ReactNode }) {
       observer.disconnect();
       atlas.style.removeProperty("--dashboard-rail-height");
     };
-  }, []);
+  }, [placeAgain]);
 
   return (
     <section ref={railRef} className={styles.rail} aria-label="Global view">
@@ -76,7 +79,11 @@ export function ResearchRail({ children }: { children: ReactNode }) {
         <nav ref={indexRef} className={styles.index} aria-label="Dashboard sections">
           <span className={styles.journeyStar} aria-hidden="true" />
           {RESEARCH_REGION_IDS.map((id) => (
-            <RailLink key={id} id={id} current={id === currentRegion} onChange={placeAgain} />
+            <RegionLink
+              key={id}
+              id={id}
+              rail={{ current: id === currentRegion, onChange: placeAgain }}
+            />
           ))}
         </nav>
         {children}
@@ -107,55 +114,51 @@ export function useRegionChart<Id extends StackedRegionId>(id: Id) {
   return { charts, chosen, choose };
 }
 
-/** A region's rail link, to its section's path; a stacked region's names its shown chart. A plain click stays on the page, moving the address and scrolling to the region, while opening the link elsewhere loads it. */
-function RailLink({
+export function ResearchLinks() {
+  return (
+    <nav className={styles.shortcuts} aria-label="Explore Model Atlas">
+      {RESEARCH_REGION_IDS.map((id) => (
+        <RegionLink key={id} id={id} />
+      ))}
+    </nav>
+  );
+}
+
+/** A plain click scrolls to the region without losing filters. The href opens the same chart in a new tab. */
+function RegionLink({
   id,
-  current,
-  onChange,
+  rail,
 }: {
   id: ResearchRegionId;
-  current: boolean;
-  onChange: () => void;
+  rail?: { current: boolean; onChange: () => void };
 }) {
   const section = useRegionSection(id);
+  const charts = isStackedRegion(id) ? REGION_CHARTS[id] : null;
+  // Switching charts changes the region's height and moves the rail's journey star.
+  const onChange = rail?.onChange;
+  useLayoutEffect(() => onChange?.(), [section, onChange]);
   return (
     <a
       href={`/${section}`}
-      aria-current={current ? "location" : undefined}
-      title={
-        isStackedRegion(id) ? REGION_CHARTS[id].map((chart) => chart.label).join(" · ") : undefined
-      }
+      aria-current={rail?.current ? "location" : undefined}
+      title={charts?.map((chart) => chart.label).join(" · ")}
       onClick={(event) => {
         if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
           return;
         event.preventDefault();
         showDashboardSection(section);
-        regionElement(id)?.scrollIntoView({ block: "start" });
+        const target = regionElement(id);
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: "start" });
       }}
     >
-      {isStackedRegion(id) ? <StackedEntry id={id} onChange={onChange} /> : researchRegionLabel(id)}
+      {isStackedRegion(id) ? <ChartNames id={id} /> : researchRegionLabel(id)}
+      {rail == null && <ArrowDown aria-hidden="true" size={14} />}
     </a>
   );
 }
 
-/** A stacked region's rail entry names the chart it shows, then draws one dot per chart with the shown chart's filled. */
-function StackedEntry({ id, onChange }: { id: StackedRegionId; onChange: () => void }) {
-  const { charts, chosen } = useRegionChart(id);
-  // The region's height follows the chosen chart, so the journey is placed again.
-  useLayoutEffect(onChange, [chosen, onChange]);
-  return (
-    <>
-      <ChartNames id={id} />
-      <span className={styles.stack} aria-hidden="true">
-        {charts.map((chart) => (
-          <i key={chart.key} data-shown={chart.key === chosen} />
-        ))}
-      </span>
-    </>
-  );
-}
-
-/** Every chart's name holds one place and only the shown one is visible, so the place keeps its longest name's width and what stands beside it, the rail's other links or the title's chart index, never moves. */
+/** Reserve the longest chart name's width so switching charts never moves the other destinations. */
 function ChartNames({ id }: { id: StackedRegionId }) {
   const { charts, chosen } = useRegionChart(id);
   return (
@@ -169,9 +172,7 @@ function ChartNames({ id }: { id: StackedRegionId }) {
   );
 }
 
-/**
- * A stacked region's charts listed beside its title in one fixed order; the shown chart's name glows, and pressing another name shows that chart.
- */
+/** Each chart keeps its position in the index when the region remounts, including keyboard focus on the chosen view. */
 function ChartIndex({ id }: { id: StackedRegionId }) {
   const { charts, chosen, choose } = useRegionChart(id);
   const indexRef = useRef<HTMLDivElement>(null);
@@ -198,7 +199,7 @@ function ChartIndex({ id }: { id: StackedRegionId }) {
           onClick={() => {
             if (chart.key === chosen) return;
             pressedIndex = id;
-            holdPage();
+            holdDashboardPosition();
             choose(chart.key);
           }}
         >
@@ -209,17 +210,16 @@ function ChartIndex({ id }: { id: StackedRegionId }) {
   );
 }
 
-// A chart switch replaces the whole region, its index included, so a pressed name leaves its region here for the index that replaces it to take the focus.
 let pressedIndex: StackedRegionId | null = null;
 
 let settling: number | undefined;
 
 /**
- * Keeps a region's title where it is through a chart switch, so only what lies beneath it changes; the browser would move it in two ways while the new chart is laid out.
- * Scroll anchoring holds the region below in place and moves this title by the charts' difference in height, so it is off until the chart's late layout passes are done.
- * A chart that mounts short and then grows, as the Timeline does, would shorten the page and pull the scroll position up at the page's end, so the page keeps its height from before the switch for the same time.
+ * Keep the scroll position through a chart switch or a change in the sticky rail's height.
+ * Scroll anchoring would slide the heading behind an expanding rail or move it as chart rows arrive.
+ * A chart can mount short before its plots measure themselves, so hold the page height until layout settles.
  */
-function holdPage() {
+export function holdDashboardPosition() {
   const page = document.documentElement;
   page.style.overflowAnchor = "none";
   document.body.style.minHeight = `${page.scrollHeight}px`;
@@ -231,7 +231,7 @@ function holdPage() {
 }
 
 /**
- * A region opens with the name the rail gives it, a stacked region with its shown chart's name, then its actions: save an image and copy a link to the region; a stacked region lists its charts beside its title.
+ * A capture keeps only the current title, omitting the interactive chart names and actions.
  * A figure region's image is its own frame with its plots redrawn at the image's width, named by `capture.title`; a region that renders a separate image supplies its own `capture.action`.
  */
 export function ResearchRegion({
@@ -253,6 +253,7 @@ export function ResearchRegion({
   return (
     <section
       id={section}
+      tabIndex={-1}
       data-region={id}
       ref={regionRef}
       className={
@@ -261,18 +262,10 @@ export function ResearchRegion({
       aria-labelledby={titleId}
     >
       <header className="dashboard-section-head">
-        {isStackedRegion(id) ? (
-          <div className="dashboard-section-name">
-            <h2 id={titleId} className="dashboard-section-title">
-              <ChartNames id={id} />
-            </h2>
-            <ChartIndex id={id} />
-          </div>
-        ) : (
-          <h2 id={titleId} className="dashboard-section-title">
-            <span>{researchRegionLabel(id)}</span>
-          </h2>
-        )}
+        <h2 id={titleId} className="dashboard-section-title">
+          {isStackedRegion(id) ? <ChartNames id={id} /> : researchRegionLabel(id)}
+        </h2>
+        {isStackedRegion(id) && <ChartIndex id={id} />}
         <div className="dashboard-section-actions" data-capture-exclude>
           {"action" in capture ? (
             capture.action
@@ -305,23 +298,30 @@ function useCurrentResearchRegion(indexRef: RefObject<HTMLElement | null>) {
 
   useEffect(() => {
     let updateFrame: number | null = null;
+    let anchored: ResearchRegionId | undefined;
     const updateCurrentRegion = () => {
       updateFrame = null;
       // Found on every frame: a stacked region's element is replaced when its chart changes.
       const regions = RESEARCH_REGION_IDS.flatMap((id) => {
         const element = regionElement(id);
-        return element == null ? [] : [{ element, id }];
+        return element == null ? [] : [{ element, id, top: element.getBoundingClientRect().top }];
       });
       if (regions.length === 0) return;
       const activationLine = window.innerHeight * 0.45;
-      const offsets = regions.map(
-        (region) => region.element.getBoundingClientRect().top - activationLine,
-      );
+      const offsets = regions.map((region) => region.top - activationLine);
       let reached = -1;
       while (reached + 1 < offsets.length && offsets[reached + 1]! <= 0) reached += 1;
       const remaining = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
       if (remaining <= 1) reached = regions.length - 1;
-      setCurrentRegion(reached === -1 ? null : regions[reached]!.id);
+      const current = regions[reached];
+      // A resize should only realign a heading that was already at its scroll margin.
+      anchored =
+        current &&
+        current.top >= 0 &&
+        Math.abs(current.top - parseFloat(getComputedStyle(current.element).scrollMarginTop)) <= 1
+          ? current.id
+          : undefined;
+      setCurrentRegion(current?.id ?? null);
       placeJourney(indexRef.current, regions, offsets, reached, remaining);
     };
     const scheduleUpdate = () => {
@@ -330,33 +330,38 @@ function useCurrentResearchRegion(indexRef: RefObject<HTMLElement | null>) {
       }
     };
     let alignmentFrame: number | null = null;
-    const alignRegion = () => {
+    const alignRegion = (target?: ResearchRegionId) => {
       if (alignmentFrame != null) window.cancelAnimationFrame(alignmentFrame);
       // URL-backed controls hydrate before measuring the selected region's final position.
       alignmentFrame = window.requestAnimationFrame(() => {
         alignmentFrame = window.requestAnimationFrame(() => {
           alignmentFrame = null;
-          const { section } = readDashboardUrl(new URL(window.location.href));
+          const section = target ?? readDashboardUrl(new URL(window.location.href)).section;
           if (section != null)
-            regionElement(sectionRegion(section))?.scrollIntoView({ block: "start" });
+            regionElement(sectionRegion(section))?.scrollIntoView({
+              block: "start",
+              behavior: target ? "instant" : "auto",
+            });
           scheduleUpdate();
         });
       });
     };
+    const followUrl = () => alignRegion();
+    const resize = () => (anchored ? alignRegion(anchored) : scheduleUpdate());
     scheduleRef.current = scheduleUpdate;
-    alignRegion();
-    window.addEventListener("popstate", alignRegion);
-    window.addEventListener("resize", scheduleUpdate);
+    followUrl();
+    window.addEventListener("popstate", followUrl);
+    window.addEventListener("resize", resize);
     window.addEventListener("scroll", scheduleUpdate, { passive: true });
     scheduleUpdate();
     return () => {
       scheduleRef.current = null;
       if (alignmentFrame != null) window.cancelAnimationFrame(alignmentFrame);
-      window.removeEventListener("popstate", alignRegion);
+      window.removeEventListener("popstate", followUrl);
       if (updateFrame != null) {
         window.cancelAnimationFrame(updateFrame);
       }
-      window.removeEventListener("resize", scheduleUpdate);
+      window.removeEventListener("resize", resize);
       window.removeEventListener("scroll", scheduleUpdate);
     };
   }, [indexRef]);

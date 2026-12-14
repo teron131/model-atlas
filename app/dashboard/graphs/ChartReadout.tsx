@@ -1,69 +1,143 @@
 "use client";
 
-/** A chart's readout: one quiet line between its controls and its plot, or beside its find field where that is the only control, that names the model under the pointer, or else the model the chart rests on, in place of a floating card that would cover the stars. Its height holds whichever model it names, so the plot beneath never moves. */
+/** A fixed-height readout keeps the plot still while the highlighted model changes. Charts can show either short facts or aligned figures. */
 
-import { ArrowUpRight } from "lucide-react";
-import { type CSSProperties, Fragment } from "react";
+import { ArrowUpRight, PinOff } from "lucide-react";
+import { Fragment, useId } from "react";
 
 import styles from "./graphs.module.css";
+import instrument from "./readout.module.css";
 
-/** A fact in plain words; a labelled fact shows only its value, and screen readers hear the label before it; a versus fact sets another model against the readout's own, as a score between the two names with the opponent weighted like the readout's model, and its detail goes on in plain words after the opponent; a model fact names another model with its logo among plain words. */
-export type ReadoutFact =
-  | string
-  | { label: string; value: string }
-  | { score: string; opponent: ReadoutModel; detail: string }
-  | { before: string; model: ReadoutModel; after: string };
-
-type ReadoutModel = { name: string; logo: string };
-
-export type ReadoutEntry = {
+type ReadoutModel = {
   name: string;
   logo: string;
-  facts: readonly ReadoutFact[];
-  /** Opens the model's sheet; absent for a model today's snapshot lacks. */
+  /** Historical models can be absent from the current snapshot and have no sheet to open. */
   open?: () => void;
+  unpin?: () => void;
 };
 
-export function ChartReadout({
-  label,
-  entry,
-  factRows = 1,
-  sentence = false,
-}: {
-  label: string;
-  entry: ReadoutEntry | null;
-  /** The most rows the chart's facts wrap to on a phone, one more on the narrowest, all held so the plot never moves. */
-  factRows?: number;
-  /** The facts read on from the name as one sentence, wrapping between words, rather than as a list. Given `holds`, every entry the readout can name, it is exactly as tall as the longest of them at the width it has, instead of holding the rows its breakpoints allow for. */
-  sentence?: boolean | { holds: readonly ReadoutEntry[] };
-}) {
-  if (typeof sentence === "object") {
-    return (
-      <div
-        className={`${styles.readout} ${styles.readoutHeld}`}
-        aria-live="polite"
-        aria-label={label}
-      >
-        <div className={styles.readoutSentence}>
-          {entry == null ? null : <ReadoutLine entry={entry} />}
-        </div>
-        {sentence.holds.map((held, index) => (
-          <div key={index} className={styles.readoutSentence} aria-hidden="true">
-            <ReadoutLine entry={held} />
-          </div>
-        ))}
-      </div>
-    );
-  }
+export type ReadoutEntry = ReadoutModel & { facts: readonly string[] };
+
+export function ChartReadout({ label, entry }: { label: string; entry: ReadoutEntry | null }) {
   return (
-    <div
-      className={sentence ? `${styles.readout} ${styles.readoutSentence}` : styles.readout}
-      style={{ "--readout-fact-rows": factRows } as CSSProperties}
-      aria-live="polite"
-      aria-label={label}
-    >
+    <div className={styles.readout} aria-live="polite" aria-label={label}>
       {entry == null ? null : <ReadoutLine entry={entry} />}
     </div>
+  );
+}
+
+/** Words set in full on a wide plane and in their short form beneath the compact breakpoint, where an empty short form drops them. */
+type Words = string | { full: string; short: string };
+
+/** A measured value with what it measures; a step is the change from the model before it, set in the frontier's light. */
+export type ReadoutFigure = { value: string; label: Words; step?: true };
+
+/**
+ * A model's figures on one line: its name and lab with its evidence, then each figure's value in data type with what it measures beside it.
+ * Each chart sets `--readout-figures` (and `--readout-compact-figures` on phones) through `className`, columns wide enough for its longest values, so a figure never moves as the pointer reads its neighbours.
+ */
+export function InstrumentReadout({
+  label,
+  name,
+  logo,
+  detail,
+  figures,
+  open,
+  unpin,
+  className,
+}: ReadoutModel & {
+  label: string;
+  detail: readonly Words[];
+  figures: readonly ReadoutFigure[];
+  className?: string;
+}) {
+  const detailId = useId();
+  const identity = (
+    <>
+      {logo ? <img className="provider-logo" src={logo} alt="" width={22} height={22} /> : null}
+      <strong className={instrument.name}>
+        <span>{name}</span>
+        {open && <ArrowUpRight aria-hidden="true" size={14} />}
+      </strong>
+      <span id={detailId} className={instrument.detail}>
+        {detail.map((words, index) => (
+          <Fragment key={index}>
+            {index > 0 ? " · " : null}
+            <WordsFor words={words} />
+          </Fragment>
+        ))}
+      </span>
+    </>
+  );
+  return (
+    <div
+      className={className == null ? instrument.readout : `${instrument.readout} ${className}`}
+      aria-label={label}
+      aria-live="polite"
+    >
+      <div className={instrument.identity}>
+        {open == null ? (
+          <div className={instrument.model} title={name}>
+            {identity}
+          </div>
+        ) : (
+          <button
+            className={instrument.model}
+            type="button"
+            aria-haspopup="dialog"
+            aria-label={`Show details for ${name}`}
+            aria-describedby={detailId}
+            title={name}
+            onClick={open}
+          >
+            {identity}
+          </button>
+        )}
+        {unpin && <UnpinModel name={name} unpin={unpin} />}
+      </div>
+      {figures.map((figure, index) => (
+        <span
+          key={index}
+          className={figure.step ? `${instrument.figure} ${instrument.step}` : instrument.figure}
+        >
+          <strong>{figure.value}</strong>
+          <WordsFor words={figure.label} titled />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** `titled` names the words in full on hover, for a column narrow enough to cut them short. */
+function WordsFor({ words, titled = false }: { words: Words; titled?: boolean }) {
+  const full = typeof words === "string" ? words : words.full;
+  const title = titled ? full : undefined;
+  if (typeof words === "string") return <span title={title}>{words}</span>;
+  return (
+    <>
+      <span className={instrument.full} title={title}>
+        {words.full}
+      </span>
+      {words.short === "" ? null : (
+        <span className={instrument.short} title={title}>
+          {words.short}
+        </span>
+      )}
+    </>
+  );
+}
+
+function UnpinModel({ name, unpin }: { name: string; unpin: () => void }) {
+  return (
+    <button
+      type="button"
+      className={styles.unpin}
+      aria-label={`Unpin ${name}`}
+      title="Unpin model"
+      onClick={unpin}
+    >
+      <PinOff aria-hidden="true" size={16} />
+    </button>
   );
 }
 
@@ -96,51 +170,15 @@ function ReadoutLine({ entry }: { entry: ReadoutEntry }) {
           <ArrowUpRight aria-hidden="true" />
         </button>
       )}
+      {entry.unpin && <UnpinModel name={entry.name} unpin={entry.unpin} />}
       <span className={styles.readoutFacts}>
         {entry.facts.map((fact, index) => (
           <Fragment key={index}>
             {index > 0 ? " " : null}
-            <span>
-              {typeof fact === "string" ? (
-                fact
-              ) : "opponent" in fact ? (
-                <>
-                  <span className={styles.readoutScore}>{fact.score}</span>{" "}
-                  <FactModel model={fact.opponent} /> {fact.detail}
-                </>
-              ) : "model" in fact ? (
-                <>
-                  {fact.before} <FactModel model={fact.model} /> {fact.after}
-                </>
-              ) : (
-                <>
-                  <span className="visually-hidden">{fact.label} </span>
-                  {fact.value}
-                </>
-              )}
-              {index < entry.facts.length - 1 ? " ·" : null}
-            </span>
+            <span>{index < entry.facts.length - 1 ? `${fact} ·` : fact}</span>
           </Fragment>
         ))}
       </span>
     </>
-  );
-}
-
-/** Another model named inside a fact: its logo and name kept whole on one line, weighted like the readout's own model. */
-function FactModel({ model }: { model: ReadoutModel }) {
-  return (
-    <span className={styles.readoutModel}>
-      {model.logo ? (
-        <img
-          className={`provider-logo ${styles.readoutLogo} ${styles.readoutFactLogo}`}
-          src={model.logo}
-          alt=""
-          width={14}
-          height={14}
-        />
-      ) : null}
-      <strong>{model.name}</strong>
-    </span>
   );
 }

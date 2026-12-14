@@ -1,6 +1,14 @@
 /** A model variant's updates over the change-history window: each score's trail across them, a stepper through them, and the chosen update's details. */
 
-import { type CSSProperties, type KeyboardEvent, useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import type {
   ModelAtlasModel,
@@ -20,6 +28,7 @@ import {
   scoreChangeSummary,
   signedDelta,
 } from "../table/ScoreChange";
+import { SheetSection } from "./Sections";
 
 import styles from "./model-sheet.module.css";
 
@@ -73,7 +82,7 @@ export function ChangeHistory({
 }) {
   const variant = { ...model, reasoning_effort: effort };
   const history = useChangeHistory(variant);
-  // While the history loads, the section takes its loaded shape around the latest update with the trails and stepper hidden, so the history fills in without moving anything.
+  // The latest update supplies the current readings and date while space is reserved for the full trails.
   const loading = history.status === "loading";
   const updates: Updates | null = loading
     ? [change]
@@ -87,27 +96,39 @@ export function ChangeHistory({
   const update = updates?.[selectedIndex] ?? change;
   // With the stepper naming the update's date, only an entry needs a sentence.
   const entry = changeEntry(variant, update);
+  const section = useRef<HTMLElement>(null);
   const select = (index: number) => {
-    if (updates?.[index] != null) setSelectedId(updates[index].refresh_id);
+    if (index === selectedIndex || updates?.[index] == null) return;
+    // A shorter update at the end of the sheet must not pull the controls out from under the pointer.
+    const sheet = section.current?.closest("aside");
+    if (sheet && section.current) {
+      const visible =
+        sheet.getBoundingClientRect().bottom - section.current.getBoundingClientRect().top;
+      section.current.style.setProperty(
+        "--changes-height",
+        `${Math.min(sheet.clientHeight, visible)}px`,
+      );
+    }
+    setSelectedId(updates[index].refresh_id);
   };
   return (
-    <section
-      className={styles.section}
-      aria-busy={loading}
-      aria-labelledby={MODEL_SHEET_CHANGES_ID}
+    <SheetSection
+      ref={section}
+      busy={loading}
+      id={MODEL_SHEET_CHANGES_ID}
+      title="Changes"
+      detail={
+        loading
+          ? "Loading earlier updates…"
+          : updates == null
+            ? null
+            : `${updates.length} ${updates.length === 1 ? "update" : "updates"} in 30 days`
+      }
     >
-      <h3 id={MODEL_SHEET_CHANGES_ID}>
-        Changes
-        {updates == null || loading ? null : (
-          <small>
-            {updates.length} {updates.length === 1 ? "update" : "updates"} in 30 days
-          </small>
-        )}
-      </h3>
       {updates == null ? null : (
         <>
           <Trails model={model} updates={updates} selected={selectedIndex} onSelect={select} />
-          <div className={styles.stepper}>
+          <div className={styles.stepper} data-single={updates.length === 1 || undefined}>
             <button
               aria-label="Earlier update"
               className={styles.stepButton}
@@ -115,10 +136,15 @@ export function ChangeHistory({
               onClick={() => select(selectedIndex - 1)}
               type="button"
             >
-              ‹
+              <ChevronLeft size={17} aria-hidden="true" />
             </button>
             <span className={styles.stepLabel} aria-live="polite">
               {stepDate.format(update.refresh_id * 1000)} UTC
+              {updates.length > 1 ? (
+                <span>
+                  {selectedIndex + 1} / {updates.length}
+                </span>
+              ) : null}
             </span>
             <button
               aria-label="Later update"
@@ -127,7 +153,7 @@ export function ChangeHistory({
               onClick={() => select(selectedIndex + 1)}
               type="button"
             >
-              ›
+              <ChevronRight size={17} aria-hidden="true" />
             </button>
           </div>
         </>
@@ -141,7 +167,7 @@ export function ChangeHistory({
       {history.status === "failed" ? (
         <p className={styles.note}>Earlier updates couldn&apos;t load, so only the latest shows.</p>
       ) : null}
-    </section>
+    </SheetSection>
   );
 }
 
@@ -206,6 +232,12 @@ function Trails({
       MIN_TRAIL_SPAN,
       ...trails.map(({ values }) => Math.max(...values) - Math.min(...values)),
     ) * 1.25;
+  const scrub = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const index = Math.floor(((event.clientX - left) / width) * updates.length);
+    onSelect(Math.max(0, Math.min(index, updates.length - 1)));
+  };
   const step = (event: KeyboardEvent<HTMLDivElement>) => {
     const next = {
       ArrowLeft: selected - 1,
@@ -224,14 +256,18 @@ function Trails({
       style={{ "--score-color": providerBrandColor(model.provider) } as CSSProperties}
     >
       {trails.map((trail) => {
+        const score = scoreColumnsByKey[trail.scoreKey];
         const values = trail.values.length > 0 ? trail.values : [0];
         const center = (Math.max(...values) + Math.min(...values)) / 2;
         const y = (value: number) => 50 - ((value - center) / span) * 100;
         return (
           <div className={styles.trailRow} key={trail.scoreKey}>
-            <span className={styles.trailLabel}>
-              {scoreColumnsByKey[trail.scoreKey].name}
-              {trail.community === 0 ? null : <small>Community</small>}
+            <span className={`${styles.scoreLabel} ${styles.trailLabel}`}>
+              {score.icon}
+              <span>
+                {score.name}
+                {trail.community === 0 ? null : <small>Community</small>}
+              </span>
             </span>
             <span className={styles.trail} aria-hidden="true">
               <svg viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -267,10 +303,10 @@ function Trails({
                   />
                 )}
               </svg>
-              <span className={styles.trailCursor} style={{ left: `${x(selected)}%` }} />
               {trail.moves.map((move) => (
                 <span
                   className={styles.trailDot}
+                  data-selected={move.x === x(selected) || undefined}
                   data-direction={move.direction}
                   key={move.x}
                   style={{ left: `${move.x}%`, top: `${y(move.after)}%` }}
@@ -287,7 +323,18 @@ function Trails({
           </div>
         );
       })}
-      <div aria-label="Updates" className={styles.trailColumns} onKeyDown={step} role="radiogroup">
+      <div
+        aria-label="Updates"
+        className={styles.trailColumns}
+        onKeyDown={step}
+        role="radiogroup"
+        onPointerDown={(event) => {
+          if (event.isPrimary && event.button === 0)
+            event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={scrub}
+        onPointerUp={scrub}
+      >
         {updates.map((update, index) => (
           <button
             aria-checked={index === selected}
@@ -313,8 +360,11 @@ function Trails({
           ))}
         </span>
         <span>{changeShortDate(first)}</span>
-        <span>{changeShortDate(last)}</span>
+        {changeShortDate(first) !== changeShortDate(last) ? (
+          <span>{changeShortDate(last)}</span>
+        ) : null}
       </div>
+      <span className={styles.trailPresent}>Now</span>
     </div>
   );
 }

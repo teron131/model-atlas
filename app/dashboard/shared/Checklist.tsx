@@ -1,13 +1,20 @@
 /** The dashboard's checklist: a searchable list of choices with an All row, an optional preset row, and sortable columns, which the benchmark, organization, and provider pickers render, and the sort control and ordering that the evidence tables share with it. */
 
 import { Boxes, Star } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 
 import { filterSearchDocuments } from "./search";
 
 import styles from "./checklist.module.css";
 
 type SortDirection = "ascending" | "descending";
+
+type ChecklistActionProps = {
+  label: string;
+  checked: boolean;
+  mixed?: boolean;
+  onSelect: () => void;
+};
 
 export type ChecklistSort<K extends string> = { key: K; direction: SortDirection };
 
@@ -55,8 +62,8 @@ export function Checklist<T, K extends string>({
   initialSort: ChecklistSort<"name" | K>;
   search: { label: string; placeholder: string; context?: (item: T) => unknown };
   note?: string;
-  all: { label: string; checked: boolean; mixed?: boolean; onSelect: () => void };
-  preset?: { label: string; checked: boolean; onSelect: () => void };
+  all: ChecklistActionProps;
+  preset?: Omit<ChecklistActionProps, "mixed">;
   checkedFirst?: boolean;
   empty: string;
   checked: (item: T) => boolean;
@@ -72,10 +79,6 @@ export function Checklist<T, K extends string>({
     initialSort,
   );
   const sortValue = columns.find((column) => column.key === sort.key)?.value ?? name.text;
-  const allRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (allRef.current) allRef.current.indeterminate = all.mixed ?? false;
-  }, [all.mixed]);
   const sorted = sortChecklist(
     filterSearchDocuments(
       query,
@@ -109,24 +112,8 @@ export function Checklist<T, K extends string>({
         />
       </div>
       {note ? <p className={styles.note}>{note}</p> : null}
-      <label className={`${styles.row} ${styles.all}`}>
-        <input ref={allRef} type="checkbox" checked={all.checked} onChange={all.onSelect} />
-        <span className={styles.mark} aria-hidden="true" />
-        <span className={styles.name}>
-          {logo ? <Boxes className={styles.logo} aria-hidden="true" /> : null}
-          <span className={styles.label}>{all.label}</span>
-        </span>
-      </label>
-      {preset ? (
-        <label className={`${styles.row} ${styles.all}`}>
-          <input type="checkbox" checked={preset.checked} onChange={preset.onSelect} />
-          <span className={styles.mark} aria-hidden="true" />
-          <span className={styles.name}>
-            {logo ? <Star className={styles.logo} aria-hidden="true" /> : null}
-            <span className={styles.label}>{preset.label}</span>
-          </span>
-        </label>
-      ) : null}
+      <ChecklistAction {...all} icon={logo && Boxes} />
+      {preset && <ChecklistAction {...preset} icon={logo && Star} />}
       <div className={styles.options} style={{ "--figures": columns.length } as CSSProperties}>
         <div className={styles.header} role="row">
           <span />
@@ -147,13 +134,11 @@ export function Checklist<T, K extends string>({
           const detail = "detail" in name ? name.detail?.(item) : undefined;
           return (
             <label key={itemKey(item)} className={styles.row}>
-              <input
-                type="checkbox"
-                aria-label={text}
+              <ChecklistBox
+                label={text}
                 checked={checked(item)}
-                onChange={(event) => onToggle(item, event.target.checked)}
+                onChange={(next) => onToggle(item, next)}
               />
-              <span className={styles.mark} aria-hidden="true" />
               <span className={styles.name}>
                 {logo ? <Logo src={logo(item)} label={text} /> : null}
                 <span className={styles.label}>
@@ -179,6 +164,57 @@ export function Checklist<T, K extends string>({
         {visible.length === 0 ? <p className={styles.empty}>{empty}</p> : null}
       </div>
     </div>
+  );
+}
+
+function ChecklistAction({
+  label,
+  icon: Icon,
+  checked,
+  mixed = false,
+  onSelect,
+}: ChecklistActionProps & {
+  icon: typeof Boxes | null;
+}) {
+  return (
+    <label className={`${styles.row} ${styles.all}`}>
+      <ChecklistBox checked={checked} mixed={mixed} onChange={onSelect} />
+      <span className={styles.name}>
+        {Icon && <Icon className={styles.logo} aria-hidden="true" />}
+        <span className={styles.label}>{label}</span>
+      </span>
+    </label>
+  );
+}
+
+export function ChecklistBox({
+  label,
+  checked,
+  mixed,
+  onChange,
+}: {
+  label?: string;
+  checked: boolean;
+  mixed?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <>
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={checked}
+        ref={
+          mixed == null
+            ? undefined
+            : (input) => {
+                if (input) input.indeterminate = mixed;
+              }
+        }
+        onChange={(event) => onChange(event.currentTarget.checked)}
+      />
+      <span className={styles.mark} aria-hidden="true" />
+    </>
   );
 }
 

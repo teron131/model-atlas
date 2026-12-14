@@ -3,11 +3,18 @@
 /** Shared branding, primary routes, and theme control stay consistent across every page. */
 
 import { Moon, Sun } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { NavigationLink } from "./NavigationLink";
 import { toggleModelAtlasTheme, useThemeSynchronization } from "./theme";
 
-export function ModelAtlasHeader({ page }: { page: "dashboard" | "methodology" }) {
+export function ModelAtlasHeader({
+  page,
+  children,
+}: {
+  page: "dashboard" | "methodology";
+  children?: ReactNode;
+}) {
   useThemeSynchronization();
 
   return (
@@ -29,6 +36,7 @@ export function ModelAtlasHeader({ page }: { page: "dashboard" | "methodology" }
             {page === "dashboard" ? "Methodology" : "Leaderboard"}
           </NavigationLink>
         </nav>
+        {children}
         <button
           className="header-icon-button theme-toggle"
           type="button"

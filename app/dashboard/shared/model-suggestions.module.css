@@ -1,4 +1,4 @@
-/* A model search's suggestions hang beneath its positioned container as a floating surface, lit along its top edge like the dashboard's other popovers. */
+/* A model search's suggestions hang beneath its positioned container on a floating surface shared by the rail and model sheet. */
 .suggestions {
   position: absolute;
   z-index: 30;
@@ -11,9 +11,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 1px solid var(--line-strong);
-  background:
-    var(--horizon-gradient) top / 100% 1px no-repeat,
-    var(--paper);
+  background: var(--paper);
   box-shadow: var(--tooltip-shadow);
   list-style: none;
 }

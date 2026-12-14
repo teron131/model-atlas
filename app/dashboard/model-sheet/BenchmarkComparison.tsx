@@ -30,11 +30,11 @@ import {
   type BenchmarkCards,
   type BenchmarkResult,
   benchmarkResult,
+  BenchmarkRow,
   BenchmarkTrack,
   BetterNote,
-  cardName,
-  cardRow,
   compareValues,
+  SheetSection,
 } from "./Sections";
 
 import styles from "./model-sheet.module.css";
@@ -87,16 +87,20 @@ export function BenchmarkComparison({
   const colors = pair((side) => providerBrandColor(entries[side].row.model.provider));
   const shared = rows.filter(isShared).length;
   const leads = ledCounts(rows);
+  const tied = shared - leads[0] - leads[1];
   const groups = arranged(arrangement, rows, names).filter((group) => group.rows.length > 0);
   return (
-    <section className={styles.section} aria-labelledby="model-sheet-benchmarks">
-      <h3 id="model-sheet-benchmarks">
-        Benchmarks{" "}
-        <small>
-          {shared} measured by both
-          {shared < rows.length ? ` · ${rows.length - shared} by one` : ""}
-        </small>
-      </h3>
+    <SheetSection
+      id="model-sheet-benchmarks"
+      title="Benchmarks"
+      detail={
+        <>
+          {shared} shared
+          {tied > 0 && ` · ${tied} tied`}
+          {shared < rows.length && ` · ${rows.length - shared} measured by one`}
+        </>
+      }
+    >
       <div className={styles.compareArrange} data-capture-exclude>
         <GraphToggle
           legend="Arrange benchmarks by"
@@ -125,25 +129,30 @@ export function BenchmarkComparison({
                 }
               >
                 {group.rows.map((row) => (
-                  <li key={row.key} className={styles.comparedRow} {...cardRow(cards, row.key)}>
-                    <span className={styles.benchmarkName} {...cardName(cards, row.key)}>
-                      {row.label != null && arrangement !== "label" ? (
+                  <BenchmarkRow
+                    key={row.key}
+                    column={row.key}
+                    className={styles.comparedRow}
+                    cards={cards}
+                    name={row.name}
+                    chip={
+                      row.label != null && arrangement !== "label" ? (
                         <DomainChip domain={row.label.domain} name={row.label.name} />
                       ) : chipRoom ? (
                         <span className={styles.noChip} />
-                      ) : null}
-                      {row.name}
-                    </span>
+                      ) : null
+                    }
+                  >
                     <Cell row={row} side={0} color={colors[0]} />
                     <Cell row={row} side={1} color={colors[1]} />
-                  </li>
+                  </BenchmarkRow>
                 ))}
               </ul>
             </div>
           );
         })}
       </div>
-    </section>
+    </SheetSection>
   );
 }
 

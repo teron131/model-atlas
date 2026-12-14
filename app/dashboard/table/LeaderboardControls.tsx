@@ -1,12 +1,20 @@
 "use client";
 
-/** The table toolbar owns column presets, the table search with the labels and benchmarks it suggests and the labels it names, and how rows display (their limit, and the table or its bars); the table search narrows the rows the global filters admit. */
+/** The leaderboard toolbar searches within the global filters, chooses columns and controls the table and bars. */
 
-import { Columns3, Search } from "lucide-react";
+import { Check, Columns3 } from "lucide-react";
 import { Fragment, useMemo, useRef } from "react";
 
 import { DomainChip } from "../../shared/DomainShares";
-import { MAX_SUGGESTIONS, SuggestionOption, useModelSuggestions } from "../shared/ModelSuggestions";
+import { useMediaQuery } from "../../shared/use-media-query";
+import {
+  MAX_SUGGESTIONS,
+  SuggestionField,
+  type SuggestionListProps,
+  SuggestionOption,
+  useModelSuggestions,
+} from "../shared/ModelSuggestions";
+import { useDismissibleDetails } from "../shared/use-dismissible-details";
 import {
   type SearchedLabel,
   TABLE_COLUMN_PRESETS,
@@ -17,6 +25,7 @@ import {
 } from "./column-views";
 import { DisplayControls, type DisplayControlsProps } from "./DisplayControls";
 
+import checklist from "../shared/checklist.module.css";
 import suggestionStyles from "../shared/model-suggestions.module.css";
 import styles from "./leaderboard-controls.module.css";
 
@@ -49,54 +58,42 @@ export function LeaderboardControls({
   const suggestion = useModelSuggestions(SUGGESTIONS_ID, suggestions, (item) =>
     onQueryChange(withSuggestion(query, item.name)),
   );
+  const picker = useRef<HTMLDetailsElement>(null);
+  useDismissibleDetails(picker);
+  const compact = useMediaQuery("(max-width: 640px)");
+  const selection = TABLE_COLUMN_PRESETS.find((option) => !isColumnSearch && option.key === preset);
+  const columnLabel = selection?.label ?? "Custom columns";
+  const iconOnly = compact && (isColumnSearch || preset === "all");
   // Whether the arrows chose the lit suggestion, as against the pointer passing over it.
   const arrowed = useRef(false);
   return (
     <section className={styles.controls} aria-label="Leaderboard controls" data-capture-exclude>
       <div className={styles.row}>
-        <div className={styles.presets} role="group" aria-label="Column preset">
-          <Columns3 size={15} aria-hidden="true" />
-          {TABLE_COLUMN_PRESETS.map((option) => (
-            <button
-              type="button"
-              key={option.key}
-              className="selection-choice"
-              aria-pressed={!isColumnSearch && preset === option.key}
-              onClick={() => onPresetChange(option.key)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
         <div className={styles.query}>
-          <label className={styles.search}>
-            <Search size={15} aria-hidden="true" />
-            <input
-              type="search"
-              aria-label="Search table"
-              placeholder="Search table …"
-              title="Name labels or columns to show them and models to list only them; separate parts with commas and use * as a wildcard."
-              {...suggestion.inputProps}
-              value={query}
-              onChange={(event) => {
-                arrowed.current = false;
-                onQueryChange(event.currentTarget.value);
-                suggestion.show();
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowDown" || event.key === "ArrowUp") arrowed.current = true;
-                // Enter takes a suggestion only once the arrows have chosen one, so neither a query typed in full nor a pointer resting where the list opened rewrites it.
-                if (
-                  event.key === "Enter" &&
-                  !(arrowed.current && suggestion.inputProps["aria-activedescendant"] != null)
-                ) {
-                  suggestion.hide();
-                } else {
-                  suggestion.inputProps.onKeyDown(event);
-                }
-              }}
-            />
-          </label>
+          <SuggestionField
+            className={styles.search}
+            aria-label="Search table"
+            placeholder={compact ? "Search" : "Search models or columns"}
+            title="Name labels or columns to show them and models to list only them; separate parts with commas and use * as a wildcard."
+            suggestion={suggestion}
+            value={query}
+            onQueryChange={(value) => {
+              arrowed.current = false;
+              onQueryChange(value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") arrowed.current = true;
+              // Enter takes a suggestion only once the arrows have chosen one, so neither a query typed in full nor a pointer resting where the list opened rewrites it.
+              if (
+                event.key === "Enter" &&
+                !(arrowed.current && suggestion.inputProps["aria-activedescendant"] != null)
+              ) {
+                suggestion.hide();
+              } else {
+                suggestion.inputProps.onKeyDown(event);
+              }
+            }}
+          />
           {suggestion.listOpen ? (
             <TableSearchSuggestions
               {...suggestion.listProps}
@@ -112,9 +109,35 @@ export function LeaderboardControls({
             {resultLabel}
           </output>
         ) : null}
-        <div className={styles.display}>
-          <DisplayControls {...display} />
-        </div>
+        <details
+          ref={picker}
+          className={`${checklist.picker} ${styles.presets}`}
+          aria-label="Column preset"
+        >
+          <summary aria-label={`Column preset, ${columnLabel}`} title={columnLabel}>
+            {!compact || iconOnly ? <Columns3 size={15} aria-hidden="true" /> : null}
+            {iconOnly ? null : <span>{columnLabel}</span>}
+          </summary>
+          <div className={`${checklist.menu} ${styles.menu}`}>
+            {TABLE_COLUMN_PRESETS.map((option) => (
+              <button
+                type="button"
+                key={option.key}
+                aria-pressed={selection === option}
+                onClick={() => {
+                  const root = picker.current!;
+                  root.open = false;
+                  root.querySelector("summary")?.focus();
+                  onPresetChange(option.key);
+                }}
+              >
+                {option.label}
+                {selection === option ? <Check size={14} aria-hidden="true" /> : null}
+              </button>
+            ))}
+          </div>
+        </details>
+        <DisplayControls {...display} />
       </div>
       {searchedLabels.length > 0 ? (
         <p className={styles.labels}>
@@ -132,19 +155,8 @@ export function LeaderboardControls({
 }
 
 /** The search's suggestions on the model search's surface: labels under one heading and benchmarks under another, each row a label's chip, a name, and a note. */
-function TableSearchSuggestions({
-  id,
-  suggestions,
-  active,
-  onActive,
-  onPick,
-}: {
-  id: string;
-  suggestions: readonly TableSearchSuggestion[];
-  active: number;
-  onActive: (index: number) => void;
-  onPick: (item: TableSearchSuggestion) => void;
-}) {
+function TableSearchSuggestions(list: SuggestionListProps<TableSearchSuggestion>) {
+  const { id, suggestions } = list;
   return (
     <ul
       id={id}
@@ -159,12 +171,7 @@ function TableSearchSuggestions({
               {item.kind === "label" ? "Labels" : "Benchmarks"}
             </li>
           )}
-          <SuggestionOption
-            id={`${id}-${index}`}
-            selected={index === active}
-            onActive={() => onActive(index)}
-            onPick={() => onPick(item)}
-          >
+          <SuggestionOption list={list} index={index}>
             {item.domain == null ? (
               <span aria-hidden="true" />
             ) : (

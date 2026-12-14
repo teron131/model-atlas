@@ -248,7 +248,7 @@ export const ParetoPanel = memo(function ParetoPanel({
       ? "Select an evidence source."
       : `No models have both ${yLabel} and ${axisConfig.shortLabel}. Change the evidence, axis, or filters.`;
   // Pareto's left margin also holds its score spread beside the tick labels.
-  const plotMargin = { ...SCATTER_CHART_MARGIN, left: 96 };
+  const plotMargin = { ...SCATTER_CHART_MARGIN, left: 76, right: 20 };
   const note = rows.length > 0 ? frontierAxisDescription(axisKey, aggregate, rows[0]) : null;
   return (
     <ResearchRegion

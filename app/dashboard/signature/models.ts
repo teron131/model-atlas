@@ -1,5 +1,7 @@
 /** The hero's populations: which models hold the register's frontier roles across the whole snapshot, and how the filtered models, with the register's own, become stars in the frontier sky. */
 
+import { bisectLeft, bisector } from "d3-array";
+
 import { canonicalModelKey } from "../../../src/model-atlas/identity/normalization";
 import { providerIdentityKey } from "../../../src/model-atlas/identity/provider";
 import { clamp01, medianOfFinite } from "../../../src/model-atlas/math-utils";
@@ -97,24 +99,34 @@ export function signatureStars(
   const dated = datedModels([...models, ...hiddenFrontier]);
   const reference = datedModels(referenceModels);
   if (dated.length === 0 || reference.length === 0) return [];
-  // Release order rather than raw dates spreads the crowded recent years across the sky.
-  const releases = reference.map(({ released }) => released).sort((left, right) => left - right);
-  const scores = reference.map(({ model }) => intelligenceScore(model));
-  const lowestScore = Math.min(...scores);
-  const scoreSpan = Math.max(1, Math.max(...scores) - lowestScore);
-  return dated.map(({ model, released }) => {
-    const family = canonicalModelKey(model);
-    const before = releases.filter((reference) => reference < released).length;
+  // Break same-day ties by family so a batch of launches doesn't form a vertical stack.
+  type Release = (typeof reference)[number];
+  const byRelease = (a: Release, b: Release) =>
+    a.released - b.released || a.family.localeCompare(b.family);
+  const releases = reference.sort(byRelease);
+  const releaseIndex = bisector(byRelease).left;
+  const scores = reference.map(({ model }) => intelligenceScore(model)).sort((a, b) => a - b);
+  const rankSpan = Math.max(1, reference.length - 1);
+  const lowestScore = scores[0]!;
+  const scoreSpan = Math.max(1, scores.at(-1)! - lowestScore);
+  return dated.map((entry) => {
+    const { family, model, released } = entry;
+    const intelligence = intelligenceScore(model);
+    const strength = clamp01((intelligence - lowestScore) / scoreSpan);
+    const percentile = clamp01(bisectLeft(scores, intelligence) / rankSpan);
+    const recency = clamp01(releaseIndex(releases, entry) / rankSpan);
     return {
       key: family,
-      across: clamp01(before / Math.max(1, releases.length - 1)),
-      altitude: clamp01((intelligenceScore(model) - lowestScore) / scoreSpan),
+      // Open up recent releases, keeping at least 40% of the evenly spaced rank interval for older ones.
+      across: Math.max(recency * 0.4, recency ** 2),
+      altitude: (2 * strength + percentile) / 3,
+      strength,
       colour: skyTint(providerChartColor(model.provider)),
       label: frontierNames.get(family) ?? null,
       name: shortLabel({ ...model, reasoning_effort: null }),
       provider: providerDisplayName(model),
-      intelligence: intelligenceScore(model),
-      released: new Date(released).toISOString().slice(0, 10),
+      intelligence,
+      releaseEpochSeconds: released / 1000,
     };
   });
 }
@@ -123,7 +135,7 @@ export function signatureStars(
 function datedModels(models: ModelAtlasModel[]) {
   return collapsedModels(models.filter(isNamedAndScored)).flatMap((model) => {
     const released = Date.parse(`${model.release_date?.slice(0, 10)}T00:00:00Z`);
-    return Number.isFinite(released) ? [{ model, released }] : [];
+    return Number.isFinite(released) ? [{ family: canonicalModelKey(model), model, released }] : [];
   });
 }
 

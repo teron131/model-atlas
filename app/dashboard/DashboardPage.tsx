@@ -1,4 +1,4 @@
-/** The dashboard document for a request: the shell and the URL state its path and query select, with the API's dashboard view starting to download beside its scripts; the client draws from its stored copy or that cached response, and the page stays hidden until it has. */
+/** The dashboard shell starts downloading the snapshot beside its scripts and seeds the controls from the request URL. */
 
 import { preload } from "react-dom";
 

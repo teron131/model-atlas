@@ -225,7 +225,7 @@ const readout = frontierBenchmarkReadoutFacts(
   "intelligence",
 );
 assert.deepEqual(readout[0], { label: "Intelligence Score", value: "80.0" });
-assert.match(readout[1] as string, /× cost$/);
+assert.deepEqual(readout[1], { label: "cost", value: "0.58×" });
 assert.ok(readout.every((fact) => !JSON.stringify(fact).includes("Speed and Value Scores")));
 const missingValue = { ...low, scores: { ...low.scores, value_score: null } };
 const missingValueRow = { ...evidence[0]!, model: missingValue };

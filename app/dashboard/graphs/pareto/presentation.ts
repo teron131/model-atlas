@@ -1,7 +1,6 @@
 /** Pareto axes, resource units, and readout facts present prepared comparison rows without choosing their evidence or changing scores. */
 
 import { formatResourceRatio } from "../../../shared/resource-ratio-display";
-import type { ReadoutFact } from "../ChartReadout";
 import {
   formatCompact,
   formatDurationShort,
@@ -173,16 +172,17 @@ export function frontierXAxisScale(
   });
 }
 
-/**
- * The readout's facts for both plotted coordinates in their native units, then how many benchmarks the resource was measured on.
- * `noun` names the X measure as a frontier step does, such as `cost` or `Speed Score`.
- */
+type Reading = { label: string; value: string };
+
+/** The two coordinates in their native units, followed by resource coverage when the axis uses measured benchmarks. */
+export type FrontierFacts = [performance: Reading, resource: Reading, measured?: number];
+
 export function frontierBenchmarkReadoutFacts(
   row: FrontierBenchmarkRow,
   axisConfig: FrontierBenchmarkAxisConfig,
   noun: string,
   performance: PerformanceMetric,
-): ReadoutFact[] {
+): FrontierFacts {
   const publishedScore = performance !== "benchmarks";
   const label = publishedScore
     ? `${performance === "intelligence" ? "Intelligence" : "Agentic"} Score`
@@ -191,21 +191,20 @@ export function frontierBenchmarkReadoutFacts(
       : isNormalizedAlone(row.benchmarkKey)
         ? "Normalized ALE-Bench Score"
         : `${row.benchmarkLabel} Score`;
-  const count = row.resourceCount;
-  return [
-    {
-      label,
-      value:
-        publishedScore ||
-        row.benchmarkKey === "all" ||
-        isNormalizedAlone(row.benchmarkKey) ||
-        readsAsPoints(row.baseBenchmarkKey)
-          ? formatTooltipScore(row.score)
-          : formatPercentScore(row.score),
-    },
-    `${axisConfig.format(axisConfig.get(row) ?? 0)} ${noun}`,
-    ...(count == null ? [] : [`${count} measured ${count === 1 ? "benchmark" : "benchmarks"}`]),
+  const value =
+    publishedScore ||
+    row.benchmarkKey === "all" ||
+    isNormalizedAlone(row.benchmarkKey) ||
+    readsAsPoints(row.baseBenchmarkKey)
+      ? formatTooltipScore(row.score)
+      : formatPercentScore(row.score);
+  const resource = axisConfig.get(row);
+  const facts: FrontierFacts = [
+    { label, value },
+    { label: noun, value: resource == null ? "--" : axisConfig.format(resource) },
   ];
+  if (row.resourceCount != null) facts.push(row.resourceCount);
+  return facts;
 }
 
 function resourceUnitPhrase(row?: FrontierBenchmarkRow): string {

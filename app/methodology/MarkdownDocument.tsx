@@ -53,7 +53,7 @@ export function MarkdownDocument({
           );
         },
       }}
-      rehypePlugins={[domainColumns, scoreMentions, rehypeKatex, subsectionGuides]}
+      rehypePlugins={[documentTables, scoreMentions, rehypeKatex, subsectionGuides]}
       remarkPlugins={[remarkGfm, remarkMath]}
       skipHtml
     >
@@ -62,8 +62,8 @@ export function MarkdownDocument({
   );
 }
 
-/** Mark a table's Domain cells to draw their domain's chip and its Domain Shares cells to draw a share bar, keeping each bar's row label on one line and letting a narrow share table stack its rows; the Markdown itself stays plain text. */
-function domainColumns() {
+/** Identify parameter explanations and domain columns by their Markdown headers so each can reflow on a phone. */
+function documentTables() {
   type Node = {
     type: string;
     tagName?: string;
@@ -82,6 +82,10 @@ function domainColumns() {
     }
     const [head] = elements(node, "thead").flatMap((part) => elements(part, "tr"));
     const headers = head == null ? [] : elements(head, "th").map((cell) => text(cell).trim());
+    if (headers.length === 3 && headers[0] === "Parameter" && headers[2] === "Why it exists") {
+      node.properties = { ...node.properties, className: styles.parameterTable };
+      return;
+    }
     const domainColumn = headers.indexOf(DOMAIN_COLUMNS.domain);
     const sharesColumn = headers.indexOf(DOMAIN_COLUMNS.shares);
     if (domainColumn === -1 && sharesColumn === -1) return;
@@ -224,7 +228,7 @@ const markdownComponents: Components = {
   ),
   h4: ({ children }) => <h4 id={headingId(textContent(children))}>{children}</h4>,
   table: ({ children, className }) => (
-    <div className={styles.tableViewport} role="region" aria-label="Table" tabIndex={0}>
+    <div className={styles.tableViewport} role="region" aria-label="Table">
       <table className={className}>{children}</table>
     </div>
   ),

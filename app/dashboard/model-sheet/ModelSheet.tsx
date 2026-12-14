@@ -1,6 +1,6 @@
 "use client";
 
-/** The model sheet: one model's complete catalogue entry, opened from any leaderboard row, chart star, or frontier role and shared by URL; its head's search opens any other model beside it with every row aligned for comparison, and a benchmark's row opens the card its leaderboard header does, beside the sheet. */
+/** The URL selects a model and an optional comparison partner. Benchmark cards open beside the sheet on wide screens and within the results on phones. */
 
 import { ArrowLeftRight, Columns2, X } from "lucide-react";
 import {
@@ -14,6 +14,7 @@ import {
 } from "react";
 
 import type { ModelAtlasPayload } from "../../../src/model-atlas/stats/types";
+import { useMediaQuery } from "../../shared/use-media-query";
 import { CaptureButton } from "../capture/CaptureButton";
 import { ARTIFACT_WIDTH, WIDE_ARTIFACT_WIDTH } from "../capture/png";
 import { CopyDashboardLink } from "../CopyDashboardLink";
@@ -92,18 +93,37 @@ export const ModelSheet = memo(function ModelSheet({
     [payload, opened],
   );
   const rowCards = useRowCards(benchmarkCard);
+  const inlineCards = useMediaQuery("(max-width: 720px)");
   const closeCard = rowCards.close;
+  const cardScrollTop = useRef(0);
 
+  useLayoutEffect(closeCard, [closeCard, inlineCards, found, target, compareKey, compareEffort]);
+
+  // Expanding another benchmark can collapse a tall card above it, so measure the row after both changes.
+  useLayoutEffect(() => {
+    if (!inlineCards || rowCards.open == null) return;
+    const sheet = sheetRef.current;
+    const head = headRef.current;
+    const row = sheet?.querySelector(`.${styles.benchmarks} > li[data-open]`);
+    if (!sheet || !head || !row) return;
+    const box = row.getBoundingClientRect();
+    const top = head.getBoundingClientRect().bottom;
+    if (box.top < top || box.bottom > sheet.getBoundingClientRect().bottom) {
+      sheet.scrollTop += box.top - top;
+    }
+  }, [inlineCards, rowCards.open]);
+
+  // Only switching models resets the sheet. Changing effort keeps the curve and its controls in view.
   // A model chosen outside the sheet takes focus into it and remembers the opener; choices inside the sheet keep their own focus.
   useLayoutEffect(() => {
-    if (target == null || !found) return;
+    if (modelKey == null || !found) return;
     sheetRef.current?.scrollTo({ top: 0 });
     const active = document.activeElement;
     if (active instanceof HTMLElement && sheetRef.current?.contains(active)) return;
     returnFocusRef.current =
       active instanceof HTMLElement && active !== document.body ? active : null;
     headingRef.current?.focus({ preventScroll: true });
-  }, [target, found]);
+  }, [modelKey, found]);
 
   // A Change cell's jump follows the scroll to the top above.
   useLayoutEffect(() => {
@@ -129,17 +149,16 @@ export const ModelSheet = memo(function ModelSheet({
     };
   }, [target, found]);
 
-  // Closing by button, Escape, or Back unmounts the sheet, and an open benchmark card with it; focus then returns to its opener.
+  // Closing by button, Escape, or Back returns focus to the sheet's opener.
   useLayoutEffect(() => {
     if (open) return;
-    closeCard();
     const opener = returnFocusRef.current;
     returnFocusRef.current = null;
     const active = document.activeElement;
     if (opener?.isConnected && (active == null || active === document.body)) {
       opener.focus({ preventScroll: true });
     }
-  }, [open, closeCard]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -150,11 +169,15 @@ export const ModelSheet = memo(function ModelSheet({
         event.target.matches("input, textarea, select") &&
         !sheetRef.current?.contains(event.target);
       if (typing || document.querySelector(":popover-open") != null) return;
+      if (rowCards.open != null) {
+        closeCard();
+        return;
+      }
       closeModelSheet();
     };
     document.addEventListener("keydown", closeOnEscape);
     return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [open]);
+  }, [open, rowCards.open, closeCard]);
 
   // A click elsewhere on the page hides the sheet but keeps a pinned model; Escape and the close button let it go.
   useEffect(() => {
@@ -202,12 +225,24 @@ export const ModelSheet = memo(function ModelSheet({
   // A pin naming the opened model itself waits for another model before the sheet splits.
   const comparing = pinned != null && pinned.row !== opened.row;
   const entries = comparing ? [pinned, opened] : [opened];
-  const cards: BenchmarkCards = {
-    open: rowCards.open,
-    // The card goes beside the whole sheet, so it covers none of it.
-    show: (event, key) => rowCards.show(event, key, sheetRef.current ?? undefined),
-    end: rowCards.end,
-  };
+  const cards: BenchmarkCards = inlineCards
+    ? {
+        open: rowCards.open,
+        content: rowCards.content,
+        toggle: (event, key) => {
+          if (rowCards.open === key) closeCard();
+          else rowCards.show(event, key);
+        },
+      }
+    : {
+        open: rowCards.open,
+        show: (event, key) => {
+          const sheet = sheetRef.current!;
+          cardScrollTop.current = sheet.scrollTop;
+          rowCards.show(event, key, sheet);
+        },
+        end: rowCards.end,
+      };
   const captureTitle = comparing
     ? comparedNames([pinned, opened]).join(" vs ")
     : familyName(opened);
@@ -236,7 +271,10 @@ export const ModelSheet = memo(function ModelSheet({
       }
       style={{ "--sheet-entries": entries.length } as CSSProperties}
       onScroll={(event) => {
-        if (headRef.current != null) foldHead(headRef.current, event.currentTarget.scrollTop);
+        const { scrollTop } = event.currentTarget;
+        // Tabbing to a row brings it into view before focus opens the card, but its scroll event arrives afterwards.
+        if (!inlineCards && scrollTop !== cardScrollTop.current) closeCard();
+        if (headRef.current != null) foldHead(headRef.current, scrollTop);
       }}
     >
       <header ref={headRef} className={styles.head}>
@@ -308,7 +346,7 @@ export const ModelSheet = memo(function ModelSheet({
           />
         ) : null}
       </div>
-      {rowCards.card}
+      {!inlineCards && rowCards.card}
     </aside>
   );
 });

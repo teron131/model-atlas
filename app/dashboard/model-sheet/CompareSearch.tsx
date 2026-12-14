@@ -2,17 +2,18 @@
 
 /** The sheet's compare search: from the head of every sheet it suggests models to open beside the kept one, the nearest in Intelligence before anything is typed, so a comparison starts or changes partner without leaving the sheet. */
 
-import { Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { canonicalModelKey } from "../../../src/model-atlas/identity/normalization";
 import { collapsedModels } from "../../../src/model-atlas/stats/model-variants";
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
+import { useMediaQuery } from "../../shared/use-media-query";
 import {
+  catalogSuggestions,
   MAX_SUGGESTIONS,
   ModelSuggestionList,
   modelSuggestionRow,
-  modelSuggestions,
+  SuggestionField,
   useModelSuggestions,
 } from "../shared/ModelSuggestions";
 import { hasSearchQuery } from "../shared/search";
@@ -38,6 +39,7 @@ export function CompareSearch({
   onPick: (model: ModelAtlasModel) => void;
 }) {
   const [query, setQuery] = useState("");
+  const compact = useMediaQuery("(max-width: 520px)");
   const keptModel = kept.row.model;
   const partnerModel = partner?.row.model;
   const suggestions = useMemo(() => {
@@ -46,40 +48,40 @@ export function CompareSearch({
     );
     const offered = (model: ModelAtlasModel) => !shown.has(canonicalModelKey(model));
     if (!hasSearchQuery(query)) return nearestModels(models.filter(offered), keptModel);
-    return modelSuggestions(
-      models,
-      { q: query, provider: [], "max-cost": "all", rank: "all", days: "all", efforts: "best" },
-      null,
-    ).filter(offered);
+    return catalogSuggestions(models, query).filter(offered);
   }, [models, query, keptModel, partnerModel]);
   const suggestion = useModelSuggestions(SUGGESTIONS_ID, suggestions, (model) => {
     setQuery("");
     onPick({ ...model, reasoning_effort: null });
   });
   const name = familyName(kept);
+  const prompt = compact ? "Compare…" : `Compare ${name} with…`;
 
   return (
     // The suggestions hang from the field itself, over the evidence below the head.
-    <div className={styles.compareSearch}>
-      <label className={styles.compareField}>
-        <Search size={14} aria-hidden="true" />
-        <input
-          type="search"
-          aria-label={`Compare ${name} with`}
-          placeholder={partner == null ? "Compare with…" : `Compare ${name} with…`}
-          {...suggestion.inputProps}
-          value={query}
-          onFocus={suggestion.show}
-          onClick={suggestion.show}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            suggestion.show();
-          }}
-        />
-      </label>
-      {suggestion.listOpen ? (
-        <ModelSuggestionList {...suggestion.listProps} describe={modelSuggestionRow} />
-      ) : null}
+    <div className={styles.compareSearch} data-searching={suggestion.open || undefined}>
+      <SuggestionField
+        className={styles.compareField}
+        iconSize={14}
+        aria-label={`Compare ${name} with`}
+        placeholder={partner == null ? "Compare with…" : prompt}
+        suggestion={suggestion}
+        value={query}
+        onQueryChange={setQuery}
+        showOnFocus
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && suggestion.open) {
+            event.preventDefault();
+            setQuery("");
+            suggestion.hide();
+          } else suggestion.inputProps.onKeyDown(event);
+        }}
+      />
+      <ModelSuggestionList
+        suggestion={suggestion}
+        describe={modelSuggestionRow}
+        empty="No other models match."
+      />
     </div>
   );
 }

@@ -40,6 +40,8 @@ type Label = {
   cx: number;
   cy: number;
   radius: number;
+  /** The pointed star's guides run left and down to the axes. */
+  hasGuides?: boolean;
   /** A name of higher priority is placed first and gives way last. */
   priority?: number;
   /** In `placeInSky`, a name left out where the sky near its star has no room, instead of dropping beneath the horizon. */
@@ -479,6 +481,12 @@ function labelCandidates(
       if (crossesReserved && candidates.length > 0) continue;
       const line = clearance > 10 ? connector : undefined;
       let cost = clearance * 0.5 + clearance * clearance * 0.025;
+      if (
+        label.hasGuides &&
+        ((box.left < label.cx && box.top <= label.cy && label.cy <= box.bottom) ||
+          (box.bottom > label.cy && box.left <= label.cx && label.cx <= box.right))
+      )
+        cost += TEXT_CONFLICT_COST;
       for (const point of obstacles) {
         const distance = distanceToBox(point.cx, point.cy, box);
         if (distance < point.radius + 2)

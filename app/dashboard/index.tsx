@@ -26,7 +26,7 @@ import {
   providerOptions,
 } from "./shared/model-filters";
 import { signaturePopulation } from "./signature/models";
-import { ModelSignature } from "./signature/ModelSignature";
+import { ModelSearchButton, ModelSignature } from "./signature/ModelSignature";
 import { useUrlState } from "./use-url-state";
 
 import graphStyles from "./graphs/graphs.module.css";
@@ -42,7 +42,7 @@ export function Dashboard() {
     () => ({ q, provider, "max-cost": maxCost, rank, days, efforts }),
     [q, provider, maxCost, rank, days, efforts],
   );
-  const { payload, errorMessage } = useLivePayload();
+  const { payload, errorMessage, refreshPayload } = useLivePayload();
   const showReasoningVariants = listsEfforts(efforts);
 
   const referenceModels = useMemo(() => payload?.models ?? [], [payload]);
@@ -78,9 +78,15 @@ export function Dashboard() {
   // The hero and the leaderboard keep their places while the payload arrives, so neither remounts when the rail and the analyses join them.
   return (
     <main className="dashboard-main" aria-busy={isInitialLoading}>
-      <ModelAtlasHeader page="dashboard" />
+      <ModelAtlasHeader page="dashboard">
+        {regions.signature.referenceModels.length > 0 && <ModelSearchButton />}
+      </ModelAtlasHeader>
       <div className={graphStyles.atlas} data-capture-theme>
-        <ModelSignature {...regions.signature} />
+        <ModelSignature
+          {...regions.signature}
+          loading={regions.payload == null && errorMessage == null}
+          retry={payload == null && errorMessage != null ? refreshPayload : null}
+        />
         {payload != null && regions.payload != null ? (
           <ResearchRail>
             <GlobalModelControls
@@ -90,8 +96,6 @@ export function Dashboard() {
               providerChoices={providerChoices}
             />
           </ResearchRail>
-        ) : errorMessage != null ? (
-          <div className={graphStyles.error}>Unable to load the Model Atlas snapshot.</div>
         ) : null}
         <LeaderboardRegion
           charts={charts}

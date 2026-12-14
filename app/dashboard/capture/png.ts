@@ -27,6 +27,7 @@ const SVG_STYLE_PROPERTIES = [
   "stroke-linejoin",
   "stroke-width",
   "text-transform",
+  "vector-effect",
   "visibility",
 ] as const;
 
