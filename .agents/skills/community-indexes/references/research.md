@@ -32,10 +32,12 @@ It is the standing judgment, so this run extends and corrects it rather than reb
 
 ## TMB: overall practical capability
 
-The ranking expresses the informed overall impression people have of these models' practical intelligence after relying on one as their main partner across substantive work: understanding the request, making sound judgments, and carrying it through to a useful outcome.
-Accumulated impressions and the recurring reasons people give for trusting or being disappointed by a model decide its placement.
+The ranking expresses which model is the stronger main partner across substantive work: understanding the request, making sound judgments, and carrying it through to a useful outcome.
+Direct comparisons decide it: people running both models on the same work and reporting which did better, and the outcomes they observed or measured.
+The impressions and recurring reasons people give for trusting or being disappointed by a model explain those results, and decide a relationship only where no direct comparison exists or the comparisons leave it level.
 A main-model preference counts when it reflects capability, not usage frequency, price, speed, usage limits, habit, or presentation.
-A thoughtful account of substantial use is more informative than many brief reactions, and this is not a popularity poll: likes, comment counts, and repeated endorsements are not votes or weights.
+One thorough comparison is more informative than many brief reactions, and this is not a popularity poll: how many people voice a preference, likes, comment counts, and repeated endorsements are not votes or weights.
+Counting misleads most for a recent release, whose few users weigh days of experience with it against months with the models they compare it to.
 Read across communities and independent people so that no single creator, launch narrative, or repeated story becomes the whole picture.
 Form one view of the whole field; it can be useful without resolving every pair or giving every candidate an exact position.
 
@@ -52,7 +54,7 @@ Each of the following can explain or qualify a placement, but none can set or re
 - a "best available" claim made before a newer candidate existed;
 - speculative nerfing, routing, or quantization explanations, and bot- or model-written thread summaries.
 
-Before keeping any consequential or surprising placement, set aside its most dramatic story and its price or speed arguments and check that the broader impressions still support the direction.
+Before keeping any consequential or surprising placement, set aside its most dramatic story and its price or speed arguments and check that the broader comparisons still support the direction.
 If the direction depends on that material, it rests on an edge case: resolve the coverage gap where possible, or revise the relationship.
 Apply this symmetrically: do not treat one model's sustained task experience as overall intelligence while dismissing comparable experience with another model as a niche exception.
 Do not build best-case and worst-case profiles to cancel broader preferences, soften a clear preference because exceptions exist, or manufacture a tie to appear cautious.
@@ -69,6 +71,7 @@ Retain descriptions of which output looked or behaved better while excluding win
 Do not transfer general coding praise or disappointment into a visual position.
 Account for the actual model version, subagents, prompts, skills, reference assets, effort, iterations, and human edits; repairing an existing artifact remains an asymmetric comparison.
 Judge recurring visual preferences and their strength across sources rather than averaging tasks or letting one striking example determine the order.
+Same-prompt comparisons of finished outputs carry the most weight; how many people praise a model's visuals is not evidence of its direction.
 When websites and motion or 3D work support different preferences, explain that disagreement, then still judge which finished visual work people prefer overall.
 
 Transcripts and substantive Reddit posts and comments are the primary evidence.
@@ -127,6 +130,7 @@ Open promising discussions rather than stopping at search excerpts, and read sub
 Preserve the difference between a general judgment and an account of one unusual task, and the reported exposure: a few chats, repeated tasks in one project, and sustained use across projects are different kinds of experience.
 Preserve the scope of each claim: comparable results, sufficient capability for someone's work, better value, and greater overall capability are different assessments.
 A remark about a model the source did not test or show in that comparison is recollection, not a direct comparison; weigh it as that person's general impression.
+Mark each passage as a direct comparison, an account of one model, or an impression; for a comparison, record its tasks and whether the prompts were the same and the grading blind.
 Treat several posts or videos from one person as an evolving view when the versions, question, and context are comparable, and keep both scopes when they are not; recency alone does not let a narrow assessment replace a broader one or one person's opinion supersede others'.
 Record relevant effort, harness, help supplied, and corrections without inventing explanations for inconvenient outcomes, and label private outcomes as reported.
 Prefer assessments grounded in meaningful use, including research, analysis, technical documents, and difficult work beyond coding, and state when coverage is developer-heavy or concentrated in a few people's projects.
@@ -151,10 +155,11 @@ Freeze the record before the final judgment; reading after the draft, such as th
 ## Form both judgments
 
 Judge new placements, reopened comparisons, and revisions against the whole field, including the retained baseline relationships; a new relationship cannot contradict a retained one unless newer evidence revises that one.
-For TMB, explain the order through the overall capability assessments people express after meaningful use, judged by the breadth and duration of firsthand experience, the substance of the reasons, relevance to the current candidates, and independent corroboration.
-When overall assessments conflict, explain which accounts are more informative and why, using the same standard whichever model they favor.
-When preferences divide by type of work or collaboration style, still answer the TMB question of which model people would rather rely on as their main partner across their work.
-Traits and task outcomes explain those assessments; do not crown a model because you personally prioritize one quality.
+For TMB, settle each relationship from its direct comparisons, weighing each by how much substantive work it covers, how close that work is to real use, whether the prompts were the same and the grading blind, and independent corroboration; a set of same-prompt builds compares build work, while one superficial demonstration remains an edge case.
+When comparisons conflict, explain which are more informative and why, using the same standard whichever model they favor.
+Where no direct comparison exists or the comparisons leave a pair level, judge from the overall assessments people express after meaningful use, weighed by the breadth and duration of firsthand experience and the substance of the reasons.
+When comparisons divide by type of work, still answer which model is the stronger main partner across substantive work, and say how the kinds of work were weighed.
+Do not crown a model because you personally prioritize one quality.
 A relationship may rest on synthesis without a head-to-head account, but trace it to people's general assessments rather than a capability ranking you built from selected strengths.
 Check each graph as a whole, including relationships implied across chains, against relevant current direct comparisons; do not keep an implied relationship that chains preferences from different tasks, people, or periods when current direct accounts contradict it, unless you explain why.
 An account published before a newer candidate existed can describe the older model but cannot rank the two.
@@ -170,7 +175,7 @@ For each index, use one or more strongest-to-weakest inequalities, choosing each
 
 - `≥` a genuinely close overall preference, with comparable standing plausible;
 - `>` a clear overall preference, compatible with exceptions on particular tasks;
-- `≫` a large overall gap in the informed impressions, without claiming a ratio or superiority on every task;
+- `≫` a large overall gap in the comparisons and informed impressions, without claiming a ratio or superiority on every task;
 - `=` positively supported comparable overall standing; parity on routine work is sufficiency, not `=`.
 
 When preferences divide by type of work, a model ahead on some work and level on the rest has a clear preference, `≥` is a lean that stays close once each side's wins are weighed, and only evidence with no lean leaves the pair open.

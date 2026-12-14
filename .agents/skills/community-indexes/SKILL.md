@@ -35,7 +35,7 @@ Record `prompt_version` in the run log as `community-research-` followed by one 
 Every search unit in stages 2 and 4 ends with a written summary, so the judgment rests on complete conclusions rather than on whatever a long session still holds in context.
 A summary covers its unit's own sources:
 
-- for each comparison the unit found, per index: the lean (`A > B`, `A ≥ B`, `A = B`, a split by type of work, or no evidence) with the one or two strongest passages on each side, their sources, and the use behind them;
+- for each comparison the unit found, per index: the lean (`A > B`, `A ≥ B`, `A = B`, a split by type of work, or no evidence) with the one or two strongest passages on each side, their sources, and the use behind them, leading with direct comparisons (the same work run on both models) and marking impressions as such;
 - for each model it covered, the recurring impressions in a few sentences;
 - what it searched for without finding, and what it could not reach.
 
