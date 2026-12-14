@@ -213,7 +213,7 @@ const graphKeys = [
   "hle",
   "critpt",
 ];
-const allEvidenceKeys = [...graphKeys, "arena_agent", "gdpval_normalized", "vending_bench_2"];
+const allEvidenceKeys = [...graphKeys, "arena_agent", "analyst_agent", "vending_bench_2"];
 const restrictedRows = frontierBenchmarkRows(
   [{ ...low, benchmarks: Object.fromEntries(allEvidenceKeys.map((key) => [key, 0.5])) }],
   Object.fromEntries(allEvidenceKeys.map((key) => [key, { ...policy, group: "frontier" }])),

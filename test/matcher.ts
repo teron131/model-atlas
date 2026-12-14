@@ -432,6 +432,25 @@ assert.equal(
   "Qwen Max is a semantic model tier, not a reasoning-effort suffix",
 );
 
+const persistentEffortOutput = runMatcher(
+  [source("gpt-6-3-astra-persistent", "GPT-6.3 Astra (Persistent)")],
+  {
+    openRouter: [model("openrouter", "openai/gpt-6.3-astra", "GPT-6.3 Astra")],
+    fallback: [
+      model("openai", "gpt-6.3-astra", "GPT-6.3 Astra"),
+      model("openai", "gpt-6.3-astra-healthcare", "GPT-6.3 Astra Healthcare"),
+      model("vercel", "openai/gpt-6.3-astra-fast", "GPT-6.3 Astra (Fast)"),
+    ],
+  },
+  5,
+  STAGE_CONFIG.matcher,
+);
+assert.match(
+  persistentEffortOutput.models[0]?.best_match?.model_id ?? "",
+  /^(?:openai\/)?gpt-6\.3-astra$/,
+  "persistent is a reasoning effort of the model, not a name token that favors another product",
+);
+
 const shortExactIdentityOutput = runMatcher(
   [source("inkling", "Inkling"), source("claude-fable-5", "Claude Fable 5")],
   {

@@ -54,7 +54,7 @@ A variant that qualifies on quality stays in the table with an unavailable resou
 
 ## Best Effort and Listed Efforts
 
-The dashboard's effort choice sets how every view shows a model's reasoning efforts. Best effort, the default, shows one row per base model: the variant with the highest :score[Intelligence], with all of that variant's scores. Listing efforts instead shows a row for each variant at those efforts, or at every effort with All efforts. The table, its bars, and the Pareto chart follow the choice. A model that reports no reasoning effort has one variant, which the choice lists as unspecified.
+The dashboard's effort choice sets how every view shows a model's reasoning efforts. Best effort, the default, shows one row per base model: the variant with the highest :score[Intelligence] among its efforts from low through max, with all of that variant's scores. A setting outside that range, such as persistent, which can work on one task for up to a day, is scored and listed as its own effort, but it stands for the base model only when the model has no effort in the range. Listing efforts instead shows a row for each variant at those efforts, or at every effort with All efforts. The table, its bars, and the Pareto chart follow the choice. A model that reports no reasoning effort has one variant, which the choice lists as unspecified.
 
 A best-effort row's benchmark cells can show results from other efforts of the same model, in two cases. Where the shown variant has no result for a benchmark, the cell displays the result observed at the highest reasoning effort that has one. Where a benchmark's [sources are combined](sources.md#combining-sources), the cell shows the combination of each source's result at the highest effort that source reports for the model, wherever that combination exists. This is the only case where a cell overrides a result the shown variant has. Neither case changes the row's scores or whose scores are shown, but a filled-in result brings its cost, time, and tokens into the row's [relative task resources](#relative-task-resources). A best-effort row's [estimates](imputation.md#shown-on-the-leaderboard) are those of its shown variant, and a result or amount observed at another effort takes precedence over them.
 
@@ -64,14 +64,14 @@ The dashboard's opening view names a few models by role. Each role is filled fro
 
 | Role | Selection rule |
 | --- | --- |
-| Best Intelligence | Highest :score[Intelligence], taking each base model at its strongest variant. |
+| Best Intelligence | Highest :score[Intelligence], taking each base model at its best-effort variant. |
 | Best Agentic | Highest :score[Agentic] across every listed reasoning effort. |
 | Another Lab | Highest :score[Intelligence] from a lab other than those holding the two roles above. |
 | Best Open Weight | Highest :score[Intelligence] among open-weight models. |
 | Pareto Balance | Largest :score[Intelligence] × :score[Value] product on the Pareto frontier, which favors strength in both. Ties prefer higher :score[Intelligence]. |
 | Pareto Value | Highest :score[Value] on the Pareto frontier among models strictly above the median :score[Intelligence]. Ties prefer higher :score[Intelligence]. |
 
-The Pareto frontier holds the models that no other model matches or beats in both :score[Intelligence] and :score[Value] while beating it in one. The Pareto roles take each base model at its strongest variant and need that variant to have a :score[Value]. The median counts each such base model once, and a model exactly at the median does not qualify for Pareto Value.
+The Pareto frontier holds the models that no other model matches or beats in both :score[Intelligence] and :score[Value] while beating it in one. The Pareto roles take each base model at its best-effort variant and need that variant to have a :score[Value]. The median counts each such base model once, and a model exactly at the median does not qualify for Pareto Value.
 
 ![Illustrative frontier: Pareto Balance touches the highest curve of equal :score[Intelligence] × :score[Value], and Pareto Value has the highest :score[Value] among frontier models above the median :score[Intelligence].](../assets/methodology/pareto-highlights.svg)
 
@@ -119,7 +119,7 @@ A single selected benchmark is plotted in its own units, except ALE-Bench, which
 
 ## Effort Chart
 
-The Effort chart sets a model's reasoning efforts side by side. It takes the ten base models with the highest :score[Intelligence] at their strongest variant, and any model its find field brings in, and draws one bar per variant from zero: its :score[Intelligence], its :score[Agentic], or its relative cost, time, or tokens. A model without a value for the chosen measure gives its place to the next, and the variants are the efforts the dashboard lists, every effort under Best effort.
+The Effort chart sets a model's reasoning efforts side by side. It takes the ten base models with the highest :score[Intelligence] at their best-effort variant, and any model its find field brings in, and draws one bar per variant from zero: its :score[Intelligence], its :score[Agentic], or its relative cost, time, or tokens. A model without a value for the chosen measure gives its place to the next, and the variants are the efforts the dashboard lists, every effort under Best effort.
 
 The bars read the values the table shows for each listed effort. A variant's relative resources therefore summarize its own benchmarks, not a [common set](#common-evidence), so efforts measured on different benchmarks can differ partly for that reason; the [estimates included in relative task resources](imputation.md#resource-estimates-in-relative-task-resources) narrow that difference without removing it.
 

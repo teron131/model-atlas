@@ -124,6 +124,7 @@ export function modelRepresentatives<T extends Candidate>(models: T[]): T[] {
       candidates.map((model) => ({
         id: model.id,
         name: model.name,
+        reasoning_effort: model.effort,
         model,
         scores: {
           intelligence_score: listed.length

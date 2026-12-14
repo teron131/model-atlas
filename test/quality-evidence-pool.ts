@@ -212,7 +212,7 @@ for (const [name, key] of [
   ["EBR-bench", "ebr_bench"],
   ["Terminal Bench", "terminal_bench"],
   ["WeirdML v3", "weirdml"],
-  ["GDPval", "gdpval_normalized"],
+  ["Code2Video", "code2video_aa"],
   ["FrontierMath-Tier-4-v2-Private", "frontiermath_tier_4"],
   ["FrontierMath-Tier-4-2025-07-01-Private", "frontiermath_tier_4"],
   ["FrontierMath-Tiers-1-3-v2-Private", null],

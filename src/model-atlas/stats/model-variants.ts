@@ -18,7 +18,8 @@ import {
 import {
   canonicalModelKey,
   canonicalReasoningEffort,
-  reasoningEffortRank,
+  defaultEffortRank,
+  isDefaultEffort,
 } from "../identity/normalization";
 import { competitionRank } from "../math-utils";
 import { modelDisplayExclusion } from "./model-visibility";
@@ -27,24 +28,34 @@ import type { ModelAtlasModel } from "./types";
 type IntelligenceScoredModel = {
   id?: unknown;
   name?: unknown;
+  reasoning_effort?: unknown;
   scores: {
     intelligence_score: number;
   };
 };
 
-/** Select the highest-intelligence variant as the representative row for each model. */
+/** Select each model's representative row, its `strongestVariant`, in the order models first appear. */
 export function strongestModelVariants<Model extends IntelligenceScoredModel>(
   models: readonly Model[],
 ): Model[] {
-  const strongestByModel = new Map<string, Model>();
+  const variantsByModel = new Map<string, Model[]>();
   for (const model of models) {
     const key = canonicalModelKey(model);
-    const existing = strongestByModel.get(key);
-    if (existing == null || model.scores.intelligence_score > existing.scores.intelligence_score) {
-      strongestByModel.set(key, model);
-    }
+    const variants = variantsByModel.get(key) ?? [];
+    variants.push(model);
+    variantsByModel.set(key, variants);
   }
-  return [...strongestByModel.values()];
+  return [...variantsByModel.values()].map(strongestVariant);
+}
+
+/** The variant that stands for one model: the highest Intelligence among its default efforts (`isDefaultEffort`), whatever its other settings score, or among all its variants when it has none; the first wins a tie. */
+export function strongestVariant<Model extends IntelligenceScoredModel>(
+  variants: readonly Model[],
+): Model {
+  const ordinary = variants.filter((variant) => isDefaultEffort(variant.reasoning_effort));
+  return (ordinary.length > 0 ? ordinary : variants).reduce((best, variant) =>
+    variant.scores.intelligence_score > best.scores.intelligence_score ? variant : best,
+  );
 }
 
 export function modelVariantKey(model: ModelAtlasModel): string {
@@ -124,7 +135,7 @@ export function compactModelVariants(
   }
 
   return [...variantsByModel.values()].map((variants) => {
-    const representative = strongestModelVariants(variants)[0]!;
+    const representative = strongestVariant(variants);
     const candidateKeys = candidateModelKeys(
       variants.flatMap((variant) => [variant.id, variant.name]),
     );
@@ -166,8 +177,8 @@ export function compactModelVariants(
       let sourceObservation = sourceObservations[0] ?? null;
       for (const observation of sourceObservations.slice(1)) {
         if (
-          reasoningEffortRank(observation.reasoning_effort) >
-          reasoningEffortRank(sourceObservation?.reasoning_effort)
+          defaultEffortRank(observation.reasoning_effort) >
+          defaultEffortRank(sourceObservation?.reasoning_effort)
         ) {
           sourceObservation = observation;
         }
@@ -182,8 +193,8 @@ export function compactModelVariants(
       if (sourceObservation == null) {
         for (const observation of variantObservations.slice(1)) {
           if (
-            reasoningEffortRank(observation.model.reasoning_effort) >
-            reasoningEffortRank(variantObservation?.model.reasoning_effort)
+            defaultEffortRank(observation.model.reasoning_effort) >
+            defaultEffortRank(variantObservation?.model.reasoning_effort)
           ) {
             variantObservation = observation;
           }

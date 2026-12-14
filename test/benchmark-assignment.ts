@@ -181,7 +181,7 @@ const automationBenchRow = {
   canonical_value: 0.3044,
   cost: 0.12,
   observed_at: null,
-  metadata: { metric: "task_completed_correctly" },
+  metadata: { metric: "pass^5" },
 } satisfies BenchmarkObservationRow;
 const chartographyRow = {
   benchmark_key: "chartography",
@@ -391,6 +391,29 @@ const arenaHighDefault = buildDefaultVariantBenchmarks(
 assert.deepEqual(buildTaskMetrics(null, arenaHighDefault.scoringSources)?.arena_agent, {
   cost: 1.57,
 });
+assert.equal(
+  buildDefaultVariantBenchmarks(
+    ["Example Model"],
+    {
+      ...lookups,
+      arenaAgent: {
+        rowsByModelName: buildBenchmarkModelMap([
+          { ...arenaAgentRow, model: "Example Model (xhigh)", reasoning_effort: "xhigh" },
+          {
+            ...arenaAgentRow,
+            model: "Example Model (persistent)",
+            reasoning_effort: "persistent",
+            score: 0.9,
+          },
+        ]),
+      },
+    },
+    {},
+    "max",
+  ).benchmarks.arena_agent,
+  0.14,
+  "A model's result comes from its highest ordinary effort, never from a setting such as persistent while it reports one",
+);
 const lastExamHarnessRow = (
   harness: string,
   harnessVariant: string | null,

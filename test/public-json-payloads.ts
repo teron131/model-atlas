@@ -300,6 +300,22 @@ assert.equal(
   90,
   "collapsed public views should use the strongest variant for each model",
 );
+const persistentVariantPayload = minimalModelAtlasPayload({
+  fetchedAt: 123,
+  models: [
+    ...reasoningEffortModels,
+    {
+      ...reasoningEffortModels[0]!,
+      reasoning_effort: "persistent",
+      scores: { ...reasoningEffortModels[0]!.scores, intelligence_score: 95 },
+    },
+  ],
+});
+assert.equal(
+  scoreJsonPayload(persistentVariantPayload).scores[0]?.score.intelligence,
+  90,
+  "a model's default row is its strongest effort from low through max, even when a setting outside them scores higher",
+);
 assert.deepEqual(
   ["arc_agi_2", "arc_agi_3"].map(
     (key) =>

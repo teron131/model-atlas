@@ -133,11 +133,11 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
       "one trigger message and a freshly seeded simulated business with CRM records, inbox threads, spreadsheets, and support cases, including stale rows and near-duplicate names; no clarifying questions allowed.",
     produces: "changes to the simulated apps' state; the final text reply is ignored.",
     taskMix:
-      "600+ held-out tasks in six business domains: sales, marketing, operations, support, finance, and HR, spanning 47 simulated apps with about 500 API endpoints; per-domain counts not published.",
+      "100 hand-reviewed held-out tasks in six business domains: finance 30, HR 25, sales 15, marketing 10, operations 10, and support 10, spanning 47 simulated apps with about 500 API endpoints; each task runs five times.",
     environment:
-      "two tools: keyword search over API schemas and an execute call (method, URL, body); up to 50 steps per task.",
+      "two tools: BM25 keyword search over API schemas, returning the top five, and an execute call (method, URL, body); no code mode for batching calls.",
     gradedBy:
-      "deterministic assertions on final state, including negative checks; a task passes only if every assertion passes; no model judge.",
+      "assertions on final state, including negative checks, with a model grader deciding string-content checks at 99.8% agreement with human labels; a run passes only if every assertion passes.",
     sources: ["https://zapier.com/benchmarks"],
   },
   biomysterybench: {
@@ -430,21 +430,6 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
     sources: [
       "https://surgehq.ai/benchmarks/gdp-xlsx",
       "https://www.opentrain.ai/papers/gdp-xlsx-benchmarking-frontier-models-on-professional-workbooks--arxiv-2611.17766/",
-    ],
-  },
-  gdpval_normalized: {
-    given:
-      "a professional task description from OpenAI's GDPval with any reference files, written with industry professionals.",
-    produces: "deliverable files such as documents, spreadsheets, slides, diagrams, and PDFs.",
-    taskMix:
-      "220 tasks (the GDPval gold subset of a 1,320-task dataset) from 44 occupations across 9 major industries, including finance, healthcare, and legal; per-occupation counts not published on the page.",
-    environment:
-      "the Stirrup agent harness with shell access to a sandbox filesystem and web browsing/search; many turns per task.",
-    gradedBy:
-      "blind pairwise comparison of anonymized deliverables for the same task by an LLM judge, aggregated into Elo ratings anchored to a fixed reference model, with confidence intervals.",
-    sources: [
-      "https://artificialanalysis.ai/evaluations/gdpval-aa",
-      "https://arxiv.org/abs/2510.04374v1",
     ],
   },
   gdpx: {

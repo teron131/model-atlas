@@ -17,10 +17,10 @@ import {
   type BenchmarkModelRow,
   canonicalModelKey,
   canonicalReasoningEffort,
+  defaultEffortRank,
   modelSlugFromModelId,
   normalizeModelToken,
   parseModelEffort,
-  reasoningEffortRank,
 } from "../../identity/normalization";
 import { asRecord } from "../../runtime";
 import { agentsLastExamBenchmarkScore } from "../../sources/agents-last-exam/leaderboard";
@@ -493,8 +493,8 @@ export function assignBenchmarksToVariants(
       currentDefaultVariant == null ||
       (hasArtificialAnalysisMatch && !currentHasArtificialAnalysisMatch) ||
       (hasArtificialAnalysisMatch === currentHasArtificialAnalysisMatch &&
-        reasoningEffortRank(row.reasoning_effort) >
-          reasoningEffortRank(currentDefaultVariant.reasoning_effort))
+        defaultEffortRank(row.reasoning_effort) >
+          defaultEffortRank(currentDefaultVariant.reasoning_effort))
     ) {
       defaultVariantByModel.set(modelKey, row);
     }

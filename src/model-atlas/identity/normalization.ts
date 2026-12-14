@@ -20,14 +20,27 @@ const REASONING_EFFORT_RANK = {
   "extra-high": 5,
   xhigh: 5,
   adaptive: 6,
+  // Persistent mode works on one task for up to a day at about max's quality, so it sits beside max when efforts are ordered or compared; `DEFAULT_EFFORTS` keeps it from standing for its model.
+  persistent: 6,
   max: 7,
   ultra: 8,
 } as const satisfies Readonly<Record<string, number>>;
+// A setting outside the ordinary efforts, such as persistent, stays a variant of its own however well it scores, so a model's default never depends on it while the model reports an ordinary effort.
+const DEFAULT_EFFORTS: ReadonlySet<string | null> = new Set([
+  null,
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+]);
+// Above every rank `reasoningEffortRank` returns, so subtracting it puts any rank below all others.
+const EFFORT_RANK_SPAN = Object.keys(REASONING_EFFORT_RANK).length + 1;
 const MODEL_CONFIGURATION_LABEL_PATTERN = /\s+\((?:fast|free|online|reasoning|thinking)\)\s*$/i;
 const BENCHMARK_EFFORT_SUFFIX_PATTERN = /^(.*?)(?:\s+\(([^()]*)\)|\s+-\s+([^()]+))\s*$/i;
 const REASONING_MODE_LABELS = new Set(["default", "thinking", "reasoning", "thinking-on"]);
 const SLUG_EFFORT_SUFFIX_PATTERN =
-  /^(.+?)-(none|non?-(?:reasoning|thinking)|minimal|low|medium|high|extra-high|xhigh|adaptive|max|ultra)$/i;
+  /^(.+?)-(none|non?-(?:reasoning|thinking)|minimal|low|medium|high|extra-high|xhigh|adaptive|persistent|max|ultra)$/i;
 const BENCHMARK_EFFORT_LABELS = new Set([
   "none",
   "minimal",
@@ -37,6 +50,7 @@ const BENCHMARK_EFFORT_LABELS = new Set([
   "extra-high",
   "xhigh",
   "adaptive",
+  "persistent",
   "max",
 ]);
 
@@ -226,7 +240,7 @@ export function buildBenchmarkModelMap<Row extends BenchmarkModelRow>(
       continue;
     }
     const currentDefault = defaultRowsByBaseModel.get(baseKey);
-    if (currentDefault == null || rank > reasoningEffortRank(currentDefault.reasoning_effort)) {
+    if (currentDefault == null || rank > defaultEffortRank(currentDefault.reasoning_effort)) {
       defaultRowsByBaseModel.set(baseKey, row);
     }
   }
@@ -238,7 +252,18 @@ export function buildBenchmarkModelMap<Row extends BenchmarkModelRow>(
 
 /** A row's claim to stand in for its base model's default configuration: the highest effort wins, and a reasoning-off row never qualifies. */
 export function defaultConfigurationRank(reasoningEffort: string | null): number | null {
-  return reasoningEffort === "none" ? null : reasoningEffortRank(reasoningEffort);
+  return reasoningEffort === "none" ? null : defaultEffortRank(reasoningEffort);
+}
+
+/** Whether an effort can stand for its model, as its default row, its unlabelled results, and its shared coverage: an unlabelled one or one from low through max. */
+export function isDefaultEffort(value: unknown): boolean {
+  return DEFAULT_EFFORTS.has(canonicalReasoningEffort(value));
+}
+
+/** An effort's claim to stand for its model, highest first: the effort order, with every effort outside `DEFAULT_EFFORTS` below all of those inside. */
+export function defaultEffortRank(value: unknown): number {
+  const rank = reasoningEffortRank(value);
+  return isDefaultEffort(value) ? rank : rank - EFFORT_RANK_SPAN;
 }
 
 /** Unlabelled rows are the source's default highest-effort configuration. */

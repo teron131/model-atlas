@@ -1,5 +1,5 @@
 /**
- * AutomationBench strict-completion results from Zapier's official leaderboard module.
+ * AutomationBench pass^5 results from Zapier's official leaderboard module, newest version only.
  *
  * Page source: https://zapier.com/benchmarks
  */
@@ -12,13 +12,17 @@ import { parseModelEffort } from "../identity/normalization";
 import { nowEpochSeconds } from "../runtime";
 import { htmlAttribute, percentToUnitScore } from "./parsing";
 import { fetchSource, fetchSourceText } from "./request-scheduler";
+import { pooledVersion } from "./snapshots/policy";
 
-// One row of the module's minified leaderboard array, capturing rank, name, percent, and cost label: [1,`GPT-5 (high)§`,`45.2%`,`$1.23 est.`] → `1`, `GPT-5 (high)§`, `45.2`, `$1.23 est.`.
+// The share of tasks a model solves on all five of its runs, Zapier's headline metric since 1.5.
+const METRIC = "pass^5";
+
+// One row of a versioned leaderboard array, capturing rank, name, pass^5, and cost label from [rank, name, pass@1, pass^5, pass@5, cost, Mastery, tool calls]: [4,`GPT-6.3 Astra (XHigh)`,`61.00%`,`45%`,`76%`,`$0.89`,`23.70%`,88] → `4`, `GPT-6.3 Astra (XHigh)`, `45`, `$0.89`.
 const LEADERBOARD_ROW_PATTERN =
-  /\[(\d+),`([^`]*)`,`([0-9]+(?:\.[0-9]+)?)%`,`(\$[0-9]+(?:\.[0-9]+)?[^`]*)`\]/g;
+  /\[(\d+),`([^`]*)`,`[0-9.]+%`,`([0-9]+(?:\.[0-9]+)?)%`,`[0-9.]+%`,`(\$[0-9]+(?:\.[0-9]+)?[^`]*)`,`[^`]*`,[0-9.]+\]/g;
 
-// The version string the module assigns just before the array of arrays: e=`1.0.3`,t=[[ → `1.0.3`.
-const VERSION_PATTERN = /\b\w+=`(\d+\.\d+\.\d+)`,\w+=\[\[/;
+// A version the module assigns ahead of that version's declarations, its rows array among them: ze=`1.5.3`,W=100,G=5,…,Ve=[[ → `1.5.3`.
+const VERSION_PATTERN = /\b\w+=`(\d+)\.(\d+)\.(\d+)`/g;
 
 /** Fetch current official Zapier results without treating partial-credit or fallback systems as model scores. */
 export async function getAutomationBenchStats(
@@ -34,14 +38,28 @@ export async function getAutomationBenchStats(
   };
 }
 
-/** Parse the complete versioned leaderboard array and exclude rows that combine multiple models. */
+/** Parse the newest version's leaderboard array, its patch releases pooled under major.minor as Zapier names them, and exclude rows that combine multiple models; older versions run other tasks and are never mixed in. */
 export function processAutomationBenchModule(
   moduleSource: string,
   sourceUrl: string,
 ): BenchmarkObservationRow[] {
-  const version = moduleSource.match(VERSION_PATTERN)?.[1] ?? null;
+  const sections = [...moduleSource.matchAll(VERSION_PATTERN)].map((match, index, all) => ({
+    release: match.slice(1, 4).map(Number),
+    version: pooledVersion(`${match[1]}.${match[2]}.${match[3]}`, "minor")?.label ?? null,
+    rows: [
+      ...moduleSource.slice(match.index, all[index + 1]?.index).matchAll(LEADERBOARD_ROW_PATTERN),
+    ],
+  }));
+  const newest = sections
+    .filter((section) => section.rows.length > 0)
+    .reduce<(typeof sections)[number] | null>(
+      (best, section) =>
+        best == null || compareReleases(section.release, best.release) > 0 ? section : best,
+      null,
+    );
+  if (newest == null) return [];
   const rows: BenchmarkObservationRow[] = [];
-  for (const match of moduleSource.matchAll(LEADERBOARD_ROW_PATTERN)) {
+  for (const match of newest.rows) {
     const rank = Number(match[1]);
     // Names carry trailing footnote markers, such as § on preliminary results, that are not part of the model name.
     const model = match[2]?.trim().replace(/[*†‡§]+$/, "") ?? "";
@@ -71,8 +89,8 @@ export function processAutomationBenchModule(
       ...(cost == null ? {} : { cost }),
       observed_at: null,
       metadata: {
-        metric: "task_completed_correctly",
-        ...(version == null ? {} : { benchmark_version: version }),
+        metric: METRIC,
+        ...(newest.version == null ? {} : { benchmark_version: newest.version }),
         ...(annotation == null ? {} : { cost_annotation: annotation }),
       },
     });
@@ -80,9 +98,9 @@ export function processAutomationBenchModule(
   return rows;
 }
 
-/** Cached AutomationBench rows must retain the strict completion metric used by the parser. */
+/** Cached AutomationBench rows must carry the metric the parser reads. */
 export function automationBenchCacheMatches(rows: readonly BenchmarkObservationRow[]): boolean {
-  return rows.every((row) => row.metadata.metric === "task_completed_correctly");
+  return rows.every((row) => row.metadata.metric === METRIC);
 }
 
 async function fetchLeaderboardModule(pageHtml: string): Promise<string | null> {
@@ -93,7 +111,7 @@ async function fetchLeaderboardModule(pageHtml: string): Promise<string | null> 
       ),
     ),
   );
-  return modules.find((source) => source.includes("task_completed_correctly")) ?? null;
+  return modules.find((source) => source.search(LEADERBOARD_ROW_PATTERN) >= 0) ?? null;
 }
 
 /** Framer's own runtime chunks never hold the leaderboard, so they are not fetched: `…/sites/abc/react.B1x9.mjs` is skipped, `…/sites/abc/Leaderboard.Xy12.mjs` kept. */
@@ -120,4 +138,9 @@ function parseCostLabel(value: string): { cost: number | null; annotation: strin
     cost: Number.isFinite(cost) && cost >= 0 ? cost : null,
     annotation: annotation.length > 0 ? annotation : null,
   };
+}
+
+function compareReleases(left: readonly number[], right: readonly number[]): number {
+  const index = left.findIndex((part, position) => part !== right[position]);
+  return index < 0 ? 0 : (left[index] ?? 0) - (right[index] ?? 0);
 }

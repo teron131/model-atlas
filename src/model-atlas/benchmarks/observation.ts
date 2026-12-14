@@ -3,9 +3,9 @@
 import { canonicalDeepSeekName } from "../identity/deepseek";
 import {
   defaultConfigurationRank,
+  defaultEffortRank,
   normalizeModelToken,
   parseModelEffort,
-  reasoningEffortRank,
 } from "../identity/normalization";
 import { canonicalQwenName } from "../identity/qwen";
 
@@ -245,7 +245,7 @@ export function buildBenchmarkObservationLookup<Row extends BenchmarkObservation
     if (rank == null) continue;
     for (const baseKey of new Set(baseNames.map(normalizeModelToken))) {
       const currentDefault = defaultByBase.get(baseKey);
-      const currentRank = reasoningEffortRank(currentDefault?.reasoning_effort);
+      const currentRank = defaultEffortRank(currentDefault?.reasoning_effort);
       if (
         currentDefault == null ||
         rank > currentRank ||

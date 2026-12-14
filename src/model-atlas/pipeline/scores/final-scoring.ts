@@ -2,7 +2,7 @@
 
 import { benchmarkValue } from "../../benchmarks/registry";
 import { RESOURCE_SCORE_BUCKET_WEIGHTS, type ScoringConfig } from "../../config/stage";
-import { canonicalModelKey, reasoningEffortRank } from "../../identity/normalization";
+import { canonicalModelKey, defaultEffortRank } from "../../identity/normalization";
 import {
   logInputMinMaxScores,
   meanOfFinite,
@@ -185,8 +185,8 @@ function defaultVariantCoverageMultipliers(
     const defaultIndex =
       indexes.find((index) => models[index]?.source_default) ??
       indexes.reduce((selectedIndex, index) =>
-        reasoningEffortRank(models[index]?.reasoning_effort) >
-        reasoningEffortRank(models[selectedIndex]?.reasoning_effort)
+        defaultEffortRank(models[index]?.reasoning_effort) >
+        defaultEffortRank(models[selectedIndex]?.reasoning_effort)
           ? index
           : selectedIndex,
       );

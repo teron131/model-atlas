@@ -151,10 +151,6 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     group: "frontier",
     dimensionLoadings: { intelligence: 0.75, agentic: 0.25 },
   },
-  gdpval_normalized: {
-    group: "frontier",
-    dimensionLoadings: { intelligence: 0.75, agentic: 0.25 },
-  },
   gdpx: {
     group: "frontier",
     dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
@@ -180,7 +176,7 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     dimensionLoadings: { intelligence: 1, agentic: 0 },
   },
   mirrorcode: {
-    group: "frontier",
+    group: "baseline",
     dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
   },
   mlcr_aa: {
@@ -290,7 +286,6 @@ export const BENCHMARK_RESOURCE_POLICIES = {
   emb: BENCHMARK_PER_TASK_RESOURCE,
   finance_agent: BENCHMARK_PER_TASK_RESOURCE,
   frontier_code: BENCHMARK_PER_TASK_RESOURCE,
-  gdpval_normalized: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,
   gdpx: BENCHMARK_OUTPUT_PER_TASK_RESOURCE,
   hle: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,
   mlcr_aa: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,

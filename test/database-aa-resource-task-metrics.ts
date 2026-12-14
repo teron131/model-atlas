@@ -50,9 +50,9 @@ try {
         reasoning_effort: "xhigh",
         logo: "https://example.com/logo.svg",
         modalities: { input: ["text", "pdf", "speech"], output: ["text", "image"] },
-        benchmarks: { hle: 0.9, gdpval_normalized: 0.8 },
+        benchmarks: { hle: 0.9, analyst_agent: 0.8 },
         estimated_benchmarks: { arc_agi_3: 0.41 },
-        benchmark_dates: { hle: "2026-07-30", gdpval_normalized: "2026-07-30" },
+        benchmark_dates: { hle: "2026-07-30", analyst_agent: "2026-07-30" },
         task_metrics: {
           artificial_analysis: {
             cost: 9,
@@ -68,7 +68,7 @@ try {
             output_tokens: 60,
             observed_at: "2026-07-30",
           },
-          gdpval_normalized: {
+          analyst_agent: {
             cost: 0.2,
             seconds: 20,
             tokens: 200,
@@ -167,7 +167,7 @@ try {
     observed_at: "2026-07-30",
     cost_price_ratio: 1,
   });
-  assert.deepEqual(model?.task_metrics?.gdpval_normalized, {
+  assert.deepEqual(model?.task_metrics?.analyst_agent, {
     cost: 0.2,
     observed_cost: 0.2,
     seconds: 20,
@@ -229,7 +229,7 @@ try {
   const changeScoring = {
     ...payload.metadata.scoring,
     intelligence_benchmark_keys: ["hle", "agents_last_exam"],
-    agentic_benchmark_keys: ["gdpval_normalized"],
+    agentic_benchmark_keys: ["analyst_agent"],
   };
   const previousChangePayload = {
     ...payload,
@@ -329,7 +329,7 @@ try {
     [
       ["result", "agents_last_exam", ["intelligence", "speed", "value"], null, null, 0.4],
       ["result", "hle", ["intelligence", "speed", "value"], { before: "1", after: "2" }, 0.9, 0.95],
-      ["result", "gdpval_normalized", ["agentic", "speed", "value"], null, 0.8, null],
+      ["result", "analyst_agent", ["agentic", "speed", "value"], null, 0.8, null],
     ],
     "Changed results list added, revised, then removed, each with the scores that count it and a benchmark's new version, and unchanged task resources stay out",
   );

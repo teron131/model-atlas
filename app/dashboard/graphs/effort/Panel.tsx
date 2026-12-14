@@ -6,6 +6,7 @@ import { group } from "d3-array";
 import { scaleLinear, scaleSqrt } from "d3-scale";
 import { memo, useMemo, useState } from "react";
 
+import { strongestVariant } from "../../../../src/model-atlas/stats/model-variants";
 import { formatRatioTick, formatResourceRatio } from "../../../shared/resource-ratio-display";
 import { UNSPECIFIED_EFFORT } from "../../shared/model-filters";
 import { providerChartColor, providerLogo } from "../../shared/provider-theme";
@@ -438,7 +439,12 @@ function measureAxis(metric: Metric, values: number[], range: [number, number]) 
 }
 
 function strongest(family: readonly ChartVariant[]): number {
-  return Math.max(...family.map((variant) => variant.intelligence));
+  return strongestVariant(
+    family.map((variant) => ({
+      reasoning_effort: variant.effort,
+      scores: { intelligence_score: variant.intelligence },
+    })),
+  ).scores.intelligence_score;
 }
 
 function peak(family: readonly ChartVariant[], metric: Metric): number {

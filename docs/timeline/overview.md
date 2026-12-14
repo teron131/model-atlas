@@ -67,7 +67,7 @@ The frontier is the run of record-high scores in release order. Only a model wit
 
 One representative variant stands for each base model, chosen by the first rule that applies:
 
-1. When the leaderboard lists any placed variant of the base model, the representative is the listed variant with the highest :score[Intelligence]. The chart and the table then name the same reasoning effort, and a sparsely measured effort the leaderboard leaves out cannot stand for the model.
+1. When the leaderboard lists any placed variant of the base model, the representative is the listed variant its [Best effort](../methodology/leaderboard-rules.md#best-effort-and-listed-efforts) row shows. The chart and the table then name the same reasoning effort, and a sparsely measured effort the leaderboard leaves out cannot stand for the model.
 2. Otherwise, when any placed variant appears in the latest refresh, it is the one of those with the highest Intelligence Index score.
 3. Otherwise it is the placed variant with the highest Intelligence Index score.
 

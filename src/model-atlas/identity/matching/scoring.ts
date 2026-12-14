@@ -50,6 +50,7 @@ const COVERAGE_IGNORED_TOKENS = new Set([
   "preview",
   "ultra",
   "max",
+  "persistent",
   "adaptive",
   "xhigh",
   "high",

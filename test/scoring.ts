@@ -320,26 +320,26 @@ const broadAAResourceOnlyModels = attachFinalScores(
     {
       ...modelCandidate({
         id: "test/broad-aa-a",
-        gdpvalScore: 0.9,
+        analystAgentScore: 0.9,
         artificialAnalysisCost: 0.1,
         artificialAnalysisSeconds: 1,
         throughputTokensPerSecond: 100,
         latencySeconds: 1,
         disableBaseCost: true,
       }),
-      benchmarks: { gdpval_normalized: 0.9, hle: 0.9 },
+      benchmarks: { analyst_agent: 0.9, hle: 0.9 },
     },
     {
       ...modelCandidate({
         id: "test/broad-aa-b",
-        gdpvalScore: 0.1,
+        analystAgentScore: 0.1,
         artificialAnalysisCost: 10,
         artificialAnalysisSeconds: 100,
         throughputTokensPerSecond: 50,
         latencySeconds: 2,
         disableBaseCost: true,
       }),
-      benchmarks: { gdpval_normalized: 0.1, hle: 0.1 },
+      benchmarks: { analyst_agent: 0.1, hle: 0.1 },
     },
   ],
   STAGE_CONFIG.scoring,
@@ -995,12 +995,12 @@ const sparseResourceCoverageModels = attachFinalScores(
         disableBaseCost: true,
       }),
       benchmarks: {
-        gdpval_normalized: 0.5,
+        analyst_agent: 0.5,
         hle: 0.5,
         agents_last_exam: 0.5,
       },
       task_metrics: {
-        gdpval_normalized: { seconds: 10, cost: 1 },
+        analyst_agent: { seconds: 10, cost: 1 },
         hle: { seconds: 10, cost: 1 },
         agents_last_exam: { seconds: 10, cost: 1 },
       },
@@ -1013,10 +1013,10 @@ const sparseResourceCoverageModels = attachFinalScores(
         disableBaseCost: true,
       }),
       benchmarks: {
-        gdpval_normalized: 1,
+        analyst_agent: 1,
       },
       task_metrics: {
-        gdpval_normalized: { seconds: 1, cost: 0.01 },
+        analyst_agent: { seconds: 1, cost: 0.01 },
       },
     },
   ],
@@ -1362,25 +1362,25 @@ assertClose(
 
 const frontierPercentileConfig = {
   ...normalizedContextConfig,
-  intelligenceBenchmarkKeys: ["agents_last_exam", "gdpval_normalized", "hle"],
+  intelligenceBenchmarkKeys: ["agents_last_exam", "analyst_agent", "hle"],
   benchmarkPortfolio: STAGE_CONFIG.scoring.benchmarkPortfolio,
 };
 const frontierPercentileModels = [
   {
     id: "observed-frontier-a",
-    benchmarks: { agents_last_exam: 0.2, gdpval_normalized: 0, hle: 0 },
+    benchmarks: { agents_last_exam: 0.2, analyst_agent: 0, hle: 0 },
   },
   {
     id: "observed-frontier-b",
-    benchmarks: { agents_last_exam: 0.5, gdpval_normalized: 50, hle: 50 },
+    benchmarks: { agents_last_exam: 0.5, analyst_agent: 50, hle: 50 },
   },
   {
     id: "observed-frontier-c",
-    benchmarks: { agents_last_exam: 0.8, gdpval_normalized: 100, hle: 100 },
+    benchmarks: { agents_last_exam: 0.8, analyst_agent: 100, hle: 100 },
   },
   {
     id: "missing-frontier",
-    benchmarks: { gdpval_normalized: 100, hle: 100 },
+    benchmarks: { analyst_agent: 100, hle: 100 },
   },
 ];
 const frontierPercentileImputations = buildBenchmarkImputationByModel(
@@ -1782,20 +1782,20 @@ function modelCandidate(options: {
   agentsLastExamOutputTokens?: number | null;
   throughputTokensPerSecond?: number | null;
   latencySeconds?: number | null;
-  gdpvalScore?: number | null;
-  gdpvalCost?: number | null;
-  gdpvalSeconds?: number | null;
+  analystAgentScore?: number | null;
+  analystAgentCost?: number | null;
+  analystAgentSeconds?: number | null;
   disableBaseCost?: boolean;
 }): ModelAtlasCandidate {
-  const gdpvalTask =
-    options.gdpvalCost == null && options.gdpvalSeconds == null
+  const analystAgentTask =
+    options.analystAgentCost == null && options.analystAgentSeconds == null
       ? null
       : {
-          cost: options.gdpvalCost ?? null,
-          seconds: options.gdpvalSeconds ?? null,
+          cost: options.analystAgentCost ?? null,
+          seconds: options.analystAgentSeconds ?? null,
         };
   const benchmarks = {
-    ...(options.gdpvalScore == null ? {} : { gdpval_normalized: options.gdpvalScore }),
+    ...(options.analystAgentScore == null ? {} : { analyst_agent: options.analystAgentScore }),
     ...(options.agentsLastExamScore == null
       ? {}
       : { agents_last_exam: options.agentsLastExamScore }),
@@ -1836,7 +1836,7 @@ function modelCandidate(options: {
         seconds: options.agentsLastExamSeconds,
         output_tokens: options.agentsLastExamOutputTokens,
       },
-      ...(gdpvalTask == null ? {} : { gdpval_normalized: gdpvalTask }),
+      ...(analystAgentTask == null ? {} : { analyst_agent: analystAgentTask }),
     },
     benchmarks: Object.keys(benchmarks).length === 0 ? null : benchmarks,
     benchmark_dates: null,

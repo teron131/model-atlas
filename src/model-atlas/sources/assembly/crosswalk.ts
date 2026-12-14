@@ -10,7 +10,7 @@ import {
   type CombinedResourceField,
 } from "../../benchmarks/resource-sources";
 import { modelNameIdentityKey } from "../../identity";
-import { reasoningEffortRank } from "../../identity/normalization";
+import { defaultEffortRank } from "../../identity/normalization";
 import { clamp01, weightedMedianOfFinite } from "../../math-utils";
 import { groupBy } from "../../runtime";
 
@@ -418,7 +418,7 @@ function sourceDefaults(rows: readonly CrosswalkObservation[]): CrosswalkObserva
     const current = defaults.get(key);
     if (
       current == null ||
-      reasoningEffortRank(row.reasoning_effort) > reasoningEffortRank(current.reasoning_effort)
+      defaultEffortRank(row.reasoning_effort) > defaultEffortRank(current.reasoning_effort)
     )
       defaults.set(key, row);
   }

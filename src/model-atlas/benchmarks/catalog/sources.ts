@@ -615,23 +615,6 @@ export const BENCHMARK_EXTENDED_SOURCES = {
       },
     ],
   },
-  gdpval_normalized: {
-    inputs: [
-      {
-        group: "artificial_analysis",
-        id: "artificial_analysis",
-        roles: ["observation", "resource"],
-        adapters: [
-          {
-            kind: "artificial_analysis_resource_page",
-            url: "https://artificialanalysis.ai/evaluations/gdpval-aa",
-            evaluationSlug: "gdpval-aa",
-            methodologyName: "GDPval-AA",
-          },
-        ],
-      },
-    ],
-  },
   hle: {
     inputs: [
       {
@@ -796,14 +779,6 @@ export const BENCHMARK_PROCESSING_OVERRIDES = {
     sourceCrosswalk: { kind: "custom" },
   },
   briefcase: {
-    transform: {
-      kind: "linear",
-      input: [500, 2_500],
-      output: [0, 1],
-      clamp: true,
-    },
-  },
-  gdpval_normalized: {
     transform: {
       kind: "linear",
       input: [500, 2_500],

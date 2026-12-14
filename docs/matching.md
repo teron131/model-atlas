@@ -96,7 +96,7 @@ The lowest winner shares only the `gpt` prefix with its candidate and is rejecte
 
 ## Benchmark-Update Health
 
-Benchmark-update health is a separate check that reports, for each benchmark source row, whether a published model represents it. It reuses the [candidate score](#candidate-score) and the [variant guardrail](#variant-guardrail). It requires every source token to appear together in the candidate's model ID or in its display name, except `preview`, `ultra`, `adaptive`, `non`, and the effort words `max`, `xhigh`, `high`, `medium`, `low`, and `minimal`. It applies no publisher or release check, no five-candidate limit, and no relative cutoff.
+Benchmark-update health is a separate check that reports, for each benchmark source row, whether a published model represents it. It reuses the [candidate score](#candidate-score) and the [variant guardrail](#variant-guardrail). It requires every source token to appear together in the candidate's model ID or in its display name, except `preview`, `ultra`, `adaptive`, `non`, and the effort words `max`, `persistent`, `xhigh`, `high`, `medium`, `low`, and `minimal`. It applies no publisher or release check, no five-candidate limit, and no relative cutoff.
 
 ## Claude Identity
 

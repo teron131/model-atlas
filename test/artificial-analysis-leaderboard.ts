@@ -289,7 +289,7 @@ assertDeepEqual(
 const scoringRows = [
   {
     benchmarks: {
-      gdpval_normalized: 0.4,
+      analyst_agent: 0.4,
       scicode: 0.4,
       terminal_bench: 0.4,
       briefcase: 0.1,
@@ -298,7 +298,7 @@ const scoringRows = [
   {
     benchmarks: {
       briefcase: 0.3,
-      gdpval_normalized: 0.6,
+      analyst_agent: 0.6,
       scicode: 0.6,
       terminal_bench: 0.6,
     },
@@ -306,14 +306,14 @@ const scoringRows = [
   {
     benchmarks: {
       briefcase: 0.5,
-      gdpval_normalized: 0.8,
+      analyst_agent: 0.8,
       scicode: 0.8,
       terminal_bench: 0.8,
     },
   },
   {
     benchmarks: {
-      gdpval_normalized: 0.7,
+      analyst_agent: 0.7,
       scicode: 0.7,
       terminal_bench: 0.7,
     },
@@ -323,8 +323,8 @@ const scoringConfig = {
   agenticTokenModifierCap: 0.15,
   intelligenceBenchmarkKeys: [],
   intelligenceBenchmarkDisplayKeys: [],
-  agenticBenchmarkKeys: ["briefcase", "gdpval_normalized", "scicode", "terminal_bench"],
-  agenticBenchmarkDisplayKeys: ["briefcase", "gdpval_normalized", "scicode", "terminal_bench"],
+  agenticBenchmarkKeys: ["briefcase", "analyst_agent", "scicode", "terminal_bench"],
+  agenticBenchmarkDisplayKeys: ["briefcase", "analyst_agent", "scicode", "terminal_bench"],
   previewAdditionalIntelligenceBenchmarkKeys: [],
   benchmarkPortfolio: {
     scicode: {
@@ -335,7 +335,7 @@ const scoringConfig = {
       group: "frontier",
       dimensionLoadings: { intelligence: 0, agentic: 1 },
     },
-    gdpval_normalized: {
+    analyst_agent: {
       group: "frontier",
       dimensionLoadings: { intelligence: 0.6, agentic: 0.4 },
     },

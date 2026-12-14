@@ -3,11 +3,11 @@
 import { claudeIdentityKey, parseClaudeIdentity } from "../../identity/claude";
 import {
   canonicalReasoningEffort,
+  defaultEffortRank,
   modelSlugFromModelId,
   normalizeModelToken,
   normalizeProviderModelId,
   OPENROUTER_PROVIDER_ID,
-  reasoningEffortRank,
 } from "../../identity/normalization";
 import {
   publicOpenRouterModelId,
@@ -232,7 +232,7 @@ function mergeRowsByReasoningEffort(group: readonly ModelRow[], dedupeKey: strin
   const unspecifiedEffortRows = rowsByEffort.get(null);
   const highestExplicitReasoningEffort = [...rowsByEffort.keys()]
     .filter((effort): effort is string => effort != null && effort !== "none")
-    .sort((left, right) => reasoningEffortRank(right) - reasoningEffortRank(left))[0];
+    .sort((left, right) => defaultEffortRank(right) - defaultEffortRank(left))[0];
   if (unspecifiedEffortRows != null && highestExplicitReasoningEffort != null) {
     rowsByEffort.set(highestExplicitReasoningEffort, [
       ...(rowsByEffort.get(highestExplicitReasoningEffort) ?? []),

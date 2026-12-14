@@ -89,10 +89,11 @@ export const BENCHMARK_TOOLTIPS = {
     ],
   },
   automation_bench: {
-    body: "Complete simulated SaaS workflows; every required final-state check must pass.",
+    version: "1.5",
+    body: "Complete simulated SaaS workflows; a task counts only when every required final-state check passes on all five runs.",
     rows: [
       ["Source", "Zapier"],
-      ["Metric", "tasks completed correctly"],
+      ["Metric", "share of tasks solved on all five runs (pass^5)"],
       ["Role", "agentic SaaS workflow"],
     ],
   },
@@ -285,15 +286,6 @@ export const BENCHMARK_TOOLTIPS = {
       ["Metric", "mean rubric credit across five attempts"],
       ["Scope", "70 tasks; 3 public samples"],
       ["Role", "spreadsheet reasoning and analysis"],
-    ],
-  },
-  gdpval_normalized: {
-    version: "2.1",
-    body: "Create documents, spreadsheets, slides, and diagrams for 44 occupations, judged in blind comparisons.",
-    rows: [
-      ["Source", "Artificial Analysis"],
-      ["Metric", "normalized Elo"],
-      ["Role", "real work completion"],
     ],
   },
   gdpx: {
@@ -568,7 +560,6 @@ export const BENCHMARK_LABELS = {
   frontier_code: "FrontierCode",
   frontiermath_tier_4: "FrontierMath Tier 4",
   gdp_xlsx: "GDP.xlsx",
-  gdpval_normalized: "GDPval-AA",
   gdpx: "GDPx",
   handbook_md: "HANDBOOK.md",
   hle: "HLE-Diamond",
@@ -905,26 +896,6 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       metric: "tokens",
       direction: "ascending",
       label: "FCode Tok",
-    },
-  ],
-  gdpval_normalized: [
-    {
-      key: "gdpvalCost",
-      metric: "cost",
-      direction: "ascending",
-      label: "GDPval$",
-    },
-    {
-      key: "gdpvalSeconds",
-      metric: "seconds",
-      direction: "ascending",
-      label: "GDPval T",
-    },
-    {
-      key: "gdpvalTokens",
-      metric: "tokens",
-      direction: "ascending",
-      label: "GDPval Tok",
     },
   ],
   hle: [
@@ -1438,11 +1409,6 @@ export const BENCHMARK_COLUMNS = {
   gdp_xlsx: {
     key: "gdpXlsx",
     label: "GDP.xlsx",
-    format: "percent",
-  },
-  gdpval_normalized: {
-    key: "gdpval",
-    label: "GDPval",
     format: "percent",
   },
   gdpx: {

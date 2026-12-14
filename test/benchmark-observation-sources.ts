@@ -235,30 +235,31 @@ assert.deepEqual(
 );
 
 const automationBenchRows = processAutomationBenchModule(
-  "const v=`1.0.6`,B=[[1,`Claude Fable 5.1 with Opus 5 fallback`,`56.77%`,`$0.18*`],[2,`Gemini 3.7 Flash (High)`,`30.44%`,`$0.07`],[3,`GPT-5.6 Sol (Max)`,`28.77%`,`$0.31†`],[4,`Claude Haiku 5.5 (default fallbacks, Max)§`,`12.02%`,`$0.10`],[5,`Claude Fable 5.0 (Max)`,`11.20%`,`$0.40`]];const metric=`task_completed_correctly`;",
+  "const v=`1.5.3`,W=100,G=5,B=[[1,`Claude Fable 5.1 with Opus 5 fallback`,`70.00%`,`61%`,`80%`,`$0.18*`,`20.00%`,90],[2,`Gemini 3.7 Flash (High)`,`41.20%`,`30%`,`52%`,`$0.07`,`25.10%`,60.5],[3,`GPT-5.6 Sol (Max)`,`39.00%`,`28%`,`50%`,`$0.31†`,`21.00%`,72],[4,`Claude Haiku 5.5 (default fallbacks, Max)§`,`20.40%`,`12%`,`30%`,`$0.10`,``,0],[5,`Claude Fable 5.0 (Max)`,`19.80%`,`11%`,`29%`,`$0.40`,`9.00%`,80.1]],D=[[`Sales`,`Gemini 3.7 Flash (High)`,`40.00%`]],o=`1.4.2`,A=[[1,`Claude Fable 5.0 (Max)`,`50.00%`,`40%`,`60%`,`$0.40`,`30.00%`,70]],g=`1.0.6`,N=657,q=[[1,`Gemini 3.7 Flash (High)`,`30.44%`,`$0.07`]];",
   "https://zapier.com/benchmarks",
 );
 assert.deepEqual(
   automationBenchRows.map(({ model, canonical_value, cost }) => ({ model, canonical_value, cost })),
   [
-    { model: "Gemini 3.7 Flash (High)", canonical_value: 0.3044, cost: 0.07 },
-    { model: "GPT-5.6 Sol (Max)", canonical_value: 0.2877, cost: 0.31 },
-    { model: "Claude Haiku 5.5 (default fallbacks, Max)", canonical_value: 0.1202, cost: 0.1 },
-    { model: "Claude Fable 5.0 (Max)", canonical_value: 0.112, cost: 0.4 },
+    { model: "Gemini 3.7 Flash (High)", canonical_value: 0.3, cost: 0.07 },
+    { model: "GPT-5.6 Sol (Max)", canonical_value: 0.28, cost: 0.31 },
+    { model: "Claude Haiku 5.5 (default fallbacks, Max)", canonical_value: 0.12, cost: 0.1 },
+    { model: "Claude Fable 5.0 (Max)", canonical_value: 0.11, cost: 0.4 },
   ],
+  "Only the newest version's pass^5 rows count, without the named-fallback row",
 );
 const automationBenchLookup = buildBenchmarkObservationLookup(automationBenchRows);
 assert.equal(
   findBenchmarkObservation(["Claude Haiku 5.5"], "max", automationBenchLookup)?.canonical_value,
-  0.1202,
+  0.12,
   "A footnote marker leaves the model and effort parseable",
 );
 assert.equal(
   findBenchmarkObservation(["Claude Fable 5"], "max", automationBenchLookup)?.canonical_value,
-  0.112,
+  0.11,
   "A zero minor version answers to the bare major release",
 );
-assert.equal(automationBenchRows[0]?.metadata.benchmark_version, "1.0.6");
+assert.equal(automationBenchRows[0]?.metadata.benchmark_version, "1.5");
 assert.equal(automationBenchRows[1]?.metadata.cost_annotation, "†");
 
 const gdpxResult = (modelId: string, partnerId: string, score: number, tasksScored = 10) => ({

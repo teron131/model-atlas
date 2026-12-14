@@ -34,7 +34,6 @@ export const BENCHMARK_DOMAIN_SHARES = {
   frontier_code: { coding: 79, tool_use: 21 },
   frontiermath_tier_4: { math: 100 },
   gdp_xlsx: { documents: 64, tool_use: 24, finance: 12 },
-  gdpval_normalized: { documents: 44, tool_use: 26, writing: 17, research: 13 },
   gdpx: { coding: 26, tool_use: 24, finance: 15, science: 14, legal: 11, documents: 10 },
   handbook_md: { tool_use: 100 },
   hle: { knowledge: 36, math: 25, science: 22, vision: 17 },

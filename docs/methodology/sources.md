@@ -16,6 +16,8 @@ Many sources report a model without naming a reasoning effort. Such an unlabelle
 
 When every observation of a model names an effort, the observation at the highest reported effort other than `none` also serves as the source default. A reasoning-off observation never does, because a reasoning model's default configuration thinks. That one observation is taken whole, with its score and its resource amounts, so the default never mixes values from different efforts. Each labelled row still belongs to its own variant, and every reported effort is stored.
 
+Among named efforts, only the ordinary ones, from `low` through `max`, can be a source default. A setting outside them, such as `persistent`, which can work on one task for up to a day, stays a variant of its own and serves as the default only for a model that reports no ordinary effort. The same holds wherever the leaderboard takes a model's highest effort.
+
 Artificial Analysis can list a model both without an effort and at named efforts. Its unlabelled row is then not kept as a variant of its own: the source-default variant is the highest named effort other than `none`. Among a base model's variants, one matched to an Artificial Analysis listing is chosen as the source default before one that is not; among the rest, a variant without a named effort comes first, then the highest effort.
 
 A hybrid model's labelled thinking or reasoning mode is its default configuration, not an effort, and its no-thinking mode is effort `none`.

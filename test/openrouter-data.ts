@@ -150,7 +150,7 @@ const [o3MiniHigh] = buildModelVariants([
     reasoning_effort: "high",
     benchmarks: {
       critpt: 0.003,
-      gdpval_normalized: 0,
+      analyst_agent: 0,
       gpqa: 0.77,
       hle: 0.12,
       scicode: 0.4,
@@ -160,7 +160,7 @@ const [o3MiniHigh] = buildModelVariants([
 const o3MiniHighBenchmarks = o3MiniHigh?.benchmarks as Record<string, unknown>;
 assertEqual(o3MiniHigh?.reasoning_effort, "high");
 assertEqual(o3MiniHighBenchmarks.critpt, 0.003);
-assertEqual(o3MiniHighBenchmarks.gdpval_normalized, 0);
+assertEqual(o3MiniHighBenchmarks.analyst_agent, 0);
 assertEqual(o3MiniHighBenchmarks.gpqa, 0.77);
 const [canonicalNoneVariant] = buildModelVariants([
   {

@@ -6,6 +6,7 @@ import type {
   ModelAtlasColumnTooltipRow,
 } from "../config/tooltips";
 import { asNonEmptyString, asRecord } from "../runtime";
+import { strongestVariant } from "../stats/model-variants";
 import { modelDisplayExclusion } from "../stats/model-visibility";
 import type { ModelAtlasModel, ModelAtlasPayload } from "../stats/types";
 import {
@@ -47,7 +48,7 @@ export function communityCandidates(
   asOf: string,
 ): CommunityCandidate[] {
   const releaseCutoff = shiftDays(asOf, -CANDIDATE_RELEASE_DAYS);
-  return [...highestVariants(payload).values()]
+  return [...defaultRows(payload).values()]
     .sort((left, right) => right.scores.intelligence_score - left.scores.intelligence_score)
     .slice(0, CANDIDATE_POOL_SIZE)
     .filter(
@@ -137,13 +138,13 @@ export function communitySubmissionErrors(
   ];
 }
 
-/** Both graphs start from the unadjusted payload; absent placements contribute no movement, and effort variants share their best variant's shift. */
+/** Both graphs start from the unadjusted payload; absent placements contribute no movement, and effort variants share their default row's shift. */
 export function applyCommunityIndexes(
   payload: ModelAtlasPayload,
   ranking: CommunityRanking | null,
 ): ModelAtlasPayload {
   if (ranking == null) return payload;
-  const best = highestVariants(payload);
+  const best = defaultRows(payload);
   const scores = new Map([...best].map(([id, model]) => [id, model.scores.intelligence_score]));
   const indexes = COMMUNITY_INDEXES.map((definition) => {
     const order = indexOrder(ranking.indexes[definition.key]);
@@ -208,18 +209,19 @@ export function applyCommunityIndexes(
   };
 }
 
-/** Highest-Intelligence variant per base model, skipping models the dashboard hides. */
-function highestVariants(payload: ModelAtlasPayload) {
-  const best = new Map<string, ModelAtlasModel>();
+/** Each base model's default row, keyed by id, skipping models the dashboard hides. */
+function defaultRows(payload: ModelAtlasPayload): Map<string, ModelAtlasModel> {
+  const variantsById = new Map<string, ModelAtlasModel[]>();
   for (const model of payload.models) {
     const score = model.scores?.intelligence_score;
     if (model.id == null || !Number.isFinite(score) || modelDisplayExclusion(model) != null) {
       continue;
     }
-    const current = best.get(model.id);
-    if (current == null || score > current.scores.intelligence_score) best.set(model.id, model);
+    const variants = variantsById.get(model.id) ?? [];
+    variants.push(model);
+    variantsById.set(model.id, variants);
   }
-  return best;
+  return new Map([...variantsById].map(([id, variants]) => [id, strongestVariant(variants)]));
 }
 
 type IndexOrder = {
