@@ -6,6 +6,10 @@ import type { DomainShare } from "../shared/DomainShares";
 
 const VERSION_MARKER = /:version\[([a-z0-9_]+)\]/g;
 
+export function hasVersionMarkers(markdown: string): boolean {
+  return markdown.search(VERSION_MARKER) !== -1;
+}
+
 /** Catalog versions stand in wherever the served snapshot has not published a benchmark's version. */
 export const CATALOG_VERSIONS: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(BENCHMARK_CATALOG).flatMap(([key, { version }]) =>

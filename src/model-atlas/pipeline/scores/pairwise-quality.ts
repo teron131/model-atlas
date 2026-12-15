@@ -18,8 +18,8 @@ import {
   linearScore,
   type MinMaxRange,
   weightedMeanOfFinite,
-  weightedQuantile,
-  weightedQuantileRank,
+  weightedQuantileFunction,
+  weightedQuantileRanker,
 } from "../../math-utils";
 import type { ModelAtlasCandidate } from "../model-types";
 import { clampScore } from "./normalization";
@@ -114,12 +114,13 @@ export function fitPairwiseQualityScores(
     value: ratings[modelIndex]!,
     weight: referenceWeights.get(modelIndex)!,
   }));
+  const ratingRank = weightedQuantileRanker(ratingDistribution);
   const scoresByVariant = new Map<string, number>();
   const ratingsByVariant = new Map<string, number>();
   for (const modelIndex of component) {
     const key = effortQualityKey(models[modelIndex]!, capability);
     ratingsByVariant.set(key, ratings[modelIndex]!);
-    const score = weightedQuantileRank(ratingDistribution, ratings[modelIndex]!);
+    const score = ratingRank(ratings[modelIndex]!);
     if (score != null) {
       scoresByVariant.set(key, score);
     }
@@ -203,9 +204,10 @@ function blendGroupPairwiseScores(
     value: ordinary,
     weight: weights.get(modelIndex)!,
   }));
+  const quantile = weightedQuantileFunction(distribution);
   const blended = new Map<number, number>();
   for (const { modelIndex, ordinary, percentile } of entries) {
-    const mapped = weightedQuantile(distribution, percentile / 100);
+    const mapped = quantile(percentile / 100);
     if (mapped == null) continue;
     blended.set(
       modelIndex,
@@ -251,9 +253,11 @@ function frontierScaledIndexes(
       value: frontier,
       weight: referenceWeights.get(modelIndex)!,
     }));
+    const indexRank = weightedQuantileRanker(standings);
+    const frontierQuantile = weightedQuantileFunction(frontierMeans);
     for (const { modelIndex, value, weight, frontier } of peers) {
-      const rank = weightedQuantileRank(standings, value);
-      const mapped = rank == null ? null : weightedQuantile(frontierMeans, rank / 100);
+      const rank = indexRank(value);
+      const mapped = rank == null ? null : frontierQuantile(rank / 100);
       if (mapped == null) continue;
       const modelKey = canonicalModelKey(models[modelIndex]!);
       const offsets = offsetsByModel.get(modelKey) ?? new Map<string, Offset[]>();

@@ -17,16 +17,6 @@ type FiniteWeightedValue = {
   weight: number;
 };
 
-/** Estimate an IQR-based standard-deviation-like spread with an explicit floor. */
-export function weightedRobustDeviation(
-  values: readonly WeightedValue[],
-  minimumDeviation: number,
-): number | null {
-  const q25 = weightedQuantile(values, 0.25);
-  const q75 = weightedQuantile(values, 0.75);
-  return q25 == null || q75 == null ? null : Math.max((q75 - q25) / 1.349, minimumDeviation);
-}
-
 /** Only number values count; unlike `asFiniteNumber`, a numeric string stays missing. */
 export function finiteNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
@@ -132,11 +122,9 @@ export function winsorizedMinMaxScorer(
   tailShare: number,
 ): (value: number | null) => number | null {
   const boundedTailShare = Math.min(0.5, clamp01(tailShare));
-  const lower = weightedQuantile(calibrationValues, direction === "lower" ? boundedTailShare : 0);
-  const upper = weightedQuantile(
-    calibrationValues,
-    direction === "higher" ? 1 - boundedTailShare : 1,
-  );
+  const quantile = weightedQuantileFunction(calibrationValues);
+  const lower = quantile(direction === "lower" ? boundedTailShare : 0);
+  const upper = quantile(direction === "higher" ? 1 - boundedTailShare : 1);
   return (value) => {
     if (lower == null || upper == null || value == null || !Number.isFinite(value)) {
       return null;
@@ -178,16 +166,6 @@ export function weightedMeanOfFinite(parts: WeightedValue[]): number | null {
     return null;
   }
   return finiteParts.reduce((sum, part) => sum + part.value * part.weight, 0) / totalWeight;
-}
-
-export function weightedFinitePartCount(parts: WeightedValue[]): number {
-  return parts.filter(
-    (part) =>
-      part.value != null &&
-      Number.isFinite(part.value) &&
-      Number.isFinite(part.weight) &&
-      part.weight > 0,
-  ).length;
 }
 
 /** Convert unequal positive weights into the equivalent count of equally weighted observations. */

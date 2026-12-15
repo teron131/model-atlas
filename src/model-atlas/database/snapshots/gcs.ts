@@ -195,7 +195,7 @@ export class SnapshotStorage {
     }
     const leaderboardJson = JSON.stringify(payload);
     try {
-      parseSnapshotPayload(Buffer.from(leaderboardJson));
+      parseSnapshotPayload(leaderboardJson);
     } catch (error) {
       // A payload its own readers reject would fail every display read and the next refresh's restore.
       throw new Error("Refusing to publish a Model Atlas snapshot that readers would reject", {

@@ -17,7 +17,7 @@ import timelineCalculation from "../../docs/timeline/calculation.md";
 import timeline from "../../docs/timeline/overview.md";
 import { readRevalidatedPayload } from "../../src/model-atlas/database/runtime-snapshot";
 import { NavigationLink } from "../shared/NavigationLink";
-import { CATALOG_VERSIONS, fillVersionMarkers } from "./catalog-markers";
+import { CATALOG_VERSIONS, fillVersionMarkers, hasVersionMarkers } from "./catalog-markers";
 import {
   documentGroup,
   documentHref,
@@ -32,7 +32,7 @@ import { ScoreText } from "./ScoreText";
 
 import styles from "./methodology.module.css";
 
-// The snapshot read sets this page's regeneration interval.
+// Only documents quoting a served version depend on the snapshot's regeneration interval.
 const VERSION_REVALIDATE_SECONDS = 3600;
 
 const DOCUMENT_CONTENT = {
@@ -59,7 +59,9 @@ const documentTitles = Object.fromEntries(
 
 export async function DocumentPage({ document }: { document: DocumentSlug }) {
   const { markdown, hash } = DOCUMENT_CONTENT[document];
-  const versions = { ...CATALOG_VERSIONS, ...(await servedVersions()) };
+  const content = hasVersionMarkers(markdown)
+    ? fillVersionMarkers(markdown, { ...CATALOG_VERSIONS, ...(await servedVersions()) })
+    : markdown;
   const outline = tableOfContents(markdown);
   const parent = documentGroup(document);
   const sequence = DOCUMENTS.filter((item) => item.slug === parent || item.parent === parent);
@@ -70,7 +72,7 @@ export async function DocumentPage({ document }: { document: DocumentSlug }) {
   return (
     <DocumentShell activeDocument={document} outline={outline} titles={documentTitles}>
       <article className={styles.article} data-document-hash={hash}>
-        <MarkdownDocument markdown={fillVersionMarkers(markdown, versions)} document={document} />
+        <MarkdownDocument markdown={content} document={document} />
         {previous || next ? (
           <nav className={styles.pageSequence} aria-label="Reading order">
             {previous ? (

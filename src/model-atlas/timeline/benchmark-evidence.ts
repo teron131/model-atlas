@@ -20,6 +20,7 @@ type TimelineRow = {
   benchmarks: Record<string, number>;
 };
 
+const MIN_COMPONENT_INPUTS = 3;
 const cache = new WeakMap<HistoricalDataset, Map<string, ReturnType<typeof buildEvidence>>>();
 
 /** Both capabilities share diagnostic cells; immutable releases and parameter sets define the cache boundary. */
@@ -68,17 +69,16 @@ function buildEvidence(data: HistoricalDataset, parameters: TimelineParameters) 
             b.weights.agentic * task.weights.agentic > 0),
       )
       .sort((a, b) => a.id.localeCompare(b.id));
-    const contexts = new Map<string, ReturnType<typeof prepareImputation>>();
-    const relatedInputs = (row: TimelineRow) => related.filter((b) => row.benchmarks[b.id] != null);
-    const basketKey = (inputs: readonly HistoricalBenchmark[]) => inputs.map((b) => b.id).join("|");
-    // Only rows missing the target ask a predictor, and a task-context predictor only serves rows with its exact input basket.
+    const observed = rows.filter((row) => Number.isFinite(row.benchmarks[task.id]));
     const queryRows = rows.filter((row) => !raw.has(row.id + "|" + task.id));
-    const queryRowsByBasket = new Map<string, TimelineRow[]>();
+    const baskets = new Map<string, { inputs: HistoricalBenchmark[]; rows: TimelineRow[] }>();
     for (const row of queryRows) {
-      const key = basketKey(relatedInputs(row));
-      const basketRows = queryRowsByBasket.get(key);
-      if (basketRows) basketRows.push(row);
-      else queryRowsByBasket.set(key, [row]);
+      const inputs = related.filter((b) => row.benchmarks[b.id] != null);
+      if (inputs.length < MIN_COMPONENT_INPUTS) continue;
+      const key = inputs.map((b) => b.id).join("|");
+      const basket = baskets.get(key);
+      if (basket) basket.rows.push(row);
+      else baskets.set(key, { inputs, rows: [row] });
     }
     const indexContexts = indexes
       .filter(
@@ -87,10 +87,32 @@ function buildEvidence(data: HistoricalDataset, parameters: TimelineParameters) 
           index.weights.agentic * task.weights.agentic > 0,
       )
       .map((index) => {
-        const predictor = prepareImputation(rows, task, [index], parameters, "index", queryRows);
+        const predictor = prepareImputation(
+          observed,
+          task,
+          [index],
+          parameters,
+          "index",
+          queryRows,
+        );
         predictors.push(predictor.details);
         return predictor;
       });
+    const contexts = new Map<TimelineRow, ReturnType<typeof prepareImputation>>();
+    for (const basket of baskets.values()) {
+      const context = prepareImputation(
+        observed,
+        task,
+        basket.inputs,
+        parameters,
+        "components",
+        basket.rows,
+      );
+      if (context.details.models > 0) predictors.push(context.details);
+      if (context.details.accepted) {
+        for (const row of basket.rows) contexts.set(row, context);
+      }
+    }
     for (const row of rows) {
       const observation = raw.get(row.id + "|" + task.id);
       if (observation) {
@@ -106,35 +128,15 @@ function buildEvidence(data: HistoricalDataset, parameters: TimelineParameters) 
         });
         continue;
       }
-      const inputs = relatedInputs(row);
-      const key = basketKey(inputs);
-      let context = contexts.get(key);
-      if (!context && inputs.length >= 3) {
-        context = prepareImputation(
-          rows,
-          task,
-          inputs,
-          parameters,
-          "components",
-          queryRowsByBasket.get(key)!,
-        );
-        contexts.set(key, context);
-        if (context.details.models > 0) predictors.push(context.details);
-      }
-      const candidates = [context, ...indexContexts].flatMap((predictor) => {
-        const prediction = predictor?.predict(row);
-        return prediction && isInformativeValue(task, prediction.value, parameters)
-          ? [{ ...prediction, predictor: predictor! }]
-          : [];
-      });
-      // Task context takes precedence; correlated index versions are alternatives rather than independent votes.
-      const best = candidates.sort(
-        (a, b) =>
-          Number(a.predictor.details.kind === "index") -
-            Number(b.predictor.details.kind === "index") ||
-          b.evidenceFactor - a.evidenceFactor ||
-          a.predictor.details.id.localeCompare(b.predictor.details.id),
-      )[0];
+      // Correlated index versions compete for one fallback when the task context gives no usable prediction.
+      const best =
+        contexts.get(row)?.predict(row) ??
+        indexContexts
+          .flatMap((index) => index.predict(row) ?? [])
+          .sort(
+            (a, b) =>
+              b.evidenceFactor - a.evidenceFactor || a.details.id.localeCompare(b.details.id),
+          )[0];
       if (best)
         cells.push({
           modelId: row.id,
@@ -143,8 +145,8 @@ function buildEvidence(data: HistoricalDataset, parameters: TimelineParameters) 
           observed: false,
           confidence: best.evidenceFactor,
           informative: true,
-          inputs: best.predictor.details.inputs,
-          viaIndex: best.predictor.details.kind === "index",
+          inputs: best.details.inputs,
+          viaIndex: best.details.kind === "index",
         });
     }
   }
@@ -153,29 +155,75 @@ function buildEvidence(data: HistoricalDataset, parameters: TimelineParameters) 
 
 /** Each donor observes the target and every requested input; unavailable versions never silently change its basket. Only `queryRows` are projected, so `predict` answers null for any other row. */
 function prepareImputation(
-  rows: TimelineRow[],
+  observed: TimelineRow[],
   target: HistoricalBenchmark,
   inputs: HistoricalBenchmark[],
   parameters: TimelineParameters,
   kind: TimelinePredictor["kind"],
   queryRows: TimelineRow[],
 ) {
-  const definitions = [target, ...inputs];
-  const donors = rows.filter((row) =>
-    definitions.every((b) => Number.isFinite(row.benchmarks[b.id])),
+  const donors = observed.filter((row) =>
+    inputs.every((b) => Number.isFinite(row.benchmarks[b.id])),
   );
-  const ranges = new Map(
-    inputs.map((b) => {
-      const values = donors.map((row) => row.benchmarks[b.id]!);
-      return [b.id, { min: Math.min(...values), max: Math.max(...values) }] as const;
-    }),
+  const result = fitPredictor(
+    donors,
+    target,
+    inputs,
+    parameters.minModels,
+    kind === "index" ? 1 : MIN_COMPONENT_INPUTS,
+    queryRows,
   );
+  const diagnostic = result?.imputationDiagnosticsByKey.get(target.id);
+  const inputIds = inputs.map((b) => b.id);
+  const details: TimelinePredictor = {
+    id: `${target.id}|${inputIds.join("|")}`,
+    inputs: inputIds,
+    target: target.id,
+    kind,
+    models: diagnostic?.distinctModelCount ?? 0,
+    error: diagnostic?.normalizedMedianAbsoluteError ?? null,
+    baselineError: diagnostic?.normalizedBaselineMedianAbsoluteError ?? null,
+    accepted:
+      diagnostic?.imputationAllowed === true &&
+      diagnostic.distinctModelCount >= parameters.minModels &&
+      diagnostic.normalizedMedianAbsoluteError != null &&
+      diagnostic.normalizedMedianAbsoluteError <= parameters.maxError &&
+      diagnostic.normalizedBaselineMedianAbsoluteError != null &&
+      diagnostic.normalizedMedianAbsoluteError <
+        diagnostic.normalizedBaselineMedianAbsoluteError - 1e-9,
+  };
+  return {
+    details,
+    predict(row: TimelineRow) {
+      if (!details.accepted) return null;
+      const value = result?.imputationByModel.get(row)?.get(target.id);
+      const evidenceFactor = result?.imputationFactorsByModel.get(row)?.get(target.id);
+      if (value == null || evidenceFactor == null || evidenceFactor <= 0) return null;
+      return isInformativeValue(target, value, parameters)
+        ? { value, evidenceFactor, details }
+        : null;
+    },
+  };
+}
+
+function fitPredictor(
+  donors: TimelineRow[],
+  target: HistoricalBenchmark,
+  inputs: HistoricalBenchmark[],
+  minModels: number,
+  minimumEvidenceValues: number,
+  queryRows: TimelineRow[],
+) {
+  if (donors.length < minModels) return null;
   const targets = calibrationObservations(donors, (row) => row.benchmarks[target.id]!);
   const targetValues = targets.map((row) => row.value);
-  const usable =
-    inputs.length > 0 &&
-    distinctModelCount(targets) >= parameters.minModels &&
-    Math.max(...targetValues) > Math.min(...targetValues);
+  if (
+    distinctModelCount(targets) < minModels ||
+    Math.max(...targetValues) === Math.min(...targetValues)
+  )
+    return null;
+
+  const definitions = [target, ...inputs];
   const intelligenceKeys = definitions.filter((b) => b.weights.intelligence > 0).map((b) => b.id);
   const agenticKeys = definitions.filter((b) => b.weights.agentic > 0).map((b) => b.id);
   const config = {
@@ -195,46 +243,17 @@ function prepareImputation(
       ]),
     ),
   };
-  const result = usable
-    ? prepareBenchmarkImputation(donors, config, [target.id], kind === "index" ? 1 : 3, queryRows)
-    : null;
-  const diagnostic = result?.imputationDiagnosticsByKey.get(target.id);
-  const details: TimelinePredictor = {
-    id: `${target.id}|${inputs.map((b) => b.id).join("|")}`,
-    inputs: inputs.map((b) => b.id),
-    target: target.id,
-    kind,
-    models: diagnostic?.distinctModelCount ?? 0,
-    error: diagnostic?.normalizedMedianAbsoluteError ?? null,
-    baselineError: diagnostic?.normalizedBaselineMedianAbsoluteError ?? null,
-    accepted:
-      diagnostic?.imputationAllowed === true &&
-      diagnostic.distinctModelCount >= parameters.minModels &&
-      diagnostic.normalizedMedianAbsoluteError != null &&
-      diagnostic.normalizedMedianAbsoluteError <= parameters.maxError &&
-      diagnostic.normalizedBaselineMedianAbsoluteError != null &&
-      diagnostic.normalizedMedianAbsoluteError <
-        diagnostic.normalizedBaselineMedianAbsoluteError - 1e-9,
-  };
-  return {
-    details,
-    predict(row: TimelineRow) {
-      if (
-        !details.accepted ||
-        inputs.some((b) => {
-          const value = row.benchmarks[b.id];
-          const range = ranges.get(b.id)!;
-          return value == null || value < range.min || value > range.max;
-        })
-      )
-        return null;
-      const value = result?.imputationByModel.get(row)?.get(target.id);
-      const evidenceFactor = result?.imputationFactorsByModel.get(row)?.get(target.id);
-      return value == null || evidenceFactor == null || evidenceFactor <= 0
-        ? null
-        : { value, evidenceFactor };
-    },
-  };
+  const ranges = inputs.map(({ id }) => {
+    const values = donors.map((row) => row.benchmarks[id]!);
+    return { id, min: Math.min(...values), max: Math.max(...values) };
+  });
+  const inRange = queryRows.filter((row) =>
+    ranges.every(({ id, min, max }) => {
+      const value = row.benchmarks[id];
+      return value != null && value >= min && value <= max;
+    }),
+  );
+  return prepareBenchmarkImputation(donors, config, [target.id], minimumEvidenceValues, inRange);
 }
 
 /** Near-floor and near-ceiling scores stay measurements but are excluded from exact transfers: probability scores, and values under the archived `aa_intelligence_index` key read as percentages. */

@@ -154,13 +154,20 @@ export function resourceRatioBenchmarks(
   ];
 }
 
-/** Prepare the benchmark medians from every variant in the snapshot. Each call then reserves source shares across the displayed models and returns their ratios in display order. */
+const ratiosBySnapshot = new WeakMap<
+  ModelAtlasPayload,
+  (models: readonly ModelAtlasModel[]) => ResourceRatios[]
+>();
+
+/** Each immutable snapshot shares its full-population medians. Source shares and output order still depend on the displayed models. */
 export function prepareDisplayResourceRatios(payload: ModelAtlasPayload) {
+  const cached = ratiosBySnapshot.get(payload);
+  if (cached) return cached;
   const portfolio = payload.metadata.scoring.benchmark_portfolio;
   const references = byKind((kind) =>
     resourceRatioReferences(resourceRatioObservations(payload.models, portfolio, kind)),
   );
-  return (models: readonly ModelAtlasModel[]): ResourceRatios[] => {
+  const ratiosFor = (models: readonly ModelAtlasModel[]): ResourceRatios[] => {
     const observations = byKind((kind) =>
       groupBy(resourceRatioObservations(models, portfolio, kind), (row) => row.model),
     );
@@ -175,6 +182,8 @@ export function prepareDisplayResourceRatios(payload: ModelAtlasPayload) {
       }),
     );
   };
+  ratiosBySnapshot.set(payload, ratiosFor);
+  return ratiosFor;
 }
 
 const ESTIMATE_METRICS = {

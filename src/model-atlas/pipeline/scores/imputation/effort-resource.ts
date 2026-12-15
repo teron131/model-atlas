@@ -41,13 +41,7 @@ type PairedBenchmark = {
   sourceAmount: number;
 };
 
-type ValidatedEffortRatio = {
-  evidenceFactor: number;
-  kind: TaskResourceKind;
-  logRatio: number;
-  source: IndexedVariant;
-  targetIndex: number;
-};
+type ValidatedEffortRatio = { evidenceFactor: number; logRatio: number };
 
 /** A missing task amount takes the broader estimate built on other models' ratio for the same benchmark first, then the validated ratio from the model's nearest effort; observed amounts are never replaced. */
 export function prepareEffortResourceImputation(
@@ -65,32 +59,34 @@ export function prepareEffortResourceImputation(
     const key = canonicalModelKey(model);
     variantsByModel.set(key, [...(variantsByModel.get(key) ?? []), { index, model }]);
   }
-  const ratios = kinds.flatMap((kind) =>
-    validatedEffortRatios(models, variantsByModel, scoringConfig, kind),
-  );
-
-  const broaderEstimators = new Map(
-    kinds.map((kind) => [kind, prepareBroaderResourceEstimator(models, scoringConfig, kind)]),
-  );
+  const estimators = kinds.map((kind) => ({
+    kind,
+    broader: prepareBroaderResourceEstimator(models, scoringConfig, kind),
+    own: prepareOwnRatioEstimator(models, scoringConfig, kind),
+  }));
   const byVariant = new Map<
     string,
     Map<string, Partial<Record<TaskResourceKind, ImputedTaskResource>>>
   >();
   for (const [targetIndex, target] of models.entries()) {
+    const variants = variantsByModel.get(canonicalModelKey(target)) ?? [];
     const targetEffortRank = reasoningEffortRank(target.reasoning_effort);
-    const effortDistance = ({ model }: IndexedVariant) =>
-      Math.abs(reasoningEffortRank(model.reasoning_effort) - targetEffortRank);
-    const targetRatios = ratios
-      .filter((ratio) => ratio.targetIndex === targetIndex)
-      .sort(
-        (left, right) =>
-          effortDistance(left.source) - effortDistance(right.source) ||
-          right.evidenceFactor - left.evidenceFactor ||
-          left.source.index - right.source.index,
-      );
-    const references = (variantsByModel.get(canonicalModelKey(target)) ?? [])
+    const references = variants
       .filter(({ index }) => index !== targetIndex)
-      .sort((left, right) => effortDistance(left) - effortDistance(right));
+      .map(({ index, model }) => ({
+        index,
+        model,
+        distance: Math.abs(reasoningEffortRank(model.reasoning_effort) - targetEffortRank),
+      }))
+      .sort((left, right) => left.distance - right.distance);
+    if (!references.length) continue;
+    // Only efforts with a known rank entered the pairwise validation population.
+    const canUseOwnRatio = variants.some(({ index }) => index === targetIndex);
+    const targetEstimators = estimators.map(({ kind, broader, own }) => ({
+      kind,
+      broader,
+      fallback: canUseOwnRatio ? own(targetIndex, references) : null,
+    }));
     const estimates = new Map<string, Partial<Record<TaskResourceKind, ImputedTaskResource>>>();
     const targetKeys = Object.entries(scoringConfig.benchmarkPortfolio)
       .filter(
@@ -99,30 +95,16 @@ export function prepareEffortResourceImputation(
           benchmarkQualityEvidence(target, key, scoringPreparation) != null,
       )
       .map(([key]) => key);
-    const broaderEstimate = (key: string, kind: TaskResourceKind) => {
-      for (const reference of references) {
-        const estimate = broaderEstimators.get(kind)!(target, reference.model, key);
-        if (estimate != null) return estimate;
-      }
-      return null;
-    };
-    const ownRatioEstimate = (key: string, kind: TaskResourceKind): ImputedTaskResource | null => {
-      for (const ratio of targetRatios) {
-        if (ratio.kind !== kind) continue;
-        const sourceAmount = directTaskResource(ratio.source.model, key, scoringConfig, kind);
-        const amount =
-          sourceAmount == null
-            ? null
-            : positiveFiniteNumber(sourceAmount * Math.exp(ratio.logRatio));
-        if (amount != null) return { amount, evidenceFactor: ratio.evidenceFactor };
-      }
-      return null;
-    };
     for (const key of targetKeys) {
-      for (const kind of kinds) {
+      for (const { kind, broader, fallback } of targetEstimators) {
         if (directTaskResource(target, key, scoringConfig, kind) != null) continue;
         // Other models' ratio comes first: how much more a higher effort uses depends more on the benchmark than on the model, and its last step still moves toward the model's own ratios; held-out amounts and Speed and Value both come out closer this way.
-        const estimate = broaderEstimate(key, kind) ?? ownRatioEstimate(key, kind);
+        let estimate = null;
+        for (const reference of references) {
+          estimate = broader(target, reference.model, key);
+          if (estimate != null) break;
+        }
+        estimate ??= fallback?.(key);
         if (estimate != null) estimates.set(key, { ...estimates.get(key), [kind]: estimate });
       }
     }
@@ -133,50 +115,57 @@ export function prepareEffortResourceImputation(
   return { byVariant };
 }
 
-/** Validate every ordered pair of one model's efforts for one resource kind. */
-function validatedEffortRatios(
+/** Validate an effort pair only when its source can supply a missing amount the broader estimator could not predict. */
+function prepareOwnRatioEstimator(
   models: readonly ModelAtlasCandidate[],
-  variantsByModel: ReadonlyMap<string, readonly IndexedVariant[]>,
   scoringConfig: ScoringConfig,
   kind: TaskResourceKind,
-): ValidatedEffortRatio[] {
+) {
   const populations = resourceImputationKeys(scoringConfig, kind).map((key) => ({
     qualities: models.map((model) => benchmarkValue(model, key)),
     amounts: models.map((model) => directTaskResource(model, key, scoringConfig, kind)),
   }));
-  const ratios: ValidatedEffortRatio[] = [];
-  for (const variants of variantsByModel.values()) {
-    for (const target of variants) {
-      // The scoring population leaves out only the target, so one scorer per benchmark serves every reference effort.
-      const scorers = new Map<ResourcePopulation, (logResource: number) => number | null>();
-      const scoreTarget = (population: ResourcePopulation, amount: number) => {
-        let scorer = scorers.get(population);
-        if (scorer == null) {
-          scorer = heldOutResourceScorer(
-            models,
-            population.qualities,
-            population.amounts.map((value) => (value == null ? null : Math.log(value))),
-            target.index,
-          );
-          scorers.set(population, scorer);
-        }
-        return scorer(Math.log(amount));
-      };
-      for (const source of variants) {
-        if (source === target) {
-          continue;
-        }
-        const ratio = validatedEffortRatio(
-          pairedBenchmarks(populations, target.index, source.index),
-          scoreTarget,
+  return (targetIndex: number, references: readonly (IndexedVariant & { distance: number })[]) => {
+    const ratios = new Map<number, ValidatedEffortRatio | null>();
+    // The scoring population leaves out only the target, so one scorer per benchmark serves every reference effort.
+    const scorers = new Map<ResourcePopulation, (logResource: number) => number | null>();
+    const scoreTarget = (population: ResourcePopulation, amount: number) => {
+      let scorer = scorers.get(population);
+      if (scorer == null) {
+        scorer = heldOutResourceScorer(
+          models,
+          population.qualities,
+          population.amounts.map((value) => (value == null ? null : Math.log(value))),
+          targetIndex,
         );
-        if (ratio != null) {
-          ratios.push({ ...ratio, kind, source, targetIndex: target.index });
-        }
+        scorers.set(population, scorer);
       }
-    }
-  }
-  return ratios;
+      return scorer(Math.log(amount));
+    };
+    return (key: string): ImputedTaskResource | null => {
+      let best: ImputedTaskResource | null = null;
+      let nearest = Infinity;
+      for (const { index, model, distance } of references) {
+        if (distance > nearest) break;
+        const sourceAmount = directTaskResource(model, key, scoringConfig, kind);
+        if (sourceAmount == null) continue;
+        let ratio = ratios.get(index);
+        if (ratio === undefined) {
+          ratio = validatedEffortRatio(
+            pairedBenchmarks(populations, targetIndex, index),
+            scoreTarget,
+          );
+          ratios.set(index, ratio);
+        }
+        if (ratio == null || (best && ratio.evidenceFactor <= best.evidenceFactor)) continue;
+        const amount = positiveFiniteNumber(sourceAmount * Math.exp(ratio.logRatio));
+        if (amount == null) continue;
+        best = { amount, evidenceFactor: ratio.evidenceFactor };
+        nearest = distance;
+      }
+      return best;
+    };
+  };
 }
 
 function pairedBenchmarks(
@@ -199,7 +188,7 @@ function pairedBenchmarks(
 function validatedEffortRatio(
   paired: readonly PairedBenchmark[],
   scoreTarget: (population: ResourcePopulation, amount: number) => number | null,
-): Pick<ValidatedEffortRatio, "evidenceFactor" | "logRatio"> | null {
+): ValidatedEffortRatio | null {
   if (paired.length < MIN_PAIRED_BENCHMARKS) return null;
   // Amounts are positive, so every log ratio is finite and each held-out median has at least two values.
   const logRatios = paired.map(({ targetAmount, sourceAmount }) =>

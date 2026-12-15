@@ -86,9 +86,7 @@ const indexKeyByResourceSource = new Map(
   }),
 );
 
-/** One snapshot's reference medians and the two row displays measured against them, each display shaped when first read. */
 type RowDisplays = {
-  ratiosFor: ReturnType<typeof prepareDisplayResourceRatios>;
   models?: TableRow[];
   variants?: TableRow[];
 };
@@ -108,25 +106,19 @@ export function leaderboardRows(
   if (payload == null) return [];
   let displays = rowDisplaysByPayload.get(payload);
   if (displays == null) {
-    displays = {
-      ratiosFor: prepareDisplayResourceRatios(payload),
-    };
+    displays = {};
     rowDisplaysByPayload.set(payload, displays);
   }
   const display = showVariants ? "variants" : "models";
-  displays[display] ??= buildLeaderboardRows(payload, showVariants, displays.ratiosFor);
+  displays[display] ??= buildLeaderboardRows(payload, showVariants);
   return displays[display];
 }
 
-function buildLeaderboardRows(
-  payload: ModelAtlasPayload,
-  showVariants: boolean,
-  ratiosFor: ReturnType<typeof prepareDisplayResourceRatios>,
-): TableRow[] {
+function buildLeaderboardRows(payload: ModelAtlasPayload, showVariants: boolean): TableRow[] {
   const rows = scaledDisplayRows(
     modelsForVariantDisplay(payload.models, showVariants, payload.benchmark_observations),
   );
-  const ratios = ratiosFor(rows.map((row) => row.model));
+  const ratios = prepareDisplayResourceRatios(payload)(rows.map((row) => row.model));
   return rows.map((row, index) => ({ ...row, resourceRatios: ratios[index]! }));
 }
 

@@ -67,14 +67,10 @@ type PublicJsonPayload =
 
 type SerializedPublicJson = { body: string; etag: string };
 
+// Cache only the last requested origin for the dashboard, never a second body just for its validator.
 const serializedBySnapshot = new WeakMap<
   ModelAtlasPayload,
-  {
-    /** Each slice with site-relative URLs; its hash is the slice's validator whichever site origin is asked for. */
-    slices: Map<string, SerializedPublicJson>;
-    /** The dashboard feed's body with absolute icon URLs, for the site origin last asked for. */
-    dashboard?: { siteOrigin: string; body: string };
-  }
+  Map<string, { origin: string; response: SerializedPublicJson }>
 >();
 
 type ScoreJsonPayload = {
@@ -256,7 +252,7 @@ export async function publicJsonResponse(
 }
 
 /**
- * Serialize a slice once per snapshot object, so every request for that slice of that snapshot is answered from one body and validator; null when the snapshot holds no such model or benchmark.
+ * Reuse each slice's body and validator for the lifetime of the snapshot, rebuilding the dashboard body if its origin changes; null when the snapshot holds no such model or benchmark.
  *
  * The validator is a hash of the site-relative body, so it changes with the snapshot's data and with the slice's shape, and the same snapshot yields the same validator wherever it is asked for.
  * It stays valid for a body with absolute URLs because a validator only ever compares responses for one URL, whose host fixes the origin.
@@ -268,26 +264,36 @@ export function serializedPublicJson(
 ): SerializedPublicJson | null {
   let serialized = serializedBySnapshot.get(snapshot);
   if (!serialized) {
-    serialized = { slices: new Map() };
+    serialized = new Map();
     serializedBySnapshot.set(snapshot, serialized);
   }
   const sliceKey = JSON.stringify(slice);
-  let relative = serialized.slices.get(sliceKey);
-  if (!relative) {
-    const payload = publicJsonPayload(snapshot, slice);
+  const origin = slice.kind === "dashboard" ? siteOrigin : "";
+  const cached = serialized.get(sliceKey);
+  if (cached?.origin === origin) return cached.response;
+
+  let response: SerializedPublicJson;
+  if (slice.kind === "dashboard" && origin && !cached) {
+    // Only the first absolute response needs a relative copy for its origin-independent validator.
+    const dashboard = publicJsonPayload(snapshot, slice);
+    const etag = bodyEtag(JSON.stringify(dashboard));
+    const body = JSON.stringify({
+      ...dashboard,
+      models: dashboardModels(dashboard.models, origin),
+    });
+    response = { body, etag };
+  } else {
+    const payload = publicJsonPayload(snapshot, slice, origin);
     if (payload == null) return null;
     const body = JSON.stringify(payload);
-    relative = { body, etag: `W/"${createHash("sha256").update(body).digest("hex")}"` };
-    serialized.slices.set(sliceKey, relative);
+    response = { body, etag: cached?.response.etag ?? bodyEtag(body) };
   }
-  if (slice.kind !== "dashboard" || siteOrigin === "") return relative;
-  if (serialized.dashboard?.siteOrigin !== siteOrigin) {
-    serialized.dashboard = {
-      siteOrigin,
-      body: JSON.stringify(publicJsonPayload(snapshot, slice, siteOrigin)),
-    };
-  }
-  return { body: serialized.dashboard.body, etag: relative.etag };
+  serialized.set(sliceKey, { origin, response });
+  return response;
+}
+
+function bodyEtag(body: string): string {
+  return `W/"${createHash("sha256").update(body).digest("hex")}"`;
 }
 
 /**
@@ -312,23 +318,24 @@ export function publicJsonPayload(
 ): PublicJsonPayload | null {
   if (slice.kind === "benchmarks") return benchmarkIndexJsonPayload(payload);
   if (slice.kind === "benchmark") return benchmarkJsonPayload(payload, slice.key);
-  payload = {
-    ...payload,
-    models: payload.models.map((model) =>
-      slice.kind === "model" && model.id !== slice.id
-        ? model
-        : applyResourceEvidenceRequirements(model, payload.metadata.scoring.benchmark_portfolio),
-    ),
-  };
+  const portfolio = payload.metadata.scoring.benchmark_portfolio;
+  if (slice.kind === "model") {
+    const detail = modelJsonPayload(payload, slice.id);
+    if (!detail) return null;
+    return {
+      ...detail,
+      efforts: detail.efforts.map((model) => applyResourceEvidenceRequirements(model, portfolio)),
+    };
+  }
+  const models = payload.models.map((model) => applyResourceEvidenceRequirements(model, portfolio));
+  // The evidence gate changes displayed scores only. Keep the original snapshot for the shared resource medians.
+  if (slice.kind === "models") return coreJsonPayload(payload, slice.display, models);
+  const gated = { ...payload, models };
   switch (slice.kind) {
     case "scores":
-      return scoreJsonPayload(payload, slice.display);
-    case "models":
-      return coreJsonPayload(payload, slice.display);
-    case "model":
-      return modelJsonPayload(payload, slice.id);
+      return scoreJsonPayload(gated, slice.display);
     case "dashboard":
-      return dashboardJsonPayload(payload, siteOrigin);
+      return dashboardJsonPayload(gated, siteOrigin);
   }
 }
 
@@ -351,10 +358,7 @@ export function dashboardJsonPayload(
   const dashboard = {
     ...leaderboard,
     metadata,
-    models: leaderboard.models.map((model) => {
-      const iconPath = providerLogo(model.provider);
-      return iconPath ? { ...model, logo: `${siteOrigin}${iconPath}` } : model;
-    }),
+    models: dashboardModels(leaderboard.models, siteOrigin),
   };
   if (observations == null) return dashboard;
   return {
@@ -363,6 +367,13 @@ export function dashboardJsonPayload(
       Object.entries(observations).map(([key, rows]) => [key, rows.map(dashboardObservation)]),
     ),
   };
+}
+
+function dashboardModels(models: readonly ModelAtlasModel[], siteOrigin: string) {
+  return models.map((model) => {
+    const iconPath = providerLogo(model.provider);
+    return iconPath ? { ...model, logo: `${siteOrigin}${iconPath}` } : model;
+  });
 }
 
 /** The score slice is the default public ranking surface and exposes the four relative scores. */
@@ -395,9 +406,10 @@ export function scoreJsonPayload(
 export function coreJsonPayload(
   payload: ModelAtlasPayload,
   display: LeaderboardDisplay = "models",
+  displayModels = payload.models,
 ): CoreJsonPayload {
   const rows = rankRows(
-    modelsForVariantDisplay(payload.models, display === "variants", payload.benchmark_observations),
+    modelsForVariantDisplay(displayModels, display === "variants", payload.benchmark_observations),
   );
   const ratios = prepareDisplayResourceRatios(payload)(rows.map(({ model }) => model));
   return {

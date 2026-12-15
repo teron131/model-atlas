@@ -237,8 +237,8 @@ export async function decodeChangeHistory(
   return value;
 }
 
-export function parseSnapshotPayload(bytes: Buffer): ModelAtlasPayload {
-  const payload: unknown = JSON.parse(bytes.toString("utf8"));
+export function parseSnapshotPayload(json: string | Buffer): ModelAtlasPayload {
+  const payload: unknown = JSON.parse(json.toString());
   if (!isModelAtlasPayload(payload) || !Number.isSafeInteger(payload.fetched_at_epoch_seconds)) {
     throw new Error("GCS contains an invalid snapshot payload");
   }

@@ -4,12 +4,11 @@
 
 import { type ComponentProps, useDeferredValue, useMemo } from "react";
 
-import { modelsForVariantDisplay } from "../../src/model-atlas/stats/model-variants";
-import type { ModelAtlasModel, ModelAtlasPayload } from "../../src/model-atlas/stats/types";
+import type { ModelAtlasPayload } from "../../src/model-atlas/stats/types";
 import { ModelAtlasHeader } from "../shared/ModelAtlasHeader";
 import { DashboardLeaderboard } from "./DashboardLeaderboard";
 import { GlobalModelControls } from "./GlobalModelControls";
-import { type ChartData, chartData } from "./graphs/chart-data";
+import { type ChartData, prepareChartData } from "./graphs/chart-data";
 import { DuelsPanel } from "./graphs/duels/Panel";
 import { EffortPanel } from "./graphs/effort/Panel";
 import { ParetoPanel } from "./graphs/pareto/Panel";
@@ -27,6 +26,7 @@ import {
 } from "./shared/model-filters";
 import { signaturePopulation } from "./signature/models";
 import { ModelSearchButton, ModelSignature } from "./signature/ModelSignature";
+import { leaderboardRows } from "./table/leaderboard-rows";
 import { useUrlState } from "./use-url-state";
 
 import graphStyles from "./graphs/graphs.module.css";
@@ -46,33 +46,15 @@ export function Dashboard() {
   const showReasoningVariants = listsEfforts(efforts);
 
   const referenceModels = useMemo(() => payload?.models ?? [], [payload]);
-  // Listed efforts keep their own variants, while the best effort per model stands for every effort.
-  const displayPayload = useMemo(() => {
-    if (payload == null) {
-      return null;
-    }
-    const models = modelsForVariantDisplay(
-      payload.models,
-      showReasoningVariants,
-      payload.benchmark_observations,
-    );
-    return { ...payload, models: filterByEfforts(models, (model) => model, efforts) };
-  }, [payload, showReasoningVariants, efforts]);
   const providerChoices = useMemo(() => providerOptions(referenceModels), [referenceModels]);
   const isInitialLoading = payload == null && errorMessage == null;
-  const regions = useRegionPopulations(
-    displayPayload,
-    referenceModels,
-    filters,
-    showReasoningVariants,
-  );
-  // The charts read results from the leaderboard's rows, which are shaped once per snapshot, so they take the snapshot itself rather than its variant display.
+  const regions = useRegionPopulations(payload, filters);
+  // On refresh the charts take the new snapshot's results while the deferred filters and populations catch up.
+  const chartPayload = regions.payload == null ? null : payload;
+  const chartsFor = useMemo(() => chartPayload && prepareChartData(chartPayload), [chartPayload]);
   const charts = useMemo(
-    () =>
-      payload == null || regions.payload == null
-        ? null
-        : chartData(payload, regions.modelRows, regions.variantModels),
-    [payload, regions.payload, regions.modelRows, regions.variantModels],
+    () => chartsFor && chartsFor(regions.modelRows, regions.variantModels),
+    [chartsFor, regions.modelRows, regions.variantModels],
   );
 
   // The hero and the leaderboard keep their places while the payload arrives, so neither remounts when the rail and the analyses join them.
@@ -125,58 +107,39 @@ export function Dashboard() {
  * The populations the hero and the analyses draw, filtered from deferred copies of the payload and filters so typing never waits on them.
  * `payload` stays `null` until the deferred copy has the snapshot.
  */
-function useRegionPopulations(
-  displayPayload: ModelAtlasPayload | null,
-  referenceModels: ModelAtlasModel[],
-  filters: GlobalModelFilters,
-  showReasoningVariants: boolean,
-) {
-  const payload = useDeferredValue(displayPayload);
-  const reference = useDeferredValue(referenceModels);
+function useRegionPopulations(snapshot: ModelAtlasPayload | null, filters: GlobalModelFilters) {
+  const payload = useDeferredValue(snapshot);
+  const reference = useMemo(() => payload?.models ?? [], [payload]);
   const deferredFilters = useDeferredValue(filters);
-  const showVariants = useDeferredValue(showReasoningVariants);
+  const showVariants = listsEfforts(deferredFilters.efforts);
   const observedAt = payload?.fetched_at_epoch_seconds ?? null;
-  // The payload already holds the displayed variants, so filtering keeps the chosen variant display.
-  const models = useMemo(
-    () =>
-      filterByGlobalModelFilters(
-        payload?.models ?? [],
-        (model) => model,
-        deferredFilters,
-        observedAt,
-      ),
-    [payload, deferredFilters, observedAt],
-  );
-  // Pareto's evidence and Effort list every chosen effort's variant whatever the display shows, through the same filters.
-  const variantModels = useMemo(
-    () =>
-      showVariants
-        ? models
-        : filterByGlobalModelFilters(
-            filterByEfforts(
-              modelsForVariantDisplay(reference, true),
-              (model) => model,
-              deferredFilters.efforts,
-            ),
-            (model) => model,
-            deferredFilters,
-            observedAt,
-          ),
-    [showVariants, models, reference, deferredFilters, observedAt],
-  );
-  // Spectra and Duels plot one row per model whatever the display shows, as the leaderboard does with variants collapsed.
+  // Spectra and Duels always plot the leaderboard's best-effort rows, even when the table lists efforts.
   const modelRows = useMemo(
     () =>
-      showVariants
-        ? filterByGlobalModelFilters(
-            modelsForVariantDisplay(reference, false, payload?.benchmark_observations),
-            (model) => model,
-            deferredFilters,
-            observedAt,
-          )
-        : models,
-    [showVariants, models, reference, payload?.benchmark_observations, deferredFilters, observedAt],
+      filterByGlobalModelFilters(
+        leaderboardRows(payload, false),
+        (row) => row.model,
+        deferredFilters,
+        observedAt,
+      ).map((row) => row.model),
+    [payload, deferredFilters, observedAt],
   );
+  // Pareto's evidence and Effort always list the chosen variants, with the effort selection applied before the rank limit.
+  const variantModels = useMemo(
+    () =>
+      filterByGlobalModelFilters(
+        filterByEfforts(
+          leaderboardRows(payload, true),
+          (row) => row.model,
+          deferredFilters.efforts,
+        ),
+        (row) => row.model,
+        deferredFilters,
+        observedAt,
+      ).map((row) => row.model),
+    [payload, deferredFilters, observedAt],
+  );
+  const models = showVariants ? variantModels : modelRows;
   const signature = useMemo(
     () => signaturePopulation({ shownModels: models, referenceModels: reference, showVariants }),
     [models, reference, showVariants],

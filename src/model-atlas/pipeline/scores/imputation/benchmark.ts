@@ -1,8 +1,10 @@
 /** Benchmark imputation learns and validates contextual predictions from direct evidence while retaining separate evidence-factor and observation maps. */
 
 import {
+  type CalibrationObservation,
   calibrationObservations,
   distinctModelCount,
+  modelCalibrationWeights,
 } from "../../../benchmarks/calibration-population";
 import type { BenchmarkCapability } from "../../../benchmarks/factory";
 import { benchmarkAllocation, benchmarkValue } from "../../../benchmarks/registry";
@@ -17,13 +19,12 @@ import {
   linearScore,
   type MinMaxRange,
   minMaxRange,
-  weightedFinitePartCount,
   weightedMeanOfFinite,
   weightedMedianOfFinite,
   weightedQuantileFunction,
   weightedQuantileRanker,
 } from "../../../math-utils";
-import type { JsonObject } from "../../../runtime";
+import { groupBy, type JsonObject } from "../../../runtime";
 import { normalizedMetricValue, observedRangesByBenchmark } from "../quality-context";
 
 export type BenchmarkImputationByModel = ReadonlyMap<JsonObject, ReadonlyMap<string, number>>;
@@ -72,8 +73,6 @@ const MIN_IMPUTATION_EVIDENCE_VALUES = 3;
 const MIN_IMPUTATION_REFERENCE_MODELS = 3;
 const MIN_IMPUTATION_VALIDATION_MODELS = 4;
 const IMPUTATION_CAPABILITIES = ["intelligence", "agentic"] as const;
-
-type ImputationCapability = (typeof IMPUTATION_CAPABILITIES)[number];
 
 /** Resolve prepared benchmark values after candidate and public-model projection replace row identity. */
 export function benchmarkImputationValues(
@@ -141,54 +140,62 @@ export function benchmarkQualityEvidence(
     : { evidenceFactor: clamp01(evidenceFactor), value };
 }
 
-type CapabilityBenchmarkContext = {
-  benchmarkKeys: readonly string[];
-  benchmarkWeights: ReadonlyMap<string, number>;
+type CapabilityBenchmarkContext = readonly { key: string; weight: number }[];
+
+type BenchmarkRanges = ReadonlyMap<string, MinMaxRange | null>;
+
+type ObservedContext = {
+  values: { key: string; weight: number; value: number }[];
+  support: number;
+  fullScore?: number | null;
 };
 
-type CapabilityContexts = Record<ImputationCapability, CapabilityBenchmarkContext>;
-
-function observedEvidenceSupport(
-  model: JsonObject,
-  benchmarkKeys: readonly string[],
-  benchmarkWeights: ReadonlyMap<string, number>,
-  excludedBenchmarkKey: string | null,
-): number {
-  let observedWeight = 0;
-  let possibleWeight = 0;
-  for (const key of benchmarkKeys) {
-    if (key === excludedBenchmarkKey) {
-      continue;
-    }
-    const weight = benchmarkWeights.get(key) ?? 0;
-    if (!(weight > 0)) {
-      continue;
-    }
-    possibleWeight += weight;
-    if (benchmarkValue(model, key) != null) {
+/** Reuse each model's observations for one target. A holdout that moves a normalization bound needs a fresh score on those same inputs. */
+function prepareContext(
+  context: CapabilityBenchmarkContext,
+  targetKey: string,
+  fullRanges: BenchmarkRanges,
+  minimumEvidenceValues: number,
+) {
+  const inputs = context.filter(({ key }) => key !== targetKey);
+  const possibleWeight = inputs.reduce((sum, { weight }) => sum + weight, 0);
+  const rows = new Map<JsonObject, ObservedContext>();
+  const observed = (model: JsonObject): ObservedContext => {
+    const existing = rows.get(model);
+    if (existing) return existing;
+    const values = [];
+    let observedWeight = 0;
+    for (const { key, weight } of inputs) {
+      const value = benchmarkValue(model, key);
+      if (value == null) continue;
+      values.push({ key, weight, value });
       observedWeight += weight;
     }
-  }
-  return possibleWeight > 0 ? observedWeight / possibleWeight : 0;
-}
-
-function observedNormalizedEvidenceScore(
-  model: JsonObject,
-  benchmarkKeys: readonly string[],
-  benchmarkWeights: ReadonlyMap<string, number>,
-  excludedBenchmarkKey: string | null,
-  rangesByKey: ReadonlyMap<string, MinMaxRange | null>,
-  minimumEvidenceValues = MIN_IMPUTATION_EVIDENCE_VALUES,
-): number | null {
-  const parts = benchmarkKeys
-    .filter((key) => key !== excludedBenchmarkKey)
-    .map((key) => ({
-      value: normalizedMetricValue(rangesByKey, key, benchmarkValue(model, key)),
-      weight: benchmarkWeights.get(key) ?? 0,
-    }));
-  return weightedFinitePartCount(parts) >= minimumEvidenceValues
-    ? weightedMeanOfFinite(parts)
-    : null;
+    const row = { values, support: possibleWeight > 0 ? observedWeight / possibleWeight : 0 };
+    rows.set(model, row);
+    return row;
+  };
+  return {
+    support: (model: JsonObject) => observed(model).support,
+    score(model: JsonObject, ranges: BenchmarkRanges) {
+      const row = observed(model);
+      if (ranges === fullRanges && row.fullScore !== undefined) return row.fullScore;
+      let count = 0;
+      let weightedSum = 0;
+      let totalWeight = 0;
+      for (const { key, weight, value } of row.values) {
+        const normalized = normalizedMetricValue(ranges, key, value);
+        if (normalized == null || !Number.isFinite(normalized)) continue;
+        count++;
+        weightedSum += normalized * weight;
+        totalWeight += weight;
+      }
+      const score =
+        count >= minimumEvidenceValues && totalWeight > 0 ? weightedSum / totalWeight : null;
+      if (ranges === fullRanges) row.fullScore = score;
+      return score;
+    },
+  };
 }
 
 /** Keep displayed predictors available in both capabilities independently of their direct scoring participation. */
@@ -205,15 +212,10 @@ function capabilityBenchmarkContext(
       ? scoringConfig.intelligenceBenchmarkDisplayKeys
       : scoringConfig.agenticBenchmarkDisplayKeys;
   const benchmarkKeys = [...new Set([...displayKeys, ...selectedKeys])];
-  return {
-    benchmarkKeys,
-    benchmarkWeights: new Map(
-      benchmarkKeys.map(
-        (key) =>
-          [key, benchmarkAllocation(key, capability, scoringConfig.benchmarkPortfolio)] as const,
-      ),
-    ),
-  };
+  return benchmarkKeys.flatMap((key) => {
+    const weight = benchmarkAllocation(key, capability, scoringConfig.benchmarkPortfolio);
+    return weight > 0 && Number.isFinite(weight) ? [{ key, weight }] : [];
+  });
 }
 
 function imputationEvidenceFactor(diagnostic: BenchmarkImputationDiagnostic): number {
@@ -229,45 +231,39 @@ type ContextualPrediction = {
   value: number;
 };
 
+type TargetDistribution = {
+  observations: readonly CalibrationObservation<JsonObject>[];
+  quantile: (fraction: number) => number | null;
+};
+
 /** Build one capability-specific predictor from observed context and target values only. */
 function buildCapabilityPredictor(
-  population: TrainingPopulation,
-  targetBenchmarkKey: string,
-  capability: ImputationCapability,
-  { benchmarkKeys, benchmarkWeights }: CapabilityBenchmarkContext,
+  target: TargetDistribution,
+  ranges: BenchmarkRanges,
+  context: ReturnType<typeof prepareContext>,
 ): ((model: JsonObject) => ContextualPrediction | null) | null {
-  const referenceContextScores = calibrationObservations(population.models, (model) =>
-    benchmarkValue(model, targetBenchmarkKey) == null
-      ? null
-      : population.contextScore(model, capability, targetBenchmarkKey),
-  );
-  const targetObservations = referenceContextScores.map((observation) => ({
-    ...observation,
-    value: benchmarkValue(observation.item, targetBenchmarkKey) as number,
-  }));
-  if (distinctModelCount(referenceContextScores) < MIN_IMPUTATION_REFERENCE_MODELS) {
-    return null;
-  }
-  const contextRank = weightedQuantileRanker(referenceContextScores);
-  const targetQuantile = weightedQuantileFunction(targetObservations);
-  return (model) => {
-    const contextScore = population.contextScore(model, capability, targetBenchmarkKey);
-    if (contextScore == null) {
-      return null;
+  const pairs = [];
+  for (const { modelKey, item, value, weight } of target.observations) {
+    const score = context.score(item, ranges);
+    if (score != null && Number.isFinite(score)) {
+      pairs.push({ modelKey, value: score, target: value, weight });
     }
-    const percentile = contextRank(contextScore);
+  }
+  if (distinctModelCount(pairs) < MIN_IMPUTATION_REFERENCE_MODELS) return null;
+  let targetQuantile = target.quantile;
+  // Missing context can drop just one effort, so redistribute that model's weight over its remaining pairs.
+  if (pairs.length !== target.observations.length) {
+    const weights = modelCalibrationWeights(pairs.map((pair) => pair.modelKey));
+    for (const [index, pair] of pairs.entries()) pair.weight = weights[index]!;
+    targetQuantile = weightedQuantileFunction(
+      pairs.map(({ target, weight }) => ({ value: target, weight })),
+    );
+  }
+  const contextRank = weightedQuantileRanker(pairs);
+  return (model) => {
+    const percentile = contextRank(context.score(model, ranges));
     const value = percentile == null ? null : targetQuantile(percentile / 100);
-    return value == null
-      ? null
-      : {
-          contextSupport: observedEvidenceSupport(
-            model,
-            benchmarkKeys,
-            benchmarkWeights,
-            targetBenchmarkKey,
-          ),
-          value,
-        };
+    return value == null ? null : { contextSupport: context.support(model), value };
   };
 }
 
@@ -276,41 +272,22 @@ type WeightedBenchmarkPredictor = {
   weight: number;
 };
 
-type ContextScore = (
-  model: JsonObject,
-  capability: ImputationCapability,
-  targetBenchmarkKey: string,
-) => number | null;
+type WeightedContext = { context: ReturnType<typeof prepareContext>; weight: number };
 
-/** Training models with their normalization anchors and the context score each model takes against them. */
-type TrainingPopulation = {
-  models: JsonObject[];
-  rangesByKey: ReadonlyMap<string, MinMaxRange | null>;
-  contextScore: ContextScore;
-};
-
-function buildWeightedPredictors(
-  population: TrainingPopulation,
-  targetBenchmarkKey: string,
-  scoringConfig: ScoringConfig,
-  capabilityContexts: CapabilityContexts,
-): WeightedBenchmarkPredictor[] {
-  const portfolioEntry = scoringConfig.benchmarkPortfolio[targetBenchmarkKey];
-  if (portfolioEntry == null) {
-    return [];
-  }
-  return IMPUTATION_CAPABILITIES.map((capability) => ({
-    predict:
-      portfolioEntry.dimensionLoadings[capability] > 0
-        ? buildCapabilityPredictor(
-            population,
-            targetBenchmarkKey,
-            capability,
-            capabilityContexts[capability],
-          )
-        : null,
-    weight: portfolioEntry.dimensionLoadings[capability],
+function fitBenchmark(
+  observations: readonly CalibrationObservation<JsonObject>[],
+  ranges: BenchmarkRanges,
+  contexts: readonly WeightedContext[],
+) {
+  const target = { observations, quantile: weightedQuantileFunction(observations) };
+  const predictors = contexts.map(({ context, weight }) => ({
+    predict: buildCapabilityPredictor(target, ranges, context),
+    weight,
   }));
+  return {
+    baseline: target.quantile(0.5),
+    predict: (model: JsonObject) => predictedBenchmarkValue(model, predictors),
+  };
 }
 
 function predictedBenchmarkValue(
@@ -339,60 +316,32 @@ function predictedBenchmarkValue(
 /** Validate one benchmark's imputer while withholding every variant of the observed model. */
 function imputationDiagnostic(
   models: JsonObject[],
+  observations: CalibrationObservation<JsonObject>[],
   targetBenchmarkKey: string,
-  scoringConfig: ScoringConfig,
-  capabilityContexts: CapabilityContexts,
-  modelKeyByModel: ReadonlyMap<JsonObject, string>,
-  trainingPopulationForModel: (modelKey: string) => TrainingPopulation,
+  contexts: readonly WeightedContext[],
+  rangesForHoldout: (modelKey: string) => BenchmarkRanges,
 ): BenchmarkImputationDiagnostic {
   const normalizedAbsoluteErrorByModel = new Map<JsonObject, number>();
   const baselineErrorByModel = new Map<JsonObject, number>();
-  const calibrationByHeldOutModel = new Map<
-    string,
-    {
-      predictors: WeightedBenchmarkPredictor[];
-      targetRange: MinMaxRange | null;
-      baseline: number | null;
-    }
-  >();
-  for (const heldOutModel of models) {
-    const actualValue = benchmarkValue(heldOutModel, targetBenchmarkKey);
-    if (actualValue == null) {
-      continue;
-    }
-    const heldOutModelKey = modelKeyByModel.get(heldOutModel)!;
-    let calibration = calibrationByHeldOutModel.get(heldOutModelKey);
-    if (calibration == null) {
-      const training = trainingPopulationForModel(heldOutModelKey);
-      calibration = {
-        predictors: buildWeightedPredictors(
-          training,
-          targetBenchmarkKey,
-          scoringConfig,
-          capabilityContexts,
-        ),
-        targetRange: training.rangesByKey.get(targetBenchmarkKey) ?? null,
-        baseline: weightedMedianOfFinite(
-          calibrationObservations(training.models, (model) =>
-            benchmarkValue(model, targetBenchmarkKey),
-          ),
-        ),
-      };
-      calibrationByHeldOutModel.set(heldOutModelKey, calibration);
-    }
-    const prediction = predictedBenchmarkValue(heldOutModel, calibration.predictors);
-    const normalizedPrediction = linearScore(calibration.targetRange, prediction?.value ?? null);
-    const normalizedActual = linearScore(calibration.targetRange, actualValue);
-    if (normalizedPrediction == null || normalizedActual == null) {
-      continue;
-    }
-    normalizedAbsoluteErrorByModel.set(
-      heldOutModel,
-      Math.abs(normalizedPrediction - normalizedActual),
+  // Holding out a whole model leaves every other model's effort weights intact.
+  for (const [modelKey, observed] of groupBy(observations, (row) => row.modelKey)) {
+    const ranges = rangesForHoldout(modelKey);
+    const { baseline, predict } = fitBenchmark(
+      observations.filter((row) => row.modelKey !== modelKey),
+      ranges,
+      contexts,
     );
-    const normalizedBaseline = linearScore(calibration.targetRange, calibration.baseline);
-    if (normalizedBaseline != null)
-      baselineErrorByModel.set(heldOutModel, Math.abs(normalizedBaseline - normalizedActual));
+    const range = ranges.get(targetBenchmarkKey) ?? null;
+    const normalizedBaseline = linearScore(range, baseline);
+    for (const { item: model, value } of observed) {
+      const prediction = predict(model);
+      const normalizedPrediction = linearScore(range, prediction?.value ?? null);
+      const normalizedActual = linearScore(range, value);
+      if (normalizedPrediction == null || normalizedActual == null) continue;
+      normalizedAbsoluteErrorByModel.set(model, Math.abs(normalizedPrediction - normalizedActual));
+      if (normalizedBaseline != null)
+        baselineErrorByModel.set(model, Math.abs(normalizedBaseline - normalizedActual));
+    }
   }
   const validationErrors = calibrationObservations(
     models,
@@ -433,83 +382,51 @@ export function prepareBenchmarkImputation(
   const imputationByModel = new Map<JsonObject, Map<string, number>>();
   const imputationFactorsByModel = new Map<JsonObject, Map<string, number>>();
   const diagnosticsByKey = new Map<string, BenchmarkImputationDiagnostic>();
-  const capabilityContexts: CapabilityContexts = {
+  const capabilityContexts = {
     intelligence: capabilityBenchmarkContext("intelligence", scoringConfig),
     agentic: capabilityBenchmarkContext("agentic", scoringConfig),
   };
-  const contextScorer =
-    (rangesByKey: ReadonlyMap<string, MinMaxRange | null>): ContextScore =>
-    (model, capability, targetBenchmarkKey) =>
-      observedNormalizedEvidenceScore(
-        model,
-        capabilityContexts[capability].benchmarkKeys,
-        capabilityContexts[capability].benchmarkWeights,
-        targetBenchmarkKey,
-        rangesByKey,
-        minimumEvidenceValues,
-      );
   const rangesByKey = observedRangesByBenchmark(models, benchmarkKeys);
-  // Most held-out populations keep every full-population anchor, so they share its memoized context scores.
-  const population: TrainingPopulation = {
-    models,
-    rangesByKey,
-    contextScore: memoizedContextScore(contextScorer(rangesByKey)),
+  const variantsByModel = groupBy(models, (model) => canonicalModelKey(model));
+  const targets = targetKeys ?? selectedKeys;
+  // A single-target fit never revisits a holdout, so only multi-target fits retain its ranges.
+  const heldOutRanges = targets.length > 1 ? new Map<string, BenchmarkRanges>() : null;
+  const rangesForHoldout = (modelKey: string): BenchmarkRanges => {
+    const existing = heldOutRanges?.get(modelKey);
+    if (existing) return existing;
+    const ranges = rangesWithout(rangesByKey, variantsByModel.get(modelKey)!, models);
+    heldOutRanges?.set(modelKey, ranges);
+    return ranges;
   };
-  const modelKeyByModel = new Map(
-    models.map((model) => [model, canonicalModelKey(model)] as const),
-  );
-  const trainingByHeldOutModel = new Map<string, TrainingPopulation>();
-  // A model-held-out population and its observed ranges are shared across targets within this preparation only.
-  const trainingPopulationForModel = (modelKey: string): TrainingPopulation => {
-    let training = trainingByHeldOutModel.get(modelKey);
-    if (training == null) {
-      const heldOutModels: JsonObject[] = [];
-      const trainingModels: JsonObject[] = [];
-      for (const model of models) {
-        (modelKeyByModel.get(model) === modelKey ? heldOutModels : trainingModels).push(model);
-      }
-      const trainingRanges = rangesWithout(rangesByKey, heldOutModels, trainingModels);
-      training =
-        trainingRanges === rangesByKey
-          ? { ...population, models: trainingModels }
-          : {
-              models: trainingModels,
-              rangesByKey: trainingRanges,
-              contextScore: contextScorer(trainingRanges),
-            };
-      trainingByHeldOutModel.set(modelKey, training);
-    }
-    return training;
-  };
-  for (const key of targetKeys ?? selectedKeys) {
+  for (const key of targets) {
     const portfolioEntry = scoringConfig.benchmarkPortfolio[key];
     if (portfolioEntry == null) {
       continue;
     }
-    const diagnostic = imputationDiagnostic(
-      models,
-      key,
-      scoringConfig,
-      capabilityContexts,
-      modelKeyByModel,
-      trainingPopulationForModel,
-    );
+    const observations = calibrationObservations(models, (model) => benchmarkValue(model, key));
+    const contexts = IMPUTATION_CAPABILITIES.flatMap((capability) => {
+      const weight = portfolioEntry.dimensionLoadings[capability];
+      if (!(weight > 0)) return [];
+      const context = prepareContext(
+        capabilityContexts[capability],
+        key,
+        rangesByKey,
+        minimumEvidenceValues,
+      );
+      return [{ context, weight }];
+    });
+    const diagnostic = imputationDiagnostic(models, observations, key, contexts, rangesForHoldout);
     diagnosticsByKey.set(key, diagnostic);
-    if (!diagnostic.imputationAllowed) {
+    if (!diagnostic.imputationAllowed || queryModels.length === 0) {
       continue;
     }
-    const predictors = buildWeightedPredictors(population, key, scoringConfig, capabilityContexts);
+    const { predict } = fitBenchmark(observations, rangesByKey, contexts);
     for (const model of queryModels) {
       if (benchmarkValue(model, key) != null || imputationByModel.get(model)?.has(key)) {
         continue;
       }
-      const prediction = predictedBenchmarkValue(model, predictors);
-      if (prediction == null) {
-        continue;
-      }
-      if (!Number.isFinite(prediction.value)) {
-        continue;
-      }
+      const prediction = predict(model);
+      if (prediction == null || !Number.isFinite(prediction.value)) continue;
       const imputedValuesByKey = imputationByModel.get(model) ?? new Map<string, number>();
       imputedValuesByKey.set(key, prediction.value);
       imputationByModel.set(model, imputedValuesByKey);
@@ -527,10 +444,11 @@ export function prepareBenchmarkImputation(
 
 /** The observed ranges without the held-out models: a range moves only when a held-out value sits on one of its bounds, so when none does the full ranges come back as the same map. */
 function rangesWithout(
-  rangesByKey: ReadonlyMap<string, MinMaxRange | null>,
+  rangesByKey: BenchmarkRanges,
   heldOutModels: readonly JsonObject[],
-  trainingModels: readonly JsonObject[],
-): ReadonlyMap<string, MinMaxRange | null> {
+  models: readonly JsonObject[],
+): BenchmarkRanges {
+  let trainingModels: JsonObject[] | undefined;
   let trainingRanges: Map<string, MinMaxRange | null> | null = null;
   for (const [key, range] of rangesByKey) {
     if (
@@ -540,6 +458,10 @@ function rangesWithout(
         return value === range.min || value === range.max;
       })
     ) {
+      if (!trainingModels) {
+        const heldOut = new Set(heldOutModels);
+        trainingModels = models.filter((model) => !heldOut.has(model));
+      }
       trainingRanges ??= new Map(rangesByKey);
       trainingRanges.set(
         key,
@@ -548,24 +470,6 @@ function rangesWithout(
     }
   }
   return trainingRanges ?? rangesByKey;
-}
-
-function memoizedContextScore(contextScore: ContextScore): ContextScore {
-  const scoresByTarget = new Map<string, Map<JsonObject, number | null>>();
-  return (model, capability, targetBenchmarkKey) => {
-    const key = `${capability}\u0000${targetBenchmarkKey}`;
-    let scores = scoresByTarget.get(key);
-    if (scores == null) {
-      scores = new Map();
-      scoresByTarget.set(key, scores);
-    }
-    let score = scores.get(model);
-    if (score === undefined) {
-      score = contextScore(model, capability, targetBenchmarkKey);
-      scores.set(model, score);
-    }
-    return score;
-  };
 }
 
 /** Imputed values live only in the returned map; the models' own benchmark fields stay unfilled. */

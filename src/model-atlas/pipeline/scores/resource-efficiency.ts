@@ -9,7 +9,7 @@ import {
   smoothstep,
   weightedPercentileRanker,
   weightedQuantile,
-  weightedRobustDeviation,
+  weightedQuantileFunction,
   type WeightedValue,
   winsorizedMinMaxScorer,
 } from "../../math-utils";
@@ -216,9 +216,13 @@ function residualPeers(
       point.quality != null && point.resource != null && point.weight > 0,
   );
   const observations = references.map((point) => ({ value: point.quality, weight: point.weight }));
-  const median = weightedQuantile(observations, 0.5);
-  const deviation = weightedRobustDeviation(observations, minimumDeviation);
-  if (median == null || deviation == null) return null;
+  const quantile = weightedQuantileFunction(observations);
+  const median = quantile(0.5);
+  const q25 = quantile(0.25);
+  const q75 = quantile(0.75);
+  if (median == null || q25 == null || q75 == null) return null;
+  // A normal distribution's interquartile range spans 1.349 standard deviations.
+  const deviation = Math.max((q75 - q25) / 1.349, minimumDeviation);
   const coordinateOf = (quality: number) =>
     deviation > 0 ? (quality - median) / deviation : quality === median ? 0 : Infinity;
   return {
@@ -316,17 +320,10 @@ function resourceScoreScale<T extends { id?: unknown; name?: unknown }>(
       ? Math.max(...finiteSupportedResiduals) - Math.min(...finiteSupportedResiduals)
       : 0;
   const residualScale = Math.max(1, ...finiteSupportedResiduals.map(Math.abs));
-  const minMaxScore = winsorizedMinMaxScorer(
-    observationsFromValues(models, supportedResiduals, calibrationMask),
-    "lower",
-    RESOURCE_TAIL_SHARE,
-  );
+  const observations = observationsFromValues(models, supportedResiduals, calibrationMask);
+  const minMaxScore = winsorizedMinMaxScorer(observations, "lower", RESOURCE_TAIL_SHARE);
   const percentileRank = weightedPercentileRanker(
-    observationsFromValues(
-      models,
-      supportedResiduals.map((residual) => (residual == null ? null : -residual)),
-      calibrationMask,
-    ),
+    observations.map(({ value, weight }) => ({ value: -value, weight })),
   );
   return {
     hasMeaningfulSpread: residualRange > Number.EPSILON * residualScale * 32,

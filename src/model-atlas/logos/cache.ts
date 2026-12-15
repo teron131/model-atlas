@@ -8,7 +8,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 
-import { fetchWithTimeout } from "../runtime";
+import { discardResponseBody, fetchWithTimeout } from "../runtime";
 import { modelsDevLogoUrl, modelsDevPlaceholderFor, providerAssetKey } from "./resolve";
 
 const LOGO_MAX_PX = 64;
@@ -107,18 +107,7 @@ async function buildCachedLogoDataUrl(source: string, cacheKey?: string | null):
     return cachedLogoDataUrl;
   }
 
-  const response = await fetchWithTimeout(
-    source,
-    {
-      method: "GET",
-    },
-    LOGO_FETCH_TIMEOUT_MS,
-  );
-  if (!response.ok) {
-    throw new Error(`Failed to fetch logo: ${source}`);
-  }
-
-  const imageBuffer = Buffer.from(await response.arrayBuffer());
+  const imageBuffer = await fetchLogo(source);
   const placeholderUrl = modelsDevPlaceholderFor(source);
   if (placeholderUrl != null && (await isModelsDevPlaceholder(placeholderUrl, imageBuffer))) {
     throw new Error(`Models.dev does not list this provider: ${source}`);
@@ -127,6 +116,15 @@ async function buildCachedLogoDataUrl(source: string, cacheKey?: string | null):
     placeholderUrl == null ? await resizeLogoToPng(imageBuffer) : await modelsDevTile(imageBuffer);
   await saveCachedLogoBuffer(cachePath, resizedLogoBuffer);
   return pngDataUrl(resizedLogoBuffer);
+}
+
+async function fetchLogo(source: string): Promise<Buffer> {
+  const response = await fetchWithTimeout(source, { method: "GET" }, LOGO_FETCH_TIMEOUT_MS);
+  if (!response.ok) {
+    await discardResponseBody(response);
+    throw new Error(`Failed to fetch logo: ${source}`);
+  }
+  return Buffer.from(await response.arrayBuffer());
 }
 
 /** models.dev draws bare `currentColor` glyphs, which rasterize black and vanish on the dark sky, so each is set white on a black tile like the Artificial Analysis creator logos, filling 40 of the tile's 64 px. */
@@ -154,13 +152,7 @@ async function isModelsDevPlaceholder(
   placeholderUrl: string,
   imageBuffer: Buffer,
 ): Promise<boolean> {
-  modelsDevPlaceholder ??= fetchWithTimeout(
-    placeholderUrl,
-    { method: "GET" },
-    LOGO_FETCH_TIMEOUT_MS,
-  )
-    .then(async (response) => (response.ok ? Buffer.from(await response.arrayBuffer()) : null))
-    .catch(() => null);
+  modelsDevPlaceholder ??= fetchLogo(placeholderUrl).catch(() => null);
   const placeholder = await modelsDevPlaceholder;
   return placeholder != null && placeholder.equals(imageBuffer);
 }

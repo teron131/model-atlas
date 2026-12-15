@@ -67,12 +67,8 @@ export type ChartData = {
 
 const NO_RATIOS = { cost: null, time: null, tokens: null };
 
-/** `payload` is the whole snapshot, whose leaderboard gives each result and range; `models` holds one row per model and `variantModels` every reasoning variant, both already through the dashboard's filters. */
-export function chartData(
-  payload: ModelAtlasPayload,
-  models: readonly ModelAtlasModel[],
-  variantModels: readonly ModelAtlasModel[],
-): ChartData {
+/** Prepare results and ranges from the whole leaderboard once, then project each filtered set of best-effort rows and variants against them. */
+export function prepareChartData(payload: ModelAtlasPayload) {
   const { intelligence_benchmark_keys } = payload.metadata.scoring;
   const baseline = new Set<string>(BASELINE_BENCHMARKS);
   const columns = new Map<string, BenchmarkMetricColumn>(
@@ -130,7 +126,10 @@ export function chartData(
       },
     ]),
   );
-  return {
+  return (
+    models: readonly ModelAtlasModel[],
+    variantModels: readonly ModelAtlasModel[],
+  ): ChartData => ({
     // While a new snapshot's filtered variants catch up with it, a variant it dropped has no ratios.
     variants: variantModels
       .map(
@@ -157,7 +156,7 @@ export function chartData(
       const column = columns.get(key);
       return column == null ? undefined : columnCard(column.key, payload, models);
     },
-  };
+  });
 }
 
 // A result as its leaderboard cell prints it, a percent in points and every result to the cell's decimal, so equal-looking results are level and a gap is the one Compare shows.

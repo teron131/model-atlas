@@ -62,6 +62,11 @@ function canonicalize(value: unknown): unknown {
   return value;
 }
 
+/** An unread body can fail during cancellation. Keep the status or cache decision that made the body unnecessary. */
+export async function discardResponseBody(response: Response): Promise<void> {
+  await response.body?.cancel().catch(() => {});
+}
+
 export async function fetchWithTimeout(
   input: string | URL,
   init: RequestInit,

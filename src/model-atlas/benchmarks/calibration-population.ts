@@ -2,7 +2,7 @@
 
 import { canonicalModelKey } from "../identity/normalization";
 
-type CalibrationObservation<T> = {
+export type CalibrationObservation<T> = {
   modelKey: string;
   item: T;
   value: number;

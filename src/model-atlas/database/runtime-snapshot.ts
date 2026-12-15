@@ -8,6 +8,7 @@ import {
   type CommunityRanking,
   isValidRankedAt,
 } from "../community/rankings";
+import { discardResponseBody } from "../runtime";
 import { buildCurrentModelAtlasMetadata } from "../stats/payload/metadata";
 import type { ModelAtlasPayload, ModelAtlasVariantChanges } from "../stats/types";
 import type { HistoricalDataset } from "../timeline/schemas";
@@ -96,8 +97,7 @@ export async function readRevalidatedPayload(
     next: { revalidate: revalidateSeconds },
     signal: AbortSignal.timeout(15_000),
   });
-  if (!response.ok)
-    throw new Error(`Unable to fetch Model Atlas manifest: HTTP ${response.status}`);
+  if (!response.ok) await rejectSnapshotRead(response, "manifest");
   return readBenchmarkPayload(state, parseSnapshotManifest(await response.json()));
 }
 
@@ -219,13 +219,17 @@ async function fetchManifest(state: ArtifactReadState): Promise<SnapshotManifest
     state.cacheExpiresAtMs = Date.now() + MANIFEST_CACHE_MS;
     return state.manifest;
   }
-  if (!response.ok)
-    throw new Error(`Unable to fetch Model Atlas manifest: HTTP ${response.status}`);
+  if (!response.ok) await rejectSnapshotRead(response, "manifest");
   const manifest = parseSnapshotManifest(await response.json());
   state.manifest = manifest;
   state.etag = response.headers.get("etag");
   state.cacheExpiresAtMs = Date.now() + MANIFEST_CACHE_MS;
   return manifest;
+}
+
+async function rejectSnapshotRead(response: Response, kind: string): Promise<never> {
+  await discardResponseBody(response);
+  throw new Error(`Unable to fetch Model Atlas ${kind}: HTTP ${response.status}`);
 }
 
 /** Collapse concurrent artifact reads; failures retain the last good value and force manifest revalidation before retry. */
@@ -254,8 +258,7 @@ async function readArtifact<T>(
           signal: AbortSignal.timeout(30_000),
         },
       );
-      if (!response.ok)
-        throw new Error(`Unable to fetch Model Atlas ${kind}: HTTP ${response.status}`);
+      if (!response.ok) await rejectSnapshotRead(response, kind);
       const value = await decode(Buffer.from(await response.arrayBuffer()));
       if (state.manifest?.version === manifest.version) {
         cache.value = value;

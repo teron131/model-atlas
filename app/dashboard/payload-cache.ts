@@ -1,5 +1,6 @@
 /** Browser payload storage keeps validators paired with their data and bounds conditional downloads through body decoding. */
 
+import { discardResponseBody } from "../../src/model-atlas/runtime";
 import { isModelAtlasPayload } from "../../src/model-atlas/stats/payload/validation";
 import type { ModelAtlasPayload } from "../../src/model-atlas/stats/types";
 
@@ -30,13 +31,13 @@ export async function fetchDashboardPayload(current: CachedPayload | null): Prom
     return current;
   }
   if (!response.ok) {
-    await response.body?.cancel();
+    await discardResponseBody(response);
     throw new Error(`HTTP ${response.status}`);
   }
   const etag = response.headers.get("etag");
   // Browser caches may merge a 304 into a 200 response; the stored payload still avoids decoding and rendering again.
   if (etag != null && etag === current?.etag) {
-    await response.body?.cancel();
+    await discardResponseBody(response);
     return current;
   }
   const payload: unknown = await response.json();
