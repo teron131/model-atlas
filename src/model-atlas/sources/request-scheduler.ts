@@ -122,6 +122,7 @@ function throwUnlessOk(input: string | URL, response: Response): void {
     throw new Error(`Source request failed with status ${response.status}: ${input}`);
 }
 
+/** Both host spellings share pacing and cooldowns: https://www.shared.test/two → shared.test. */
 function sourceHost(input: string | URL): string {
   return new URL(input).hostname.replace(/^www\./, "");
 }

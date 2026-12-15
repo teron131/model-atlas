@@ -704,11 +704,7 @@ export function labelRect(placement: PointLabelPlacement, size: PointLabelSize, 
   };
 }
 
-export function labelBox(
-  placement: PointLabelPlacement,
-  size: PointLabelSize,
-  padding: number,
-): Box {
+function labelBox(placement: PointLabelPlacement, size: PointLabelSize, padding: number): Box {
   const { x, y, width, height } = labelRect(placement, size, padding);
   return { left: x, right: x + width, top: y, bottom: y + height };
 }

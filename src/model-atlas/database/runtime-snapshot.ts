@@ -18,6 +18,8 @@ import {
   decodeIntelligenceIndex,
   decodeSnapshotPayload,
   parseSnapshotManifest,
+  type PublicSnapshotArtifact,
+  publicSnapshotArtifacts,
   publicSnapshotBucket,
   SNAPSHOT_MANIFEST_OBJECT,
   type SnapshotData,
@@ -102,8 +104,11 @@ export async function readRevalidatedPayload(
 }
 
 function readBenchmarkPayload(state: ArtifactReadState, manifest: SnapshotManifest) {
-  return readArtifact(state, manifest, "payload", state.payload, async (bytes) =>
-    withCurrentMetadata(await decodeSnapshotPayload(bytes, manifest)),
+  return readArtifact(
+    state,
+    publicSnapshotArtifacts(manifest).payload,
+    state.payload,
+    async (bytes) => withCurrentMetadata(await decodeSnapshotPayload(bytes, manifest)),
   );
 }
 
@@ -127,10 +132,9 @@ export async function readCommunityRanking(
 }
 
 function readRankingArtifact(state: ArtifactReadState, manifest: SnapshotManifest) {
-  if (!manifest.community_rankings_sha256) return Promise.resolve([]);
-  return readArtifact(state, manifest, "community-rankings", state.rankings, (bytes) =>
-    decodeCommunityRankings(bytes, manifest.community_rankings_sha256!),
-  );
+  const { communityRankings } = publicSnapshotArtifacts(manifest);
+  if (!communityRankings) return Promise.resolve([]);
+  return readArtifact(state, communityRankings, state.rankings, decodeCommunityRankings);
 }
 
 /** Only the historical view pays for the index artifact; its cache is independent of dashboard reads. */
@@ -138,10 +142,9 @@ export async function readTimelineDataset(): Promise<HistoricalDataset | null> {
   if (process.env.MODEL_ATLAS_LOCAL_DATABASE === "1") return (await readLocalSnapshot()).timeline;
   const state = artifactReadState();
   const manifest = await readManifest(state);
-  if (!manifest.intelligence_index_sha256) return null;
-  return readArtifact(state, manifest, "intelligence-index", state.index, (bytes) =>
-    decodeIntelligenceIndex(bytes, manifest.intelligence_index_sha256!),
-  );
+  const { timeline } = publicSnapshotArtifacts(manifest);
+  if (!timeline) return null;
+  return readArtifact(state, timeline, state.index, decodeIntelligenceIndex);
 }
 
 /** Only an opened model history pays for the change-history artifact; versions published before it have none. */
@@ -150,10 +153,9 @@ export async function readChangeHistory(): Promise<ModelAtlasVariantChanges[]> {
     return (await readLocalSnapshot()).changeHistory;
   const state = artifactReadState();
   const manifest = await readManifest(state);
-  if (!manifest.change_history_sha256) return [];
-  return readArtifact(state, manifest, "change-history", state.history, (bytes) =>
-    decodeChangeHistory(bytes, manifest.change_history_sha256!),
-  );
+  const { changeHistory } = publicSnapshotArtifacts(manifest);
+  if (!changeHistory) return [];
+  return readArtifact(state, changeHistory, state.history, decodeChangeHistory);
 }
 
 /** The SQLite checkpoint under the explicit local override, reread only when the file changes. */
@@ -235,32 +237,22 @@ async function rejectSnapshotRead(response: Response, kind: string): Promise<nev
 /** Collapse concurrent artifact reads; failures retain the last good value and force manifest revalidation before retry. */
 async function readArtifact<T>(
   state: ArtifactReadState,
-  manifest: SnapshotManifest,
-  kind: "payload" | "intelligence-index" | "community-rankings" | "change-history",
+  { version, kind, hash }: PublicSnapshotArtifact,
   cache: ArtifactCache<T>,
-  decode: (bytes: Buffer) => Promise<T>,
+  decode: (bytes: Buffer, hash: string) => Promise<T>,
 ): Promise<T> {
-  const hash = {
-    payload: manifest.payload_sha256,
-    "intelligence-index": manifest.intelligence_index_sha256!,
-    "community-rankings": manifest.community_rankings_sha256!,
-    "change-history": manifest.change_history_sha256!,
-  }[kind];
   if (cache.hash === hash && cache.value !== undefined) return cache.value;
   if (cache.pending?.hash === hash) return cache.pending.promise;
   const promise = (async () => {
     try {
-      const response = await fetch(
-        snapshotUrl(state.bucket, snapshotObject(manifest.version, kind)),
-        {
-          // Versioned artifacts are immutable; Next's persistent cache avoids downloading them again in every cold function instance.
-          cache: "force-cache",
-          signal: AbortSignal.timeout(30_000),
-        },
-      );
+      const response = await fetch(snapshotUrl(state.bucket, snapshotObject(version, kind)), {
+        // Versioned artifacts are immutable; Next's persistent cache avoids downloading them again in every cold function instance.
+        cache: "force-cache",
+        signal: AbortSignal.timeout(30_000),
+      });
       if (!response.ok) await rejectSnapshotRead(response, kind);
-      const value = await decode(Buffer.from(await response.arrayBuffer()));
-      if (state.manifest?.version === manifest.version) {
+      const value = await decode(Buffer.from(await response.arrayBuffer()), hash);
+      if (state.manifest?.version === version) {
         cache.value = value;
         cache.hash = hash;
       }

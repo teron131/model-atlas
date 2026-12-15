@@ -31,9 +31,9 @@ import { buildModelCandidate, enrichModelResources } from "./candidate";
 import { type ObservationUpdateOptions, stampObservationUpdates } from "./observation-updates";
 import {
   hasRequiredBenchmarkEvidence,
-  hasRequiredModelIdentity,
   hasRequiredPublicRelevance,
   hasRequiredQualityScores,
+  isIdentifiedTextModel,
   publicModelFromCandidate,
   selectReferenceModels,
 } from "./public-list";
@@ -54,16 +54,17 @@ type ModelSelection = {
   benchmarkEstimates: ReadonlyMap<string, Record<string, number>>;
 };
 
+export type SelectionUpdates = ObservationUpdateOptions & {
+  previousModels?: readonly ModelAtlasModel[];
+};
+
 /** Compute quality once against the complete benchmark population before choosing per-model network work. */
 export function prepareModelSelection(
   rows: ModelRow[],
   scoringConfig: ScoringConfig,
-  updates: ObservationUpdateOptions = {
-    baselineDate: new Date().toISOString().slice(0, 10),
-    observedDate: new Date().toISOString().slice(0, 10),
-  },
-  previousModels: readonly ModelAtlasModel[] = [],
+  updates: SelectionUpdates = liveObservationDates(),
 ): ModelSelection {
+  const { previousModels = [] } = updates;
   const openRouterData = prepareOpenRouterModelData(rows, null);
   const modelRows = dropStaleReplacementBenchmarks(rows, previousModels, scoringConfig);
   const replacementRows = modelRows.filter(isVersionReplacementRow);
@@ -190,7 +191,7 @@ export async function buildFinalModels(
   );
   // Public admission is output-only and must not redefine the scoring reference population.
   const admittedPublicModels = rescoredReferenceModels
-    .filter(hasRequiredModelIdentity)
+    .filter(isIdentifiedTextModel)
     .filter((model) =>
       hasRequiredBenchmarkEvidence(model, scoringConfig, finalConfig.benchmarkAdmission),
     )
@@ -213,6 +214,12 @@ export async function buildFinalModels(
     }),
     (model) => model.provider ?? model.id,
   );
+}
+
+function liveObservationDates(): ObservationUpdateOptions {
+  // A live fetch has no prior snapshot, so both dates use today's UTC day: 2026-01-02T23:30:00.000Z → 2026-01-02.
+  const today = new Date().toISOString().slice(0, 10);
+  return { baselineDate: today, observedDate: today };
 }
 
 function buildCandidates(

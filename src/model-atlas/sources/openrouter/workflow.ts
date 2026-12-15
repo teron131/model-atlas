@@ -51,25 +51,20 @@ const EFFECTIVE_PRICING_URL = "https://openrouter.ai/api/frontend/v1/stats/effec
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
-const DEFAULT_CONCURRENCY = 8;
+const DEFAULT_MAX_ATTEMPTS = 3;
 
-const DEFAULT_MAX_RETRIES = 3;
-
-const DEFAULT_RETRY_BASE_DELAY_MS = 1_000;
+const RETRY_BASE_DELAY_MS = 1_000;
 
 type ScraperOptions = {
   modelIds: string[];
-  modelDirectory?: readonly OpenRouterFrontendModel[];
   timeoutMs?: number;
-  concurrency?: number;
-  maxRetries?: number;
-  retryBaseDelayMs?: number;
+  concurrency: number;
+  maxAttempts?: number;
 };
 
 type RequestContext = {
   timeoutMs: number;
-  maxRetries: number;
-  retryBaseDelayMs: number;
+  maxAttempts: number;
   responses: Map<string, Promise<unknown>>;
 };
 
@@ -80,25 +75,20 @@ type RequestContext = {
 export async function getOpenRouterStats(
   options: ScraperOptions,
 ): Promise<OpenRouterSourcePayload> {
-  const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
   const context: RequestContext = {
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-    maxRetries: options.maxRetries ?? DEFAULT_MAX_RETRIES,
-    retryBaseDelayMs: options.retryBaseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS,
+    maxAttempts: options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS,
     responses: new Map(),
   };
   const uniqueModelIds = Array.from(
     new Set(options.modelIds.map((modelId) => modelId.trim()).filter(Boolean)),
   );
 
-  const directory =
-    options.modelDirectory == null
-      ? ((
-          await fetchJson<{
-            data?: OpenRouterFrontendModel[];
-          }>(OPENROUTER_MODELS_URL, context)
-        ).data ?? [])
-      : [...options.modelDirectory];
+  const catalog = await fetchJson<{ data?: OpenRouterFrontendModel[] | null }>(
+    OPENROUTER_MODELS_URL,
+    context,
+  );
+  const directory = catalog.data ?? [];
   const permaslugBySlug = buildPermaslugLookup(directory);
   const availableSlugs = [...permaslugBySlug.keys()];
   const candidateRequests = new Map<string, Promise<OpenRouterCandidateStats>>();
@@ -115,7 +105,7 @@ export async function getOpenRouterStats(
     return request;
   };
 
-  const models = await mapWithConcurrency(uniqueModelIds, concurrency, async (modelId) =>
+  const models = await mapWithConcurrency(uniqueModelIds, options.concurrency, async (modelId) =>
     fetchBestModelStats(modelId, availableSlugs, permaslugBySlug, fetchCandidate),
   );
 
@@ -262,7 +252,7 @@ async function requestWithRetries<T>(
 ): Promise<T> {
   let lastError: unknown = null;
 
-  for (let attempt = 0; attempt < context.maxRetries; attempt += 1) {
+  for (let attempt = 0; attempt < context.maxAttempts; attempt += 1) {
     let retryable = true;
     try {
       return await fetchSource(url, { timeoutMs: context.timeoutMs }, async (response) => {
@@ -276,15 +266,11 @@ async function requestWithRetries<T>(
     } catch (error) {
       lastError = error;
       if (!retryable || error instanceof SourceQueueTimeoutError) throw error;
-      if (attempt < context.maxRetries - 1) {
-        await sleep(retryBackoffMs(context, attempt));
+      if (attempt < context.maxAttempts - 1) {
+        await sleep(RETRY_BASE_DELAY_MS * 2 ** attempt + Math.floor(Math.random() * 100));
       }
     }
   }
 
   throw lastError ?? new Error(`OpenRouter request failed: ${url}`);
-}
-
-function retryBackoffMs(context: RequestContext, attempt: number): number {
-  return context.retryBaseDelayMs * 2 ** attempt + Math.floor(Math.random() * 100);
 }

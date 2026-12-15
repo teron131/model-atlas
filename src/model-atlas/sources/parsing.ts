@@ -1,6 +1,6 @@
 /** Scraper parsing normalizes CSV, Flight, HTML, and scalar source values at the adapter boundary. */
 
-import { asFiniteNumber, asRecord, type JsonObject } from "../runtime";
+import { asFiniteNumber, asRecord, escapeRegExp, type JsonObject } from "../runtime";
 
 // Captures the still-escaped string in each `self.__next_f.push([1,"…"])</script>` Flight chunk: `self.__next_f.push([1,"a:{\"x\":1}"])</script>` → `a:{\"x\":1}`.
 const NEXT_FLIGHT_CHUNK_REGEX = /self\.__next_f\.push\(\[1,"([\s\S]*?)"\]\)<\/script>/g;
@@ -95,6 +95,7 @@ function parseFlightJsonObject(value: string): JsonObject | null {
   }
 }
 
+/** Replace tags with spaces, decode source entities and collapse whitespace: `<b>A</b>&amp; B` → `A & B`. */
 export function stripHtmlTags(value: string): string {
   return decodeHtmlEntities(value.replace(/<[^>]+>/g, " "))
     .replace(/\s+/g, " ")
@@ -108,6 +109,7 @@ export function htmlAttribute(html: string, name: string): string | null {
   return match == null ? null : decodeHtmlEntities(match[2] ?? "").trim();
 }
 
+/** Remove a trailing logo label without changing the provider's spelling: "OpenAI logo" → "OpenAI". */
 export function providerFromLogoAlt(value: string | null): string | null {
   if (value == null) {
     return null;
@@ -199,8 +201,4 @@ function decodeHtmlEntities(value: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&mdash;/g, "\u2014")
     .replace(/&#8212;/g, "\u2014");
-}
-
-export function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

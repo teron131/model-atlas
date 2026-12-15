@@ -2,6 +2,8 @@
 
 import Fuse from "fuse.js";
 
+import { escapeRegExp } from "../../../src/model-atlas/runtime";
+
 const MIN_QUERY_TERM_COVERAGE = 0.6;
 const MIN_RELATIVE_SEARCH_SCORE = 0.2;
 
@@ -175,7 +177,7 @@ function collectTextValues(value: unknown): string[] {
   return [];
 }
 
-/** Text as the search compares it: lower case, with each run of whitespace one space and none at the ends. */
+/** Lowercase, trim and collapse whitespace on both sides of a search: "  Lab   NAME " → "lab name". */
 export function normalizeSearchText(value: string): string {
   return value.toLocaleLowerCase("en").replaceAll(/\s+/g, " ").trim();
 }
@@ -191,8 +193,4 @@ function createSearchPattern(value: string): RegExp {
   const endBoundary =
     !value.includes("*") && /[\p{L}\p{N}]$/u.test(value) ? "($|[^\\p{L}\\p{N}])" : "";
   return new RegExp(`(^|[^\\p{L}\\p{N}])${source}${endBoundary}`, "iu");
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

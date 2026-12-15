@@ -1,22 +1,12 @@
-/** The Timeline's chart points come from the published historical dataset: each model family contributes one representative, named by its reconciled family label, at its published anchored score; nothing is refit here. */
+/** The Timeline chart's point shape, labels and axis ranges, including the family names shared by the chart response and the evidence relay. */
 
 import {
   canonicalModelKey,
   withoutConfigurationLabel,
 } from "../../../../src/model-atlas/identity/normalization";
-import { providerIdentityKey } from "../../../../src/model-atlas/identity/provider";
-import { groupBy } from "../../../../src/model-atlas/runtime";
-import { strongestModelVariants } from "../../../../src/model-atlas/stats/model-variants";
-import { modelDisplayExclusion } from "../../../../src/model-atlas/stats/model-visibility";
-import { anchorTimeline } from "../../../../src/model-atlas/timeline/calibration";
-import { timelineCoverage } from "../../../../src/model-atlas/timeline/coverage";
 import { historicalReleaseName } from "../../../../src/model-atlas/timeline/model-identity";
-import type {
-  HistoricalDataset,
-  HistoricalModel,
-} from "../../../../src/model-atlas/timeline/schemas";
+import type { HistoricalModel } from "../../../../src/model-atlas/timeline/schemas";
 import { modelName } from "../../shared/model-display";
-import { TIMELINE_START_DATE } from "./frontier";
 
 export type TimelinePoint = {
   id: string;
@@ -59,81 +49,6 @@ export function timelineScoreDomain(scores: readonly number[]): [number, number]
     Math.floor((Math.min(...scores) - 5) / 20) * 20,
     Math.ceil((Math.max(...scores) + 8) / 20) * 20,
   ];
-}
-
-/** Models scoring under 70, released before the Timeline's start, or hidden from display are left out; `listed` maps the Timeline id of each configuration the leaderboard lists to its leaderboard Intelligence score. */
-export function timelineChartPoints(
-  data: HistoricalDataset,
-  listed: ReadonlyMap<string, number>,
-): TimelinePoint[] {
-  const calibration = data.prepared?.calibrations.intelligence;
-  if (!calibration || !data.displayAnchors) throw new Error("Missing published calibration.");
-  const scores = anchorTimeline(calibration, data, data.displayAnchors, "intelligence");
-  const coverage = timelineCoverage(data, "intelligence", calibration.estimates);
-  const estimates = new Map(calibration.estimates.map((estimate) => [estimate.modelId, estimate]));
-  return modelRepresentatives(
-    data.models.map((model) => ({
-      ...model,
-      listedScore: listed.get(model.id) ?? null,
-      representativeScore: estimates.get(model.id)?.value ?? null,
-    })),
-  )
-    .flatMap((model) => {
-      const score = scores.get(model.id);
-      const estimate = estimates.get(model.id);
-      if (
-        score == null ||
-        score < 70 ||
-        !estimate ||
-        !model.releaseDate ||
-        model.releaseDate < TIMELINE_START_DATE ||
-        modelDisplayExclusion(model) != null
-      )
-        return [];
-      return [
-        {
-          id: model.id,
-          name: timelineModelName(model),
-          provider: providerIdentityKey(model.provider),
-          releaseDate: model.releaseDate,
-          score,
-          coverage: coverage.get(model.id)?.fraction ?? null,
-          indexOnly: estimate.indexOnly && !estimate.reference,
-        },
-      ];
-    })
-    .sort((a, b) => a.releaseDate.localeCompare(b.releaseDate) || b.score - a.score);
-}
-
-type Candidate = HistoricalModel & {
-  /** The configuration's leaderboard Intelligence score, `null` when the leaderboard does not list it. */
-  listedScore: number | null;
-  /** The configuration's Timeline estimate, `null` when the Timeline cannot place it. */
-  representativeScore: number | null;
-};
-
-/** A family the leaderboard lists is represented by the placed configuration the leaderboard rates strongest, so both views name the same effort and an unlisted, sparsely measured one cannot stand for the model; any other family takes its strongest Timeline estimate, current configurations first. */
-export function modelRepresentatives<T extends Candidate>(models: T[]): T[] {
-  const families = groupBy(models, (model) => model.family);
-  return [...families.values()].map((variants) => {
-    const scored = variants.filter((model) => model.representativeScore != null);
-    const listed = scored.filter((model) => model.listedScore != null);
-    const current = scored.filter((model) => model.current);
-    const candidates = listed.length ? listed : current.length ? current : variants;
-    return strongestModelVariants(
-      candidates.map((model) => ({
-        id: model.id,
-        name: model.name,
-        reasoning_effort: model.effort,
-        model,
-        scores: {
-          intelligence_score: listed.length
-            ? model.listedScore!
-            : (model.representativeScore ?? -Infinity),
-        },
-      })),
-    )[0]!.model;
-  });
 }
 
 /** A point stands for its whole family, so it drops a configuration label as the leaderboard's public names do: `GPT-6 Sol (Fast)` → `GPT-6 Sol`. */

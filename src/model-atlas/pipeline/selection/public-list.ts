@@ -11,6 +11,7 @@ import {
   type ScoringConfig,
   selectedBenchmarkKeys,
 } from "../../config/stage";
+import { hasQualifiedModelIdentity } from "../../identity/normalization";
 import {
   hasPublicFreeRouteLabel,
   isOpenRouterFreeRouteId,
@@ -136,14 +137,8 @@ export function hasRequiredPublicRelevance(model: {
 }
 
 /** Admission requires an identified text model; optional specifications stay nullable. */
-export function hasRequiredModelIdentity(model: IdentityCandidate): boolean {
-  return (
-    model.id != null &&
-    /^[^/\s]+\/[^/\s]+$/.test(model.id) &&
-    model.name != null &&
-    model.name.trim().length > 0 &&
-    model.modalities?.output?.includes("text") === true
-  );
+export function isIdentifiedTextModel(model: IdentityCandidate): boolean {
+  return hasQualifiedModelIdentity(model) && model.modalities?.output?.includes("text") === true;
 }
 
 /** Public fields are listed one by one so internal candidate fields such as `scoring_sources` never reach the public contract. */

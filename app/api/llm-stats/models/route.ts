@@ -1,4 +1,4 @@
-/** The ranked table slice: each listed model's strongest-Intelligence effort from low through max with its selection columns, or with `efforts=all` every listed reasoning effort. */
+/** Ranked models with their selection columns, using the leaderboard's representative effort unless `efforts=all` requests every listed effort. */
 
 import { leaderboardDisplay, publicJsonResponse } from "../../public-json";
 

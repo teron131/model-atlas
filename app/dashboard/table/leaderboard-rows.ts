@@ -17,7 +17,7 @@ import {
   modelsForVariantDisplay,
 } from "../../../src/model-atlas/stats/model-variants";
 import {
-  prepareDisplayResourceRatios,
+  displayResourceRatios,
   type ResourceRatios,
 } from "../../../src/model-atlas/stats/resource-ratios";
 import {
@@ -26,14 +26,12 @@ import {
   type ModelAtlasTaskEstimate,
 } from "../../../src/model-atlas/stats/types";
 import {
+  allMetricColumns,
   type BenchmarkMetricColumn,
   benchmarkMetricColumns,
-  costMetricColumns,
   type DashboardMetricColumn,
-  dashboardMetricColumns,
   isAmountColumn,
   type ProfileMetricColumn,
-  speedMetricColumns,
   type TableColumnKey,
 } from "./column-registry";
 
@@ -69,13 +67,11 @@ const amountColumns: {
   estimate: (model: ModelAtlasModel) => number | null;
 }[] = [
   { key: "context", get: contextWindowValue, estimate: () => null },
-  ...[...costMetricColumns, ...speedMetricColumns, ...dashboardMetricColumns]
-    .filter(isAmountColumn)
-    .map((column) => ({
-      key: column.key,
-      get: (model: ModelAtlasModel) => dashboardMetricValue(model, column),
-      estimate: (model: ModelAtlasModel) => estimatedMetricValue(model, column),
-    })),
+  ...allMetricColumns.filter(isAmountColumn).map((column) => ({
+    key: column.key,
+    get: (model: ModelAtlasModel) => dashboardMetricValue(model, column),
+    estimate: (model: ModelAtlasModel) => estimatedMetricValue(model, column),
+  })),
 ];
 
 // Scoring keeps an index's estimates under the index's key, while its measured amounts sit under the index's resource source.
@@ -118,7 +114,10 @@ function buildLeaderboardRows(payload: ModelAtlasPayload, showVariants: boolean)
   const rows = scaledDisplayRows(
     modelsForVariantDisplay(payload.models, showVariants, payload.benchmark_observations),
   );
-  const ratios = prepareDisplayResourceRatios(payload)(rows.map((row) => row.model));
+  const ratios = displayResourceRatios(
+    payload,
+    rows.map((row) => row.model),
+  );
   return rows.map((row, index) => ({ ...row, resourceRatios: ratios[index]! }));
 }
 

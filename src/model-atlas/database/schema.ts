@@ -87,12 +87,11 @@ export async function openDatabase(outputPath: string): Promise<DatabaseSync> {
 }
 
 /** Commit `write`'s synchronous statements together, rolling all of them back when any throws. */
-export function runInTransaction<T>(db: DatabaseSync, write: () => T): T {
+export function runInTransaction(db: DatabaseSync, write: () => void): void {
   db.exec("BEGIN");
   try {
-    const result = write();
+    write();
     db.exec("COMMIT");
-    return result;
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;

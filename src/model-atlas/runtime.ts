@@ -32,6 +32,11 @@ export function asNonEmptyString(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
 }
 
+/** Escape a literal outside a character class: `a.b` → `a\.b`. */
+export function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /** The first of `keys` whose value in `row` is a non-empty string. */
 export function firstString(row: JsonObject, keys: readonly string[]): string | null {
   for (const key of keys) {

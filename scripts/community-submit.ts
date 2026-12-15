@@ -7,6 +7,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Storage } from "@google-cloud/storage";
 
 import { parseCommunityRanking } from "../src/model-atlas/community/rankings";
+import { RANKING_SUBMISSION_PATH } from "../src/model-atlas/community/submission";
 
 const [file] = process.argv.slice(2);
 if (existsSync(".env")) loadEnvFile(".env");
@@ -24,6 +25,7 @@ if (!token && tokenSecretName) {
     process.exit(1);
   }
 }
+// Preserve any deployment prefix but join the route with one slash: https://atlas.test/path// → https://atlas.test/path.
 const baseUrl = (
   process.env.MODEL_ATLAS_COMMUNITY_BASE_URL ?? "https://llmstats.vercel.app"
 ).replace(/\/+$/, "");
@@ -40,7 +42,8 @@ if (sent == null) {
   console.error(`Invalid ranking: ${errors.join("; ")}`);
   process.exit(1);
 }
-const response = await fetch(`${baseUrl}/api/community/rankings`, {
+const submissionUrl = `${baseUrl}${RANKING_SUBMISSION_PATH}`;
+const response = await fetch(submissionUrl, {
   method: "POST",
   headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
   body,
@@ -53,7 +56,8 @@ if (response.status !== 200 && response.status !== 201) {
   process.exit(1);
 }
 
-const readBackUrl = `${baseUrl}/api/community/rankings/${encodeURIComponent(sent.ranked_at)}`;
+// The UTC timestamp is one path segment: 10:38:24Z → 10%3A38%3A24Z.
+const readBackUrl = `${submissionUrl}/${encodeURIComponent(sent.ranked_at)}`;
 const readBack = await fetch(readBackUrl, { signal: AbortSignal.timeout(30_000) });
 const stored = (await readBack.json()) as { ranking?: unknown };
 if (!readBack.ok || !isDeepStrictEqual(stored.ranking, sent)) {

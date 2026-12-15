@@ -135,7 +135,7 @@ const communityMetricColumns = COMMUNITY_INDEXES.map(
 );
 const communityColumnKeys = new Set<string>(communityMetricColumns.map((column) => column.key));
 
-export const costMetricColumns = [
+const costMetricColumns = [
   {
     key: "blend",
     group: "costs",
@@ -196,6 +196,8 @@ export const speedMetricColumns = [
     label: "E2E",
   },
 ] as const;
+
+export const resourceMetricColumns = [...costMetricColumns, ...speedMetricColumns];
 
 export const benchmarkMetricColumns = BENCHMARK_DISPLAY_ORDER.map((benchmark) => {
   const column = BENCHMARK_COLUMNS[benchmark];
@@ -271,6 +273,8 @@ export const dashboardMetricColumns: DashboardMetricColumn[] = [
     .flatMap(({ columns }) => columns),
   ...profileMetricColumns.filter((column) => column.key !== "modalities"),
 ];
+
+export const allMetricColumns = [...resourceMetricColumns, ...dashboardMetricColumns];
 
 type TableColumnGroup =
   | "fixed"

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import type { ModelAtlasModel, ModelAtlasScoreKey } from "../../../src/model-atlas/stats/types";
 import { SCORE_ICONS } from "../../shared/DashboardMarks";
-import { costMetricColumns, type SortKey, speedMetricColumns } from "./column-registry";
+import { resourceMetricColumns, type SortKey } from "./column-registry";
 
 type SortableColumnDefinition = {
   key: SortKey;
@@ -73,8 +73,7 @@ export const staticSortableColumns: SortableColumnDefinition[] = [
     label: better == null ? name : `${name} ↓`,
     searchText,
   })),
-  ...costMetricColumns.map(({ key, label }) => ({ key, label, searchText: label })),
-  ...speedMetricColumns.map(({ key, label }) => ({ key, label, searchText: label })),
+  ...resourceMetricColumns.map(({ key, label }) => ({ key, label, searchText: label })),
   { key: "context", label: "Context", searchText: "Context" },
 ];
 

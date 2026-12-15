@@ -21,9 +21,9 @@ import { backfillFreeModelCosts, prepareOpenRouterModelData } from "./openrouter
 import {
   buildFinalModels,
   prepareModelSelection,
+  type SelectionUpdates,
   selectOpenRouterModelRows,
 } from "./selection/builder";
-import type { ObservationUpdateOptions } from "./selection/observation-updates";
 import {
   buildVersionReplacementMatchSlugOverrides,
   markVersionReplacementRows,
@@ -34,10 +34,10 @@ type OpenRouterLoadResult = {
 };
 
 type ModelDerivationOptions<LoadResult extends OpenRouterLoadResult> = {
-  capabilityState?: CapabilityState;
   modelId?: string | null;
-  observationUpdates?: ObservationUpdateOptions & {
-    previousModels?: readonly ModelAtlasModel[];
+  refresh?: SelectionUpdates & {
+    capabilityState: CapabilityState | null;
+    observedAt: string;
   };
   /** Route telemetry for the eligible cohort, which may be empty; each caller owns its cache and failure policy. */
   loadOpenRouter: (modelIds: string[]) => Promise<LoadResult>;
@@ -76,21 +76,17 @@ export async function deriveModelStats<LoadResult extends OpenRouterLoadResult>(
   const modelRows = backfillFreeModelCosts(assignBenchmarksToVariants(variantRows, sourceData));
   const observations = observationsFromSourceData(sourceData);
   const benchmarkRows = benchmarkRowsFromSourceData(sourceData);
-  const selection = prepareModelSelection(
-    modelRows,
-    STAGE_CONFIG.scoring,
-    options.observationUpdates,
-    options.observationUpdates?.previousModels,
-  );
+  const { refresh } = options;
+  const selection = prepareModelSelection(modelRows, STAGE_CONFIG.scoring, refresh);
   // The Intelligence Index reads quality scores but returns nothing to selection, so publishing it cannot move leaderboard scores or admission.
-  const capabilityState =
-    options.capabilityState &&
-    advanceCapabilityState(
-      options.capabilityState,
-      selection.candidates,
-      options.observationUpdates?.observedAt ?? new Date().toISOString(),
-      observedBenchmarkVersions(benchmarkRows),
-    );
+  const capabilityState = refresh?.capabilityState
+    ? advanceCapabilityState(
+        refresh.capabilityState,
+        selection.candidates,
+        refresh.observedAt,
+        observedBenchmarkVersions(benchmarkRows),
+      )
+    : undefined;
   const eligibleRows = selectOpenRouterModelRows(
     selection,
     STAGE_CONFIG.final,

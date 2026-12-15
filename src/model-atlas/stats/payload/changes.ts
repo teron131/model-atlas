@@ -53,12 +53,13 @@ export type ModelChangeDetailRow = {
   inputs: ModelAtlasInputChange[];
 };
 
-type RefreshChanges = {
-  models: ModelAtlasModel[];
+export type ChangeLogEntries = {
   refreshRunRows: readonly RefreshRunRow[];
   modelScoreChangeRows: readonly ModelScoreChangeRow[];
   modelChangeDetailRows: readonly ModelChangeDetailRow[];
 };
+
+type RefreshChanges = ChangeLogEntries & { models: ModelAtlasModel[] };
 
 type LoggedRefresh = Pick<
   RefreshRunRow,

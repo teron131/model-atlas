@@ -19,7 +19,6 @@ type TaskMetricNumericKey =
 const PRICE_RATIO_TOLERANCE = 1e-9;
 
 export type ObservationUpdateOptions = {
-  observedAt?: string;
   baselineDate: string;
   observedDate: string;
 };

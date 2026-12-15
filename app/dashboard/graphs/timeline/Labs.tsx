@@ -112,7 +112,7 @@ export const TimelineLabs = memo(function TimelineLabs({
           ) : (
             <>
               {labRows.length === LEADING_LAB_COUNT && `Top ${LEADING_LAB_COUNT} with `}
-              {LAB_MINIMUM_MODELS + 1}+ models · Best {MODELS_PER_LAB} per lab
+              {LAB_MINIMUM_MODELS}+ models · Best {MODELS_PER_LAB} per lab
             </>
           )}
         </p>

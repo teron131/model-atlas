@@ -1,5 +1,11 @@
 /** Forward authenticated submissions to the Cloud Run writer that owns SQLite checkpoint publication. */
 
+import {
+  BEARER_REQUIRED,
+  bearerToken,
+  PUBLICATION_UNCONFIRMED,
+  RANKING_SUBMISSION_PATH,
+} from "../../../../src/model-atlas/community/submission";
 import { NO_STORE_HEADERS } from "../../cache-headers";
 
 export const dynamic = "force-dynamic";
@@ -16,15 +22,12 @@ export async function POST(request: Request) {
     );
   }
   const authorization = request.headers.get("authorization") ?? "";
-  // The writer's own answer to a request without a bearer token, given here so an anonymous caller cannot make this route buffer a body and call the writer; the writer still verifies the token.
-  if (!/^Bearer\s+.+$/i.test(authorization)) {
-    return Response.json(
-      { errors: ["A valid bearer token is required"] },
-      { status: 401, headers: NO_STORE_HEADERS },
-    );
+  // Reject anonymous requests before buffering their bodies or calling the writer.
+  if (!bearerToken(authorization)) {
+    return Response.json({ errors: [BEARER_REQUIRED] }, { status: 401, headers: NO_STORE_HEADERS });
   }
   try {
-    const response = await fetch(new URL("/api/community/rankings", writerUrl), {
+    const response = await fetch(new URL(RANKING_SUBMISSION_PATH, writerUrl), {
       method: "POST",
       headers: {
         Authorization: authorization,
@@ -39,7 +42,7 @@ export async function POST(request: Request) {
     });
   } catch {
     return Response.json(
-      { errors: ["Unable to confirm ranking publication; retry the identical submission"] },
+      { errors: [PUBLICATION_UNCONFIRMED] },
       { status: 502, headers: NO_STORE_HEADERS },
     );
   }

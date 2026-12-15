@@ -21,11 +21,10 @@ import { modelName } from "../shared/model-display";
 import { providerBrandColor } from "../shared/provider-theme";
 import { ProviderLogo } from "../shared/ProviderLogo";
 import {
-  costMetricColumns,
   type DashboardMetricColumn,
   dashboardMetricColumns,
   isAmountColumn,
-  speedMetricColumns,
+  resourceMetricColumns,
   type TableColumnKey,
 } from "./column-registry";
 import { resourceRatioColumns, scoreColumnsByKey, scoreMetricColumns } from "./Columns";
@@ -45,7 +44,6 @@ const MARK_FULL_DELTA = 4;
 // Every row leads with its rank and model cells, whichever columns are shown.
 const IDENTITY_COLUMN_COUNT = 2;
 const NO_COLUMN_KEYS: ReadonlySet<TableColumnKey> = new Set();
-const resourceMetricColumns = [...costMetricColumns, ...speedMetricColumns];
 const LOADING_ROW_KEYS = [
   "loading-row-01",
   "loading-row-02",

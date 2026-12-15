@@ -13,7 +13,12 @@ import { getOpenRouterStats } from "./workflow";
 
 const PARTIAL_FETCH_TIMEOUT_MS = 10_000;
 
-const PARTIAL_FETCH_MAX_RETRIES = 1;
+const PARTIAL_FETCH_MAX_ATTEMPTS = 1;
+
+export type OpenRouterSnapshot = {
+  rawPayload: OpenRouterSourcePayload | null;
+  cacheStatus: RawSourceCacheStatus;
+};
 
 /** Load OpenRouter raw stats from SQLite when fresh and complete for the current matched model ids. */
 export async function loadOpenRouterRawPayload(
@@ -22,10 +27,7 @@ export async function loadOpenRouterRawPayload(
   speedConcurrency: number,
   nowEpochSeconds: number,
   options: SourceRefreshOptions = {},
-): Promise<{
-  rawPayload: OpenRouterSourcePayload | null;
-  cacheStatus: RawSourceCacheStatus;
-}> {
+): Promise<OpenRouterSnapshot> {
   return refreshOpenRouterRawPayload(
     readOpenRouterRawCache(db),
     readRawSourceCacheStatus(db, "openrouter", nowEpochSeconds),
@@ -42,10 +44,7 @@ export async function refreshOpenRouterRawPayload(
   modelIds: string[],
   speedConcurrency: number,
   options: SourceRefreshOptions = {},
-): Promise<{
-  rawPayload: OpenRouterSourcePayload | null;
-  cacheStatus: RawSourceCacheStatus;
-}> {
+): Promise<OpenRouterSnapshot> {
   const replaceSourceRows = options.replaceSourceRows === true;
   const requestedModelIds = [...new Set(modelIds)];
   const scopedCache = scopeCachedModels(cached, requestedModelIds);
@@ -75,7 +74,7 @@ export async function refreshOpenRouterRawPayload(
             ...(isPartialRefresh
               ? {
                   timeoutMs: PARTIAL_FETCH_TIMEOUT_MS,
-                  maxRetries: PARTIAL_FETCH_MAX_RETRIES,
+                  maxAttempts: PARTIAL_FETCH_MAX_ATTEMPTS,
                 }
               : {}),
           });

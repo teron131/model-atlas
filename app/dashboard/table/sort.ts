@@ -1,13 +1,7 @@
 /** Sort semantics for leaderboard rows: each column's sort direction and value, header-click toggling, and the stable row sort. */
 
 import { modelDisplayName } from "../shared/model-display";
-import {
-  costMetricColumns,
-  type DashboardMetricColumn,
-  dashboardMetricColumns,
-  type SortKey,
-  speedMetricColumns,
-} from "./column-registry";
+import { allMetricColumns, type DashboardMetricColumn, type SortKey } from "./column-registry";
 import {
   contextWindowValue,
   dashboardMetricValue,
@@ -29,7 +23,7 @@ type Sorter = {
 };
 
 const dashboardMetricSorters = Object.fromEntries(
-  [...costMetricColumns, ...speedMetricColumns, ...dashboardMetricColumns].map((column) => [
+  allMetricColumns.map((column) => [
     column.key,
     {
       direction: column.direction,

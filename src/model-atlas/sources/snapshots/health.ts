@@ -2,7 +2,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 
-import { asNonEmptyString, asRecord } from "../../runtime";
+import { asNonEmptyString } from "../../runtime";
 import type { DatabaseWriter } from "../../sqlite-utils";
 import { RAW_SOURCE_NAMES, type RawSourceName } from "../registry";
 import type {
@@ -14,61 +14,23 @@ import type {
   SourceSnapshots,
 } from "../types";
 
-export function persistedSourceRowStates(db: DatabaseSync): SourceRowState[] {
-  return sourceRowStatesFromRows(
-    db
-      .prepare(
-        "SELECT source, row_key, row_label, 'quarantined_missing_from_source' AS status, missing_from_source_since_epoch_seconds FROM source_quarantines",
-      )
-      .all(),
-  );
-}
-
-function sourceRowStatesFromRows(rows: readonly Record<string, unknown>[]): SourceRowState[] {
-  return rows.flatMap((stateRow) => {
-    const state = asRecord(stateRow);
-    const source =
-      typeof state.source === "string" && RAW_SOURCE_NAMES.includes(state.source as RawSourceName)
-        ? (state.source as RawSourceName)
-        : null;
-    const rowKeyValue = asNonEmptyString(state.row_key);
-    const status =
-      state.status === "active" || state.status === "quarantined_missing_from_source"
-        ? state.status
-        : null;
-    if (source == null || rowKeyValue == null || status == null) {
-      return [];
-    }
-    return [
-      {
-        source,
-        row_key: rowKeyValue,
-        row_label: asNonEmptyString(state.row_label),
-        status,
-        missing_from_source_since_epoch_seconds:
-          typeof state.missing_from_source_since_epoch_seconds === "number"
-            ? state.missing_from_source_since_epoch_seconds
-            : null,
-      },
-    ];
-  });
-}
-
-/** Missing-since maps keep quarantine age stable across refreshes that still omit the same source rows. */
-export function missingSinceBySource(
-  states: readonly SourceRowState[],
+/** Keep quarantine age stable when consecutive refreshes omit the same row, ignoring sources no longer registered. */
+export function readMissingSinceBySource(
+  db: DatabaseSync,
 ): Record<RawSourceName, Map<string, number>> {
   const missingSince = Object.fromEntries(
     RAW_SOURCE_NAMES.map((source) => [source, new Map<string, number>()]),
   ) as Record<RawSourceName, Map<string, number>>;
-  for (const state of states) {
-    if (
-      state.status !== "quarantined_missing_from_source" ||
-      state.missing_from_source_since_epoch_seconds == null
-    ) {
-      continue;
+  const rows = db.prepare(
+    "SELECT source, row_key, missing_from_source_since_epoch_seconds FROM source_quarantines",
+  );
+  for (const row of rows.iterate()) {
+    const source = RAW_SOURCE_NAMES.find((name) => name === row.source);
+    const key = asNonEmptyString(row.row_key);
+    const since = row.missing_from_source_since_epoch_seconds;
+    if (source != null && key != null && typeof since === "number") {
+      missingSince[source].set(key, since);
     }
-    missingSince[state.source].set(state.row_key, state.missing_from_source_since_epoch_seconds);
   }
   return missingSince;
 }

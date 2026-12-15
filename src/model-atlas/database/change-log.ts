@@ -1,10 +1,11 @@
-/** The refresh change log's SQLite codec: the rows the change-history window reads, how refresh runs, score moves, and update details are stored, and how stored events decode, including those logged before update-level fields existed. */
+/** Store and read the rolling SQLite change log, including older events recorded before update details were available. */
 
 import { asFiniteNumber, asNonEmptyString, asRecord } from "../runtime";
 import { type DatabaseWriter, type DbRow, jsonValue, sqliteBooleanValue } from "../sqlite-utils";
 import {
   buildChangeHistory,
   CHANGE_HISTORY_SECONDS,
+  type ChangeLogEntries,
   type ModelChangeDetailRow,
   type ModelScoreChangeRow,
   type RefreshRunRow,
@@ -23,6 +24,14 @@ import type {
   ModelAtlasVariantChanges,
 } from "../stats/types";
 import { SNAPSHOT_TABLES, type SnapshotTableName } from "./tables";
+
+/** Append all three row groups before pruning against the newest run, inside the checkpoint transaction. */
+export function appendChangeLog(db: DatabaseWriter, entries: ChangeLogEntries): void {
+  insertRefreshRuns(db, entries.refreshRunRows);
+  insertModelScoreChanges(db, entries.modelScoreChangeRows);
+  insertModelChangeDetails(db, entries.modelChangeDetailRows);
+  pruneChangeLog(db);
+}
 
 export const CHANGE_LOG_TABLES = [
   SNAPSHOT_TABLES.refresh_runs,

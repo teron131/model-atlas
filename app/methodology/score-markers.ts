@@ -13,7 +13,7 @@ export function scoreMarkers(text: string): { index: number; end: number; score:
   }));
 }
 
-/** Keep source annotations out of heading anchors, image alternatives, and other plain-text metadata. */
+/** Strip the annotation from anchors, image alternatives and other plain text: `:score[Speed]` → `Speed`. */
 export function plainScoreText(text: string): string {
   return text.replaceAll(SCORE_MARKER, "$1");
 }

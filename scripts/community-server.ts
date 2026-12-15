@@ -3,8 +3,14 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 
+import {
+  BEARER_REQUIRED,
+  bearerToken,
+  PUBLICATION_UNCONFIRMED,
+  RANKING_SUBMISSION_PATH,
+} from "../src/model-atlas/community/submission";
 import { submitCommunityRanking } from "../src/model-atlas/database/snapshots/community-rankings";
-import { configuredSnapshotStorage } from "../src/model-atlas/database/snapshots/publish";
+import { configuredSnapshotStorage } from "../src/model-atlas/database/snapshots/gcs";
 
 const token = process.env.MODEL_ATLAS_COMMUNITY_SUBMIT_TOKEN;
 if (!token) throw new Error("MODEL_ATLAS_COMMUNITY_SUBMIT_TOKEN is required");
@@ -17,16 +23,16 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     response.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     response.end(JSON.stringify(body));
   };
-  if (request.method !== "POST" || request.url !== "/api/community/rankings") {
+  if (request.method !== "POST" || request.url !== RANKING_SUBMISSION_PATH) {
     send(404, { errors: ["Unknown endpoint"] });
     return;
   }
-  const presented = request.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+  const presented = bearerToken(request.headers.authorization);
   if (
     !presented ||
     !timingSafeEqual(createHash("sha256").update(presented).digest(), expectedTokenHash)
   ) {
-    send(401, { errors: ["A valid bearer token is required"] });
+    send(401, { errors: [BEARER_REQUIRED] });
     return;
   }
   const chunks: Buffer[] = [];
@@ -55,7 +61,7 @@ createServer((request, response) => {
     response.writeHead(500, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     response.end(
       JSON.stringify({
-        errors: ["Unable to confirm ranking publication; retry the identical submission"],
+        errors: [PUBLICATION_UNCONFIRMED],
       }),
     );
   });

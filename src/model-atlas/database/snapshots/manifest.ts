@@ -44,9 +44,33 @@ export function publicSnapshotBucket(): string {
   return bucket;
 }
 
+export type PublicSnapshotArtifact = {
+  version: string;
+  kind: "payload" | "intelligence-index" | "community-rankings" | "change-history";
+  hash: string;
+};
+
+/** A missing digest means the publisher wrote no file for this version. */
+export function publicSnapshotArtifacts(snapshot: SnapshotVersion) {
+  const artifact = (kind: PublicSnapshotArtifact["kind"], hash: string) => ({
+    version: snapshot.version,
+    kind,
+    hash,
+  });
+  const optional = (kind: PublicSnapshotArtifact["kind"], hash: string | null) =>
+    hash == null ? null : artifact(kind, hash);
+  return {
+    payload: artifact("payload", snapshot.payload_sha256),
+    timeline: optional("intelligence-index", snapshot.intelligence_index_sha256),
+    communityRankings: optional("community-rankings", snapshot.community_rankings_sha256),
+    changeHistory: optional("change-history", snapshot.change_history_sha256),
+  };
+}
+
+/** Only the private checkpoint uses SQLite: (V, checkpoint) → snapshots/V/database.sqlite.gz, (V, payload) → snapshots/V/payload.json.gz. */
 export function snapshotObject(
   version: string,
-  kind: "payload" | "checkpoint" | "intelligence-index" | "community-rankings" | "change-history",
+  kind: PublicSnapshotArtifact["kind"] | "checkpoint",
 ): string {
   const name = kind === "checkpoint" ? "database.sqlite.gz" : `${kind}.json.gz`;
   return `snapshots/${version}/${name}`;

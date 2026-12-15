@@ -18,9 +18,8 @@ import type {
   BenchmarkObservationRow,
 } from "../../benchmarks/observation";
 import { parseModelEffort } from "../../identity/normalization";
-import { nowEpochSeconds } from "../../runtime";
+import { escapeRegExp, nowEpochSeconds } from "../../runtime";
 import {
-  escapeRegExp,
   htmlAttribute,
   mapWithCompetitionRank,
   percentToUnitScore,

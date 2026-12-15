@@ -16,7 +16,7 @@ export const LOGO_CACHE_HEADERS = publicCacheHeaders({
 /** Responses that must reach the origin every time: error replies and community data that changes on submission. */
 export const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
-/** GET validators accept weak tags, lists, and the wildcard without changing the representation's own ETag. */
+/** GET accepts lists and the wildcard, ignoring the weak prefix only for comparison: `W/"v1"` → `"v1"`. */
 export function matchesEtag(ifNoneMatch: string | null, etag: string): boolean {
   const value = etag.replace(/^W\//, "");
   return (

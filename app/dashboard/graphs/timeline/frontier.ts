@@ -1,11 +1,9 @@
 /** The Timeline's record rule: a model sets or ties a record, on the field's frontier and on each leading lab's line, only with enough evidence support, whatever its release age or current portfolio membership. */
 
-export const TIMELINE_START_DATE = "2023-03-14";
 /** The evidence support a model needs to set a record, on the field's frontier and on each lab's line. */
 export const RECORD_MINIMUM_SUPPORT = 0.6;
-/** The lab ranking beneath the Timeline follows this many labs, each charting more than `LAB_MINIMUM_MODELS` models. */
 export const LEADING_LAB_COUNT = 10;
-export const LAB_MINIMUM_MODELS = 5;
+export const LAB_MINIMUM_MODELS = 6;
 
 type Candidate = {
   score: number;
@@ -19,10 +17,10 @@ export function hasRecordSupport({ coverage }: Pick<Candidate, "coverage">): boo
 }
 
 /** Coverage is prepared against retained evidence before view filters. */
-export function coverageFrontier<T extends Candidate>(ordered: T[]): T[] {
-  const eligible = ordered.filter(hasRecordSupport);
+export function coverageFrontier<T extends Candidate>(points: readonly T[]): T[] {
   let best = -Infinity;
-  return [...eligible]
+  return points
+    .filter(hasRecordSupport)
     .sort((a, b) => (a.releaseDate ?? "").localeCompare(b.releaseDate ?? "") || b.score - a.score)
     .filter((point) => {
       if (point.score <= best) return false;
@@ -64,7 +62,7 @@ export function leadingLabs<T extends Candidate & { id: string; provider: string
   return [...groups]
     .flatMap(([provider, group]) => {
       const models = [...group.values()];
-      if (models.length <= LAB_MINIMUM_MODELS) return [];
+      if (models.length < LAB_MINIMUM_MODELS) return [];
       const records = coverageFrontier(models);
       return records.length ? [{ provider, records }] : [];
     })

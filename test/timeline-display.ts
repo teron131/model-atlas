@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 
-import { modelRepresentatives } from "../app/dashboard/graphs/timeline/chart-data";
+import { modelRepresentatives } from "../app/api/timeline/chart-points";
 import { coverageFrontier, leadingLabs } from "../app/dashboard/graphs/timeline/frontier";
 import {
   compactModelVariants,

@@ -1,14 +1,15 @@
 /** Refresh the authoritative SQLite checkpoint in isolation, then publish a complete GCS snapshot. */
 
-import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { copyFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { resourceUsage } from "node:process";
 
 import { evidenceFingerprints, newEvidence } from "../archive";
 import { refreshDatabase } from "../refresh";
 import { readDatabaseSnapshot } from "../sqlite-payload";
-import { SnapshotStorage } from "./gcs";
+import { configuredSnapshotStorage } from "./gcs";
 import { publicSnapshotBucket } from "./manifest";
+import { withCheckpointWorkspace } from "./workspace";
 
 /** An explicit seed is accepted only for an empty store; normal runs always restore the current checkpoint. */
 export async function publishSnapshot({
@@ -71,21 +72,4 @@ export async function readSnapshotHistory() {
 
 export async function migrateSnapshotRetention() {
   return configuredSnapshotStorage().migrateRetention();
-}
-
-export function configuredSnapshotStorage(publicBucket = publicSnapshotBucket()): SnapshotStorage {
-  return new SnapshotStorage(publicBucket, process.env.MODEL_ATLAS_CHECKPOINT_BUCKET ?? "");
-}
-
-export async function withCheckpointWorkspace<T>(
-  run: (databasePath: string) => Promise<T>,
-): Promise<T> {
-  const cacheRoot = resolve(".cache");
-  await mkdir(cacheRoot, { recursive: true });
-  const workspace = await mkdtemp(join(cacheRoot, "snapshot-publication-"));
-  try {
-    return await run(join(workspace, "database.sqlite"));
-  } finally {
-    await rm(workspace, { recursive: true, force: true });
-  }
 }

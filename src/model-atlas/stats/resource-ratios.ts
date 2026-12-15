@@ -154,36 +154,37 @@ export function resourceRatioBenchmarks(
   ];
 }
 
-const ratiosBySnapshot = new WeakMap<
+const referencesBySnapshot = new WeakMap<
   ModelAtlasPayload,
-  (models: readonly ModelAtlasModel[]) => ResourceRatios[]
+  Record<ResourceRatioKind, ReadonlyMap<string, number>>
 >();
 
 /** Each immutable snapshot shares its full-population medians. Source shares and output order still depend on the displayed models. */
-export function prepareDisplayResourceRatios(payload: ModelAtlasPayload) {
-  const cached = ratiosBySnapshot.get(payload);
-  if (cached) return cached;
+export function displayResourceRatios(
+  payload: ModelAtlasPayload,
+  models: readonly ModelAtlasModel[],
+): ResourceRatios[] {
   const portfolio = payload.metadata.scoring.benchmark_portfolio;
-  const references = byKind((kind) =>
-    resourceRatioReferences(resourceRatioObservations(payload.models, portfolio, kind)),
+  let references = referencesBySnapshot.get(payload);
+  if (!references) {
+    references = byKind((kind) =>
+      resourceRatioReferences(resourceRatioObservations(payload.models, portfolio, kind)),
+    );
+    referencesBySnapshot.set(payload, references);
+  }
+  const observations = byKind((kind) =>
+    groupBy(resourceRatioObservations(models, portfolio, kind), (row) => row.model),
   );
-  const ratiosFor = (models: readonly ModelAtlasModel[]): ResourceRatios[] => {
-    const observations = byKind((kind) =>
-      groupBy(resourceRatioObservations(models, portfolio, kind), (row) => row.model),
-    );
-    return models.map((model) =>
-      byKind((kind) => {
-        const measured = observations[kind].get(model) ?? [];
-        return summarizeResourceRatios(
-          measured,
-          references[kind],
-          estimatedAmounts(model, kind, measured),
-        );
-      }),
-    );
-  };
-  ratiosBySnapshot.set(payload, ratiosFor);
-  return ratiosFor;
+  return models.map((model) =>
+    byKind((kind) => {
+      const measured = observations[kind].get(model) ?? [];
+      return summarizeResourceRatios(
+        measured,
+        references[kind],
+        estimatedAmounts(model, kind, measured),
+      );
+    }),
+  );
 }
 
 const ESTIMATE_METRICS = {

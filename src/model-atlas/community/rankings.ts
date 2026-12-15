@@ -23,6 +23,7 @@ const CANDIDATE_RELEASE_DAYS = 90;
 const PULL = 0.5;
 const MAX_MOVE_POINTS = 5;
 const NICKNAME_MAX_LENGTH = 12;
+// Ranking keys use whole UTC seconds with a literal Z: 2026-12-14T10:38:24Z qualifies, 2026-12-14 does not.
 const RANKED_AT_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 type ChainRelation = (typeof CHAIN_RELATIONS)[number];

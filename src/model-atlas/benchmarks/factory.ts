@@ -288,36 +288,31 @@ function validateDefinitions(definitions: BenchmarkDefinitions): void {
       }
       runtimeKeys.add(input.runtime.key);
     }
-    if (definition.presentation.label.trim().length === 0) {
+    const { presentation } = definition;
+    if (presentation.label.trim().length === 0) {
       throw new Error(`Benchmark label cannot be empty for ${key}`);
     }
-    if (definition.presentation.description.trim().length === 0) {
+    if (presentation.description.trim().length === 0) {
       throw new Error(`Benchmark description cannot be empty for ${key}`);
     }
-    if (!Number.isFinite(definition.presentation.order)) {
+    if (!Number.isFinite(presentation.order)) {
       throw new Error(`Benchmark display order must be finite for ${key}`);
     }
-    if (displayOrders.has(definition.presentation.order)) {
-      throw new Error(
-        `Benchmark display order must be unique for ${key}: ${definition.presentation.order}`,
-      );
+    if (displayOrders.has(presentation.order)) {
+      throw new Error(`Benchmark display order must be unique for ${key}: ${presentation.order}`);
     }
-    displayOrders.add(definition.presentation.order);
-    if (definition.presentation.column.key.trim().length === 0) {
+    displayOrders.add(presentation.order);
+    if (presentation.column.key.trim().length === 0) {
       throw new Error(`Benchmark column key cannot be empty for ${key}`);
     }
-    if (columnKeys.has(definition.presentation.column.key)) {
-      throw new Error(
-        `Benchmark column key must be unique for ${key}: ${definition.presentation.column.key}`,
-      );
+    if (columnKeys.has(presentation.column.key)) {
+      throw new Error(`Benchmark column key must be unique for ${key}: ${presentation.column.key}`);
     }
-    columnKeys.add(definition.presentation.column.key);
-    for (const [label, value] of definition.presentation.details ?? []) {
-      if (label.trim().length === 0 || value.trim().length === 0) {
-        throw new Error(`Benchmark presentation details cannot be empty for ${key}`);
-      }
+    columnKeys.add(presentation.column.key);
+    if (hasEmptyDetail(presentation.details)) {
+      throw new Error(`Benchmark presentation details cannot be empty for ${key}`);
     }
-    for (const column of definition.presentation.taskMetricColumns ?? []) {
+    for (const column of presentation.taskMetricColumns ?? []) {
       if (
         column.key.trim().length === 0 ||
         column.metric.trim().length === 0 ||
@@ -335,15 +330,17 @@ function validateDefinitions(definitions: BenchmarkDefinitions): void {
       ) {
         throw new Error(`Benchmark task column tooltip cannot be empty for ${key}: ${column.key}`);
       }
-      for (const [label, value] of column.tooltip?.details ?? []) {
-        if (label.trim().length === 0 || value.trim().length === 0) {
-          throw new Error(
-            `Benchmark task column tooltip details cannot be empty for ${key}: ${column.key}`,
-          );
-        }
+      if (hasEmptyDetail(column.tooltip?.details)) {
+        throw new Error(
+          `Benchmark task column tooltip details cannot be empty for ${key}: ${column.key}`,
+        );
       }
     }
   }
+}
+
+function hasEmptyDetail(details: readonly BenchmarkPresentationDetail[] | undefined): boolean {
+  return details?.some(([label, value]) => !label.trim() || !value.trim()) ?? false;
 }
 
 function validateBenchmarkPolicies(

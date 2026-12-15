@@ -1,4 +1,7 @@
-/** Checkpoint-wide snapshot loading, shared by local builds and production refreshes: here a snapshot is every source's rows for one build, each source reusing its rows in the SQLite checkpoint when they are a cache hit and refetching otherwise, plus each source's updated cache status and row states. OpenRouter is not part of it; `openrouter/snapshot.ts` refreshes it per requested model. */
+/**
+ * Load bulk evidence for local and production refreshes, carrying each source's cache status and missing-row ages forward.
+ * OpenRouter refreshes separately in `openrouter/snapshot.ts` once selection knows which models need telemetry.
+ */
 
 import type { DatabaseSync } from "node:sqlite";
 
@@ -26,7 +29,7 @@ import type {
   SourceSnapshots,
   SourceSnapshotStatus,
 } from "../types";
-import { missingSinceBySource, persistedSourceRowStates } from "./health";
+import { readMissingSinceBySource } from "./health";
 
 type LoadedSourceSnapshots = {
   snapshots: SourceSnapshots;
@@ -40,7 +43,7 @@ export async function loadSourceSnapshots(
 ): Promise<LoadedSourceSnapshots> {
   const caches = readSqliteSourceCaches(db);
   const sourceCacheStatuses = readSourceCacheStatuses(db, nowEpochSeconds);
-  const previousMissingSince = missingSinceBySource(persistedSourceRowStates(db));
+  const previousMissingSince = readMissingSinceBySource(db);
   const [
     artificialAnalysis,
     artificialAnalysisBenchmarkResources,

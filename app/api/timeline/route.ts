@@ -10,10 +10,9 @@ import {
 } from "../../../src/model-atlas/database/runtime-snapshot";
 import type { ModelAtlasPayload } from "../../../src/model-atlas/stats/types";
 import { calibrateTimeline } from "../../../src/model-atlas/timeline/calibration";
-import { capabilityModelId } from "../../../src/model-atlas/timeline/capability";
 import type { HistoricalDataset } from "../../../src/model-atlas/timeline/schemas";
-import { timelineChartPoints } from "../../dashboard/graphs/timeline/chart-data";
 import { matchesEtag } from "../cache-headers";
+import { timelineChartPoints } from "./chart-points";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -48,15 +47,7 @@ export async function GET(request: Request) {
       // Chart representatives follow the leaderboard's listed configurations, read from the same published snapshot.
       const json = JSON.stringify(
         chartPayload != null
-          ? timelineChartPoints(
-              dataset,
-              // A model without a catalog ID has no Timeline position, as the dataset build also skips it.
-              new Map(
-                chartPayload.models.flatMap((model) =>
-                  model.id ? [[capabilityModelId(model), model.scores.intelligence_score]] : [],
-                ),
-              ),
-            )
+          ? timelineChartPoints(dataset, chartPayload.models)
           : withTypicalMisses(display, dataset),
       );
       cached = compress(json).then((body) => ({

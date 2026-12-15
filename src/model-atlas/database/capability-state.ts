@@ -28,7 +28,6 @@ export function readCapabilityState(db: DatabaseSync): CapabilityState | null {
   return { ...state, dataset: unpackTimelineDataset(state.dataset) };
 }
 
-/** The caller commits this state together with its model rows, so a crash cannot publish scores against another ruler. */
 export function writeCapabilityState(db: DatabaseSync, state: CapabilityState): void {
   const prepared = { ...state, dataset: packTimelineDataset(capabilityDataset(state)) };
   db.prepare(

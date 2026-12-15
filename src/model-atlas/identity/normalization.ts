@@ -65,8 +65,19 @@ export type BenchmarkModelRow = {
   reasoning_effort: string | null;
 };
 
+/** Ignore leading route markers and case: "~~Google" → "google". */
 export function normalizeProviderId(providerId: string): string {
   return providerId.toLowerCase().replace(/^~+/, "");
+}
+
+/** An identity needs a nonblank name and exactly one provider and slug without whitespace: "lab/model" qualifies, "lab/model/extra" does not. */
+export function hasQualifiedModelIdentity(model: { id: unknown; name: unknown }): boolean {
+  return (
+    typeof model.id === "string" &&
+    /^[^/\s]+\/[^/\s]+$/.test(model.id) &&
+    typeof model.name === "string" &&
+    model.name.trim().length > 0
+  );
 }
 
 /** Preserve qualified model IDs; otherwise qualify the usable primary or fallback ID with its provider. */
@@ -281,6 +292,7 @@ export function reasoningEffortRank(value: unknown): number {
   return REASONING_EFFORT_RANK[normalized as keyof typeof REASONING_EFFORT_RANK] ?? -1;
 }
 
+/** Read the last path component without requiring a qualified ID: "lab/model" → "model". */
 export function modelSlugFromModelId(modelId: unknown): string | null {
   if (typeof modelId !== "string" || modelId.length === 0) {
     return null;

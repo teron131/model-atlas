@@ -21,7 +21,7 @@ import {
   modelsForVariantDisplay,
 } from "../../src/model-atlas/stats/model-variants";
 import {
-  prepareDisplayResourceRatios,
+  displayResourceRatios,
   type ResourceRatioKind,
   type ResourceRatios,
   type ResourceRatioSummary,
@@ -411,7 +411,10 @@ export function coreJsonPayload(
   const rows = rankRows(
     modelsForVariantDisplay(displayModels, display === "variants", payload.benchmark_observations),
   );
-  const ratios = prepareDisplayResourceRatios(payload)(rows.map(({ model }) => model));
+  const ratios = displayResourceRatios(
+    payload,
+    rows.map(({ model }) => model),
+  );
   return {
     schema: CORE_SCHEMA,
     fetched_at_epoch_seconds: payload.fetched_at_epoch_seconds,
@@ -426,7 +429,7 @@ export function coreJsonPayload(
 export function modelJsonPayload(payload: ModelAtlasPayload, id: string): ModelJsonPayload | null {
   const variants = byIntelligence(payload.models.filter((model) => model.id === id));
   if (variants.length === 0) return null;
-  const ratios = prepareDisplayResourceRatios(payload)(variants);
+  const ratios = displayResourceRatios(payload, variants);
   return {
     schema: MODEL_SCHEMA,
     fetched_at_epoch_seconds: payload.fetched_at_epoch_seconds,

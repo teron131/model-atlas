@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 import {
   getOpenRouterStats,
+  OPENROUTER_MODELS_URL,
   processOpenRouterModelStats,
 } from "../src/model-atlas/sources/openrouter";
 
@@ -15,6 +16,7 @@ const originalFetch = globalThis.fetch;
 
 globalThis.fetch = async (input) => {
   const url = new URL(String(input));
+  if (url.href === OPENROUTER_MODELS_URL) return Response.json({ data: directory });
   requests.push(url.pathname);
   if (url.pathname.endsWith("/endpoint")) {
     if (nextEndpointStatus != null) {
@@ -55,9 +57,8 @@ globalThis.fetch = async (input) => {
 try {
   const firstScrape = getOpenRouterStats({
     modelIds,
-    modelDirectory: directory,
     concurrency: 2,
-    maxRetries: 1,
+    maxAttempts: 1,
   });
   await new Promise<void>((resolve) => setImmediate(resolve));
   assert.equal(
@@ -97,9 +98,8 @@ try {
   requests.length = 0;
   const sequential = await getOpenRouterStats({
     modelIds,
-    modelDirectory: directory,
     concurrency: 1,
-    maxRetries: 1,
+    maxAttempts: 1,
   });
   assert.equal(requests.length, 6, "A new scrape must fetch again and reuse its settled results");
   assert.deepEqual(sequential.models, concurrent.models);
@@ -108,9 +108,8 @@ try {
   nextEndpointStatus = 503;
   const recovered = await getOpenRouterStats({
     modelIds,
-    modelDirectory: directory,
     concurrency: 1,
-    maxRetries: 1,
+    maxAttempts: 1,
   });
   assert.equal(recovered.models[0]!.selected_permaslug, null);
   assert.deepEqual(recovered.models[0]!.performance, {});
@@ -132,9 +131,8 @@ try {
     nextEndpointStatus = status;
     const rejected = await getOpenRouterStats({
       modelIds: [modelIds[0]!],
-      modelDirectory: directory,
-      maxRetries: 3,
-      retryBaseDelayMs: 0,
+      concurrency: 1,
+      maxAttempts: 3,
     });
     assert.equal(rejected.models[0]!.selected_permaslug, null);
     assert.equal(
@@ -148,9 +146,8 @@ try {
   nextEndpointStatus = 429;
   const retried = await getOpenRouterStats({
     modelIds: [modelIds[0]!],
-    modelDirectory: directory,
-    maxRetries: 3,
-    retryBaseDelayMs: 0,
+    concurrency: 1,
+    maxAttempts: 3,
   });
   assert.equal(retried.models[0]!.selected_permaslug, directory[0]!.permaslug);
   assert.equal(requests.filter((path) => path.endsWith("/endpoint")).length, 2);

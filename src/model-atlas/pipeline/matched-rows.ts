@@ -4,6 +4,7 @@ import type { MatchDiagnosticsPayload } from "../identity";
 import {
   canonicalModelKey,
   canonicalReasoningEffort,
+  hasQualifiedModelIdentity,
   modelSlugFromModelId,
   normalizeProviderModelId,
   parseModelEffort,
@@ -130,10 +131,10 @@ export function modelRowsFromMatchDiagnostics(
     // A rejected catalog association must not erase a qualified source identity or borrow its rejected candidate's metadata.
     if (
       matchedModelId == null &&
-      (typeof artificialAnalysisModel.model_id !== "string" ||
-        !/^[^/\s]+\/[^/\s]+$/.test(artificialAnalysisModel.model_id) ||
-        typeof artificialAnalysisModel.name !== "string" ||
-        artificialAnalysisModel.name.trim().length === 0)
+      !hasQualifiedModelIdentity({
+        id: artificialAnalysisModel.model_id,
+        name: artificialAnalysisModel.name,
+      })
     ) {
       return [];
     }

@@ -8,7 +8,7 @@ import {
 import { insertCommunityRanking, readCommunityRankings } from "../community-rankings";
 import { openDatabase } from "../schema";
 import { SnapshotConflictError, type SnapshotStorage } from "./gcs";
-import { withCheckpointWorkspace } from "./publish";
+import { withCheckpointWorkspace } from "./workspace";
 
 const FUTURE_SKEW_MS = 5 * 60_000;
 const PUBLICATION_ATTEMPTS = 3;
@@ -29,7 +29,7 @@ export async function submitCommunityRanking(
   if (Date.parse(ranking.ranked_at) > now.getTime() + FUTURE_SKEW_MS) {
     return { status: 400, body: { errors: ["ranked_at is in the future"] } };
   }
-  for (let attempt = 0; attempt < PUBLICATION_ATTEMPTS; attempt++) {
+  for (let attempt = 1; ; attempt++) {
     try {
       return await withCheckpointWorkspace(async (databasePath) => {
         const current = await store.current();
@@ -71,9 +71,7 @@ export async function submitCommunityRanking(
         };
       });
     } catch (error) {
-      if (!(error instanceof SnapshotConflictError) || attempt === PUBLICATION_ATTEMPTS - 1)
-        throw error;
+      if (!(error instanceof SnapshotConflictError) || attempt >= PUBLICATION_ATTEMPTS) throw error;
     }
   }
-  throw new Error("The benchmark checkpoint kept changing; retry the identical submission");
 }

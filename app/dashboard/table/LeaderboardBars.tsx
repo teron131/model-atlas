@@ -5,7 +5,6 @@
 import {
   type CSSProperties,
   memo,
-  type ReactNode,
   startTransition,
   useCallback,
   useEffect,
@@ -16,11 +15,9 @@ import {
   useState,
 } from "react";
 
-import type { BenchmarkDomain, BenchmarkKey } from "../../../src/model-atlas/benchmarks/catalog";
 import { BENCHMARK_CATALOG } from "../../../src/model-atlas/benchmarks/registry";
 import { modelVariantKey } from "../../../src/model-atlas/stats/model-variants";
-import { DomainChip, domainShares } from "../../shared/DomainShares";
-import { formatResourceRatio } from "../../shared/resource-ratio-display";
+import { DomainChip } from "../../shared/DomainShares";
 import { DomainShareLegend } from "../../shared/ShareBar";
 import { useModelAtlasTheme } from "../../shared/theme";
 import { NOTHING_FOUND } from "../graphs/chart-data";
@@ -45,34 +42,19 @@ import { providerChartColor, providerDisplayName, providerLogo } from "../shared
 import { useDismissibleDetails } from "../shared/use-dismissible-details";
 import { modelLinkName } from "../url-state";
 import { useUrlState } from "../use-url-state";
-import { CAPABILITIES, formatWeight } from "./BenchmarkTooltip";
 import {
-  benchmarkColumnKeys,
-  columnBenchmark,
-  costMetricColumns,
-  type DashboardMetricColumn,
-  dashboardMetricColumns,
-  isAmountColumn,
-  type SortKey,
-  speedMetricColumns,
-  TABLE_COLUMN_GROUP_LABELS,
-  type TableColumnKey,
-  type TableColumnRun,
-  tableColumnRuns,
-  type TaskMetricColumn,
-} from "./column-registry";
-import { resourceRatioColumns, scoreColumnsByKey } from "./Columns";
+  type BarColumn,
+  type BarPanelData,
+  buildBarPanels,
+  lineupModelIds,
+  type RankedBar,
+} from "./bar-panels";
+import { CAPABILITIES, formatWeight } from "./BenchmarkTooltip";
+import { TABLE_COLUMN_GROUP_LABELS, type TableColumnKey } from "./column-registry";
 import type { HeaderTooltipHandler } from "./ColumnTooltip";
 import { ColumnWeightsLegend } from "./ColumnWeightsMap";
-import { formatContext, formatDashboardMetric, formatScore } from "./format";
-import {
-  benchmarkCellResult,
-  contextWindowValue,
-  dashboardMetricValue,
-  estimatedMetricValue,
-  type TableRow,
-} from "./leaderboard-rows";
-import { sortedRows, sorters } from "./sort";
+import { formatScore } from "./format";
+import type { TableRow } from "./leaderboard-rows";
 import type { DashboardColumnTooltip } from "./tooltips";
 
 import graphs from "../graphs/graphs.module.css";
@@ -104,11 +86,6 @@ const MISSING = " has no result";
 const AXIS_LABEL = 44;
 // A panel's caption over its rows, about its title, description, and weights, and the tabs a benchmark's panel adds, for packing panels before they lay out.
 const CAPTION = { height: 100, tabs: 32 };
-// A lab is in the lineup when its best-measured model has results on at least this share of what the best-measured model of any lab has: sources benchmark broadly the labs people follow.
-const NOTABLE_LAB_COVERAGE = 1 / 3;
-// A lab's current series is what it released within this many days of its newest model; a longer window brings back the cheaper lines a new generation replaced, such as Gemini 3.8 Flash beside Gemini 4.
-const CURRENT_SERIES_DAYS = 75;
-const DAY_MS = 86_400_000;
 // A benchmark panel's tabs in the order they sit, each named for what it reads.
 const MEASURES: Record<NonNullable<BarColumn["of"]>["measure"], string> = {
   score: "Score",
@@ -118,25 +95,6 @@ const MEASURES: Record<NonNullable<BarColumn["of"]>["measure"], string> = {
   output_tokens: "Output tokens",
 };
 
-/** What a panel reads from a row: the text its table cell prints, the amount it shows, and whether scoring estimated it. */
-type Reading = { text: string; amount: number; estimated: boolean };
-type BarColumn = {
-  key: SortKey;
-  label: string;
-  /** The score's mark, which a score column's panel carries as the table header does. */
-  icon: ReactNode | null;
-  domain: BenchmarkDomain | null;
-  lowestFirst: boolean;
-  read: (row: TableRow) => Reading | null;
-  format: (value: number) => string;
-  /** The amount a column measures against, drawn as a stronger gridline: 1× of a relative ratio, the benchmark median's spend; null for a column without one. */
-  reference: number | null;
-  /** How its axis places amounts: on a score's or a benchmark result's own linear scale, which the table's meter only rescales to the population's range; on a log scale, as the table's ratio bars draw one, so a panel spanning a hundredfold spreads evenly; or on a log scale with the clock's round values, for seconds shown in minutes and hours. */
-  scale: "linear" | "log" | "clock";
-  /** The benchmark a column reads and what of it, its score or a resource per task, so a benchmark's columns share one panel; null outside the benchmarks and indexes. */
-  of: { benchmark: BenchmarkKey; measure: "score" | TaskMetricColumn["metric"] } | null;
-};
-type Ranked = { key: string; row: TableRow; reading: Reading };
 /** A model the bars can show, whatever efforts the rows hold of it: its link id, its name without an effort, and its best Intelligence. */
 type ModelOption = {
   id: string;
@@ -146,20 +104,6 @@ type ModelOption = {
   intelligence: number;
   released: string | null;
 };
-/** `ranked` holds the lineup and located models with a result, best first; `total` how many of all the rows have one. */
-type Panel = {
-  column: BarColumn;
-  ranked: Ranked[];
-  total: number;
-};
-type PanelGroup = { key: TableColumnRun["group"]; panels: Panel[] };
-
-const metricColumnsByKey = new Map<string, DashboardMetricColumn>(
-  [...costMetricColumns, ...speedMetricColumns, ...dashboardMetricColumns].map((column) => [
-    column.key,
-    column,
-  ]),
-);
 
 /** `rows` are the table's rows as its filters and search leave them, before its row limit; `columnKeys` are the columns it shows. */
 export const LeaderboardBars = memo(function LeaderboardBars({
@@ -190,14 +134,7 @@ export const LeaderboardBars = memo(function LeaderboardBars({
     [rows, find.located],
   );
   const options = useMemo(() => modelOptions(rows), [rows]);
-  const lineup = useMemo(() => {
-    const keys = lineupKeys(rows);
-    return new Set(
-      rows
-        .filter((row) => keys.has(modelVariantKey(row.model)))
-        .flatMap((row) => modelLinkName(row.model) ?? []),
-    );
-  }, [rows]);
+  const lineup = useMemo(() => lineupModelIds(rows), [rows]);
   // The lineup stands until the reader ticks or unticks a model; a chosen model brings every effort the rows hold of it.
   const [chosen, setChosen] = useUrlState("table-models");
   const optionIds = useMemo(() => new Set(options.map(({ id }) => id)), [options]);
@@ -220,28 +157,15 @@ export const LeaderboardBars = memo(function LeaderboardBars({
           ? "all"
           : [...options.filter(({ id }) => ids.has(id)).map(({ id }) => id), ...hiddenIds],
     );
-  const { panels, shown } = useMemo(() => {
-    const shown = new Set(
-      [
-        ...rows.filter((row) => {
-          const name = modelLinkName(row.model);
-          return name != null && shownIds.has(name);
-        }),
-        ...located,
-      ].map((row) => modelVariantKey(row.model)),
-    );
-    // A benchmark brings every measure it reports, whatever columns the table shows, so its panel's tabs are whole; the shown columns pick the tab it opens on.
-    const keys = columnKeys.flatMap((key) => {
-      const benchmark = columnBenchmark(key);
-      return benchmark == null ? [key] : benchmarkColumnKeys(benchmark);
-    });
-    return { panels: barPanels(rows, [...new Set(keys)], shown), shown };
-  }, [rows, columnKeys, shownIds, located]);
+  const { groups, shownVariants } = useMemo(
+    () => buildBarPanels(rows, columnKeys, shownIds, located),
+    [rows, columnKeys, shownIds, located],
+  );
   const [pointed, setPointed] = useState<string | null>(null);
   // A click pins the model it picks, as Pareto pins a star, so it stays lit in every panel once the pointer leaves; picking the pinned model again, as a double click does, opens its sheet.
   const [pinned, setPinned] = useState<string | null>(null);
   const active = pointed ?? pinned;
-  const lit = active != null && shown.has(active) ? active : null;
+  const lit = active != null && shownVariants.has(active) ? active : null;
   // Kept stable between pins, so a memoized row redraws only when its own look changes.
   const pick = useCallback(
     (row: TableRow) => {
@@ -256,7 +180,6 @@ export const LeaderboardBars = memo(function LeaderboardBars({
   useEffect(() => setMounted(true), []);
   const starsReady = useModelAtlasTheme() === "dark" && mounted;
 
-  const groups = useMemo(() => panelGroups(panels), [panels]);
   // The first group stands for no choice, so its link stays bare.
   const [groupKey, setGroupKey] = useUrlState("table-group");
   const group = groups.find(({ key }) => key === groupKey) ?? groups[0];
@@ -295,7 +218,8 @@ export const LeaderboardBars = memo(function LeaderboardBars({
   const litName = litRow == null ? null : modelName(litRow.model);
   const lanes = useMemo(() => packLanes(stacks, columns), [stacks, columns]);
   // At rest the readout names the model found last, else the first panel's leader.
-  const readoutKey = lit ?? lastLocated(find.located) ?? panels[0]?.ranked[0]?.key ?? null;
+  const readoutKey =
+    lit ?? lastLocated(find.located) ?? groups[0]?.panels[0]?.ranked[0]?.key ?? null;
   const readoutRow =
     readoutKey == null ? null : rows.find((row) => modelVariantKey(row.model) === readoutKey);
   const unpin = pinned === readoutKey ? () => setPinned(null) : undefined;
@@ -562,13 +486,17 @@ const BarPanel = memo(function BarPanel({
   );
 });
 
-/** Each benchmark's columns as one panel, its score and every resource it reports as tabs, opening on the first the table shows, as on Cost under the cost preset, and every other column as a panel of its own, titled by its full name, the benchmark's or its card's, since outside the table there is room for it; a card title loses the arrow that marks a lower-is-better column, which the panel's "lowest first" says: "Blended price ↓" → "Blended price". Two tabs reading one measure, such as Terminal-Bench's cost as two sources report it, take their card's source after it. */
+/**
+ * Group each benchmark's score and resources into tabs, opening on the first visible table column (Cost under the cost preset).
+ * When two sources report the same measure, append the source to distinguish their tabs.
+ * Other columns get their own panels with full titles, omitting the arrow because the panel says "lowest first": "Blended price ↓" → "Blended price".
+ */
 function panelStacks(
-  panels: readonly Panel[],
+  panels: readonly BarPanelData[],
   shown: ReadonlySet<TableColumnKey>,
   describe: (key: TableColumnKey) => DashboardColumnTooltip | undefined,
 ) {
-  const stacks: Panel[][] = [];
+  const stacks: BarPanelData[][] = [];
   for (const panel of panels) {
     const last = stacks.at(-1);
     const benchmark = panel.column.of?.benchmark;
@@ -604,7 +532,7 @@ function panelStacks(
 }
 
 /** A panel's place among its benchmark's tabs; a panel of its own reads no benchmark measure. */
-function measureRank({ column }: Panel) {
+function measureRank({ column }: BarPanelData) {
   return column.of == null ? 0 : Object.keys(MEASURES).indexOf(column.of.measure);
 }
 
@@ -688,7 +616,7 @@ function Rows({
   matches,
   onPoint,
   onPick,
-}: BarRowProps & { panel: Panel; title: string }) {
+}: BarRowProps & { panel: BarPanelData; title: string }) {
   const { column, ranked } = panel;
   const id = useId();
   const trails = useMemo(
@@ -869,7 +797,7 @@ const RankedRow = memo(function RankedRow({
   named,
   starsReady,
 }: {
-  entry: Ranked;
+  entry: RankedBar;
   rank: number;
   y: number;
   start: number;
@@ -1041,73 +969,6 @@ function Star({
   );
 }
 
-/** Each column in `columnKeys` that a panel can draw, ranking the `shown` rows in the column's own sort, with the rows it holds no value for left out; a column none of them has a value for draws no panel. */
-function barPanels(
-  rows: readonly TableRow[],
-  columnKeys: readonly TableColumnKey[],
-  shown: ReadonlySet<string>,
-): Panel[] {
-  return columnKeys.flatMap((key) => {
-    const column = barColumn(key);
-    if (column == null) return [];
-    const read = sortedRows(rows, {
-      key: column.key,
-      direction: sorters[column.key].direction,
-    }).flatMap((row) => {
-      const reading = column.read(row);
-      return reading == null ? [] : [{ key: modelVariantKey(row.model), row, reading }];
-    });
-    const ranked = read.filter(({ key }) => shown.has(key));
-    return ranked.length === 0
-      ? []
-      : [
-          {
-            column,
-            ranked,
-            total: read.length,
-          },
-        ];
-  });
-}
-
-/**
- * The models every panel ranks, as Artificial Analysis's charts show each lab's current lineup without hand-picking it: notable labs only, each lab's current series, and in it only the models no sibling at least as new beats on Intelligence at the same price or less, which keeps one model per price tier.
- * A model without a release date belongs to no series and stays out; a model without a price yields to any newer, stronger sibling with one.
- */
-function lineupKeys(rows: readonly TableRow[]): ReadonlySet<string> {
-  const measured = (row: TableRow) =>
-    Object.values(row.model.benchmarks ?? {}).filter((value) => value != null).length;
-  const released = (row: TableRow) => Date.parse(row.model.release_date ?? "");
-  const price = (row: TableRow) => row.model.cost?.blended_price ?? null;
-  const intelligence = (row: TableRow) => row.model.scores.intelligence_score;
-  const notable = Math.max(...rows.map(measured)) * NOTABLE_LAB_COVERAGE;
-  const labs = new Map<string | null, TableRow[]>();
-  for (const row of rows) {
-    if (Number.isNaN(released(row))) continue;
-    labs.set(row.model.provider, [...(labs.get(row.model.provider) ?? []), row]);
-  }
-  const keys = new Set<string>();
-  for (const lab of labs.values()) {
-    if (Math.max(...lab.map(measured)) < notable) continue;
-    const newest = Math.max(...lab.map(released));
-    const current = lab.filter((row) => newest - released(row) <= CURRENT_SERIES_DAYS * DAY_MS);
-    for (const row of current) {
-      const superseded = current.some((other) => {
-        const otherPrice = price(other);
-        const ownPrice = price(row);
-        return (
-          released(other) >= released(row) &&
-          intelligence(other) > intelligence(row) &&
-          otherPrice != null &&
-          (ownPrice == null || otherPrice <= ownPrice)
-        );
-      });
-      if (!superseded) keys.add(modelVariantKey(row.model));
-    }
-  }
-  return keys;
-}
-
 function modelOptions(rows: readonly TableRow[]): ModelOption[] {
   const byId = new Map<string, ModelOption>();
   for (const row of rows) {
@@ -1126,130 +987,6 @@ function modelOptions(rows: readonly TableRow[]): ModelOption[] {
     });
   }
   return [...byId.values()];
-}
-
-/** The panels split by the table's column groups, which the view shows one at a time. */
-function panelGroups(panels: readonly Panel[]): PanelGroup[] {
-  const runs = tableColumnRuns(panels.map(({ column }) => column.key));
-  return runs.map((run, index) => ({
-    key: run.group,
-    panels: panels.slice(run.first, runs[index + 1]?.first ?? panels.length),
-  }));
-}
-
-/** How a panel reads a column; none for a column without a score, result, or amount to rank, such as the model's name, its release, its open weights, or a community index's places. */
-function barColumn(key: TableColumnKey): BarColumn | null {
-  if (key === "evidenceSupport" || key === "change") return null;
-  const lowestFirst = sorters[key].direction === "ascending";
-  if (key === "intelligence" || key === "agentic" || key === "speed" || key === "value") {
-    const score = scoreColumnsByKey[key];
-    return {
-      key,
-      label: score.name,
-      icon: score.icon,
-      domain: null,
-      lowestFirst,
-      read: (row) => {
-        const value = score.score(row.model);
-        return value == null ? null : { text: formatScore(value), amount: value, estimated: false };
-      },
-      format: formatScore,
-      reference: null,
-      scale: "linear",
-      of: null,
-    };
-  }
-  const ratio = resourceRatioColumns.find((candidate) => candidate.key === key);
-  if (ratio != null) {
-    return {
-      key: ratio.key,
-      label: ratio.name,
-      icon: null,
-      domain: null,
-      lowestFirst,
-      read: (row) =>
-        amountReading(row.resourceRatios[ratio.kind].ratio, false, formatResourceRatio),
-      format: formatResourceRatio,
-      reference: 1,
-      scale: "log",
-      of: null,
-    };
-  }
-  if (key === "context") {
-    return {
-      key,
-      label: "Context",
-      icon: null,
-      domain: null,
-      lowestFirst,
-      read: (row) => amountReading(contextWindowValue(row.model), false, formatContext),
-      format: formatContext,
-      reference: null,
-      scale: "log",
-      of: null,
-    };
-  }
-  const column = metricColumnsByKey.get(key);
-  if (column == null) return null;
-  if ("benchmark" in column) {
-    return {
-      key: column.key,
-      label: column.label,
-      icon: null,
-      domain: domainShares(column.benchmark)[0]?.domain ?? null,
-      lowestFirst,
-      read: (row) => {
-        const result = benchmarkCellResult(row, column);
-        return result == null
-          ? null
-          : {
-              text: formatDashboardMetric(result.value, column),
-              amount: result.value,
-              estimated: result.estimated,
-            };
-      },
-      format: (value) => formatDashboardMetric(value, column),
-      reference: null,
-      scale: "linear",
-      of: { benchmark: column.benchmark, measure: "score" },
-    };
-  }
-  if (!isAmountColumn(column)) return null;
-  const format = (value: number) => formatDashboardMetric(value, column);
-  const benchmark = columnBenchmark(column.key);
-  return {
-    key: column.key,
-    label: column.label,
-    icon: null,
-    domain: benchmark == null ? null : (domainShares(benchmark)[0]?.domain ?? null),
-    lowestFirst,
-    read: (row) => {
-      const measured = dashboardMetricValue(row.model, column);
-      const amount =
-        typeof measured === "number" ? measured : estimatedMetricValue(row.model, column);
-      return amountReading(amount, typeof measured !== "number", format);
-    },
-    format,
-    reference: null,
-    scale:
-      "source" in column && column.metric === "seconds" && column.format === "duration"
-        ? "clock"
-        : "log",
-    of:
-      benchmark != null && "benchmarkGroup" in column
-        ? { benchmark, measure: column.metric }
-        : null,
-  };
-}
-
-function amountReading(
-  amount: number | null | undefined,
-  estimated: boolean,
-  format: (value: number) => string,
-): Reading | null {
-  return amount == null || !Number.isFinite(amount)
-    ? null
-    : { text: format(amount), amount, estimated };
 }
 
 /** The readout names a model and its lab only: each panel already gives the model's place beside its value. */

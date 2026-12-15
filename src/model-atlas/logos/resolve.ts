@@ -38,13 +38,13 @@ function nonEmptyString(value: string | null | undefined): string | null {
   return normalizedValue.length > 0 ? normalizedValue : null;
 }
 
+/** Unlike a local asset key, a models.dev slug treats punctuation as a separator: "A.B" → "a-b". */
 function normalizeProvider(provider: string | null | undefined): string | null {
   const providerValue = nonEmptyString(provider);
   if (!providerValue) {
     return null;
   }
   const normalizedProvider = providerValue
-    .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");

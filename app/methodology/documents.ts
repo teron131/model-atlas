@@ -165,13 +165,13 @@ export function documentHref(slug: DocumentSlug): string {
   return slug === "methodology" ? "/methodology" : `/methodology/${slug}`;
 }
 
-/** Carry source-controlled score annotations into navigation without replacing intentionally shortened registry titles. */
+/** Preserve score markers only if the plain heading matches the registry title: `# :score[Speed]` with title `Speed` → `:score[Speed]`. */
 export function documentTitle(markdown: string, fallback: string): string {
   const title = /^# (.+)$/m.exec(markdown)?.[1];
   return title != null && plainScoreText(title) === fallback ? title : fallback;
 }
 
-/** Extract the two heading levels used by the sticky on-page outline. */
+/** Read level two and three headings without inline formatting for the sticky outline: `### **Speed**` → level 3, label `Speed`. */
 export function tableOfContents(markdown: string): TableOfContentsItem[] {
   return markdown.split("\n").flatMap((line): TableOfContentsItem[] => {
     const match = /^(##|###) (.+)$/.exec(line);

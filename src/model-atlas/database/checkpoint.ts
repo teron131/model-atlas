@@ -1,4 +1,4 @@
-/** Derive checkpoint rows from cached source evidence, replacing current state and appending to the windowed change log. */
+/** Derive the rows a refresh will publish and commit them together, replacing current evidence but retaining recent changes. */
 
 import type { DatabaseSync } from "node:sqlite";
 
@@ -12,7 +12,7 @@ import {
 import { sourceDataFromSnapshots } from "../sources/assembly";
 import { BENCHMARK_RAW_WRITERS } from "../sources/benchmarks";
 import { insertModelsDevRawModels } from "../sources/models-dev/write";
-import type { OpenRouterSourcePayload } from "../sources/openrouter";
+import type { OpenRouterSnapshot } from "../sources/openrouter/snapshot";
 import { insertOpenRouterRawRows } from "../sources/openrouter/write";
 import type { RawSourceName } from "../sources/registry";
 import {
@@ -28,9 +28,7 @@ import type {
 import type { DatabaseWriter } from "../sqlite-utils";
 import {
   buildRefreshChanges,
-  type ModelChangeDetailRow,
-  type ModelScoreChangeRow,
-  type RefreshRunRow,
+  type ChangeLogEntries,
   scoringMethodologyJson,
 } from "../stats/payload/changes";
 import { buildCurrentModelAtlasMetadata } from "../stats/payload/metadata";
@@ -40,12 +38,8 @@ import {
 } from "../stats/payload/snapshot-preservation";
 import type { ModelAtlasMetadata, ModelAtlasModel, ModelAtlasPayload } from "../stats/types";
 import type { CapabilityState } from "../timeline/capability";
-import {
-  insertModelChangeDetails,
-  insertModelScoreChanges,
-  insertRefreshRuns,
-  pruneChangeLog,
-} from "./change-log";
+import { writeCapabilityState } from "./capability-state";
+import { appendChangeLog } from "./change-log";
 import { buildDebugTraceRows, type DebugTraceRow, insertDebugTraceRows } from "./debug-trace";
 import {
   insertModelBenchmarkEstimates,
@@ -54,27 +48,21 @@ import {
   insertModelTaskEstimates,
   insertModelTaskMetrics,
 } from "./model-rows";
+import { runInTransaction } from "./schema";
 import { SNAPSHOT_TABLES, type SnapshotTableName } from "./tables";
 
 type DatabaseSnapshotRows = {
   capabilityState?: CapabilityState;
   snapshots: SourceSnapshots;
-  openRouterRawPayload: OpenRouterSourcePayload | null | undefined;
+  openRouterRawPayload: OpenRouterSnapshot["rawPayload"];
   finalModelRows: readonly ModelAtlasModel[];
   debugTraceRows: readonly DebugTraceRow[];
   sourceHealth: ModelAtlasSourceHealth;
   benchmarkUpdateHealth: ModelAtlasMetadata["benchmark_update_health"];
   benchmarkVersions: ModelAtlasMetadata["benchmark_versions"];
   scoringMethodology: string;
-  refreshRunRows: readonly RefreshRunRow[];
-  modelScoreChangeRows: readonly ModelScoreChangeRow[];
-  modelChangeDetailRows: readonly ModelChangeDetailRow[];
+  changes: ChangeLogEntries;
 };
-
-type OpenRouterLoader = (modelIds: string[]) => Promise<{
-  rawPayload: OpenRouterSourcePayload | null;
-  cacheStatus: RawSourceCacheStatus;
-}>;
 
 type DerivedDatabaseSnapshot = {
   rows: DatabaseSnapshotRows;
@@ -141,39 +129,24 @@ const SNAPSHOT_REPLACE_WRITERS = [
   },
 ] satisfies readonly SnapshotWriter[];
 
-const CHANGE_LOG_WRITERS = [
-  {
-    table: SNAPSHOT_TABLES.refresh_runs,
-    write: (db, rows) => insertRefreshRuns(db, rows.refreshRunRows),
-  },
-  {
-    table: SNAPSHOT_TABLES.model_score_changes,
-    write: (db, rows) => insertModelScoreChanges(db, rows.modelScoreChangeRows),
-  },
-  {
-    table: SNAPSHOT_TABLES.model_change_details,
-    write: (db, rows) => insertModelChangeDetails(db, rows.modelChangeDetailRows),
-  },
-] satisfies readonly SnapshotWriter[];
-
 type DatabaseSnapshotVersioning = {
-  capabilityState?: CapabilityState;
-  previousPayload?: ModelAtlasPayload | null;
+  capabilityState: CapabilityState | null;
+  previousPayload: ModelAtlasPayload | null;
   previousScoringMethodology: string | null;
   previousRefreshId: number | null;
   replaceSourceRows?: boolean;
 };
 
-/** Derives model stages from normalized source snapshots while the caller owns storage-specific cache loading. */
+/** Load OpenRouter only for eligible models, then compare the preserved results with the last published rows. */
 export async function deriveDatabaseSnapshot(
   startedAtEpochSeconds: number,
   snapshots: SourceSnapshots,
   sourceCacheStatuses: Record<RawSourceName, RawSourceCacheStatus>,
-  loadOpenRouter: OpenRouterLoader,
+  loadOpenRouter: (modelIds: string[]) => Promise<OpenRouterSnapshot>,
   versioning: DatabaseSnapshotVersioning,
 ): Promise<DerivedDatabaseSnapshot> {
-  const observedDate = new Date(startedAtEpochSeconds * 1000).toISOString().slice(0, 10);
-  const previousModels = versioning.previousPayload?.models ?? [];
+  // Evidence uses the UTC day of the same instant Timeline publishes: 2026-01-02T23:30:00.000Z → 2026-01-02.
+  const observedAt = new Date(startedAtEpochSeconds * 1000).toISOString();
   const sourceData = sourceDataFromSnapshots(snapshots);
   const {
     capabilityState,
@@ -182,20 +155,20 @@ export async function deriveDatabaseSnapshot(
     benchmarkRows,
     openRouterLoad,
   } = await deriveModelStats(sourceData, {
-    capabilityState: versioning.capabilityState,
     loadOpenRouter,
-    observationUpdates: {
+    refresh: {
+      capabilityState: versioning.capabilityState,
+      previousModels: versioning.previousPayload?.models,
       baselineDate: BENCHMARK_VERSION_BASELINE_DATE,
-      observedDate,
-      observedAt: new Date(startedAtEpochSeconds * 1000).toISOString(),
-      previousModels,
+      observedDate: observedAt.slice(0, 10),
+      observedAt,
     },
   });
   const preservedModels = versioning.replaceSourceRows
     ? derivedModels
     : preserveHighSignalSnapshotModels(
         derivedModels,
-        versioning.previousPayload ?? null,
+        versioning.previousPayload,
         STAGE_CONFIG.snapshotPreservation,
         STAGE_CONFIG.scoring,
       );
@@ -224,7 +197,7 @@ export async function deriveDatabaseSnapshot(
       sourceHealth,
     },
   });
-  const changes = buildRefreshChanges(
+  const { models: finalModelRows, ...changes } = buildRefreshChanges(
     startedAtEpochSeconds,
     versioning.previousRefreshId,
     versioning.previousPayload,
@@ -236,15 +209,13 @@ export async function deriveDatabaseSnapshot(
     capabilityState,
     snapshots,
     openRouterRawPayload: openRouterLoad.rawPayload,
-    finalModelRows: changes.models,
+    finalModelRows,
     debugTraceRows,
     sourceHealth,
     benchmarkUpdateHealth: metadata.benchmark_update_health,
     benchmarkVersions: metadata.benchmark_versions,
     scoringMethodology: scoringMethodologyJson(metadata.scoring),
-    refreshRunRows: changes.refreshRunRows,
-    modelScoreChangeRows: changes.modelScoreChangeRows,
-    modelChangeDetailRows: changes.modelChangeDetailRows,
+    changes,
   };
   return {
     rows,
@@ -252,25 +223,32 @@ export async function deriveDatabaseSnapshot(
   };
 }
 
-/** Replace current evidence and model rows, append this refresh to the windowed change log, and update freshness inside the caller's transaction. */
-export function writeCheckpoint(db: DatabaseWriter, rows: DatabaseSnapshotRows): void {
+/** Commit the model rows, history and capability scale together so readers cannot see scores against a different scale. */
+export function writeCheckpoint(db: DatabaseSync, rows: DatabaseSnapshotRows): void {
+  runInTransaction(db, () => {
+    replaceSnapshot(db, rows);
+    appendChangeLog(db, rows.changes);
+    db.prepare(
+      "INSERT INTO snapshot_metadata (updated_at_epoch_seconds, snapshot_preservation_version, benchmark_update_health_json, benchmark_versions_json, scoring_methodology_json) VALUES (?, ?, ?, ?, ?)",
+    ).run(
+      nowEpochSeconds(),
+      SNAPSHOT_PRESERVATION_VERSION,
+      rows.benchmarkUpdateHealth == null ? null : JSON.stringify(rows.benchmarkUpdateHealth),
+      rows.benchmarkVersions == null ? null : JSON.stringify(rows.benchmarkVersions),
+      rows.scoringMethodology,
+    );
+    if (rows.capabilityState) writeCapabilityState(db, rows.capabilityState);
+  });
+}
+
+function replaceSnapshot(db: DatabaseWriter, rows: DatabaseSnapshotRows): void {
   for (const { table } of SNAPSHOT_REPLACE_WRITERS) {
     db.prepare(`DELETE FROM ${table}`).run();
   }
   db.prepare("DELETE FROM snapshot_metadata").run();
-  for (const { write } of [...SNAPSHOT_REPLACE_WRITERS, ...CHANGE_LOG_WRITERS]) {
+  for (const { write } of SNAPSHOT_REPLACE_WRITERS) {
     write(db, rows);
   }
-  pruneChangeLog(db);
-  db.prepare(
-    "INSERT INTO snapshot_metadata (updated_at_epoch_seconds, snapshot_preservation_version, benchmark_update_health_json, benchmark_versions_json, scoring_methodology_json) VALUES (?, ?, ?, ?, ?)",
-  ).run(
-    nowEpochSeconds(),
-    SNAPSHOT_PRESERVATION_VERSION,
-    rows.benchmarkUpdateHealth == null ? null : JSON.stringify(rows.benchmarkUpdateHealth),
-    rows.benchmarkVersions == null ? null : JSON.stringify(rows.benchmarkVersions),
-    rows.scoringMethodology,
-  );
 }
 
 /** The scoring fingerprint the last refresh wrote; null for a new checkpoint or one written before the fingerprint was stored. */

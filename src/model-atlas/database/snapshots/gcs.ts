@@ -1,4 +1,4 @@
-/** GCS publication uploads complete immutable artifacts and commits their manifest with compare-and-swap. */
+/** Store public data and private checkpoints in separate GCS buckets, switching readers to the verified artifacts with one conditional manifest write. */
 
 import { createHash, randomUUID } from "node:crypto";
 import type { ReadStream } from "node:fs";
@@ -21,6 +21,9 @@ import {
   parseSnapshotArtifacts,
   parseSnapshotManifest,
   parseSnapshotPayload,
+  type PublicSnapshotArtifact,
+  publicSnapshotArtifacts,
+  publicSnapshotBucket,
   retainedSnapshotVersions,
   SNAPSHOT_MANIFEST_OBJECT,
   type SnapshotData,
@@ -42,7 +45,10 @@ const compress = promisify(gzip);
 const RESUMABLE_UPLOAD_THRESHOLD_BYTES = 5 * 1024 * 1024;
 const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
 
-/** Bucket ownership, immutable uploads, and the one commit point stay behind this storage boundary. */
+export function configuredSnapshotStorage(publicBucket = publicSnapshotBucket()): SnapshotStorage {
+  return new SnapshotStorage(publicBucket, process.env.MODEL_ATLAS_CHECKPOINT_BUCKET ?? "");
+}
+
 export class SnapshotStorage {
   private readonly publicBucket;
   private readonly checkpointBucket;
@@ -126,35 +132,24 @@ export class SnapshotStorage {
 
   /** Verify the published data before the checkpoint is written, so a mismatched manifest never leaves a checkpoint behind. */
   async restore(manifest: SnapshotVersion, databasePath: string): Promise<SnapshotData> {
+    const artifacts = publicSnapshotArtifacts(manifest);
+    const download = async ({ version, kind, hash }: PublicSnapshotArtifact) => ({
+      bytes: await downloadSnapshotObject(this.publicBucket.file(snapshotObject(version, kind))),
+      hash,
+    });
     const [leaderboard, index, rankings, history] = await Promise.all([
-      downloadSnapshotObject(this.publicBucket.file(snapshotObject(manifest.version, "payload"))),
-      manifest.intelligence_index_sha256
-        ? downloadSnapshotObject(
-            this.publicBucket.file(snapshotObject(manifest.version, "intelligence-index")),
-          )
-        : null,
-      manifest.community_rankings_sha256
-        ? downloadSnapshotObject(
-            this.publicBucket.file(snapshotObject(manifest.version, "community-rankings")),
-          )
-        : null,
-      manifest.change_history_sha256
-        ? downloadSnapshotObject(
-            this.publicBucket.file(snapshotObject(manifest.version, "change-history")),
-          )
-        : null,
+      download(artifacts.payload),
+      artifacts.timeline && download(artifacts.timeline),
+      artifacts.communityRankings && download(artifacts.communityRankings),
+      artifacts.changeHistory && download(artifacts.changeHistory),
     ]);
     const data: SnapshotData = {
-      payload: await decodeSnapshotPayload(leaderboard, manifest),
-      timeline: index
-        ? await decodeIntelligenceIndex(index, manifest.intelligence_index_sha256!)
-        : null,
+      payload: await decodeSnapshotPayload(leaderboard.bytes, manifest),
+      timeline: index ? await decodeIntelligenceIndex(index.bytes, index.hash) : null,
       communityRankings: rankings
-        ? await decodeCommunityRankings(rankings, manifest.community_rankings_sha256!)
+        ? await decodeCommunityRankings(rankings.bytes, rankings.hash)
         : [],
-      changeHistory: history
-        ? await decodeChangeHistory(history, manifest.change_history_sha256!)
-        : [],
+      changeHistory: history ? await decodeChangeHistory(history.bytes, history.hash) : [],
     };
     if (snapshotDataHash(data) !== manifest.data_sha256)
       throw new Error("GCS snapshot data fingerprint does not match its manifest");
@@ -212,36 +207,14 @@ export class SnapshotStorage {
     const dataHash = snapshotDataHash(data);
     const version = randomUUID();
     const checkpointFile = this.checkpointBucket.file(snapshotObject(version, "checkpoint"));
+    const publicArtifact = (kind: PublicSnapshotArtifact["kind"], bytes: Buffer | null) =>
+      bytes && { file: this.publicBucket.file(snapshotObject(version, kind)), bytes };
     const publicArtifacts = [
-      {
-        file: this.publicBucket.file(snapshotObject(version, "payload")),
-        bytes: leaderboard,
-      },
-      ...(index
-        ? [
-            {
-              file: this.publicBucket.file(snapshotObject(version, "intelligence-index")),
-              bytes: index,
-            },
-          ]
-        : []),
-      ...(rankings
-        ? [
-            {
-              file: this.publicBucket.file(snapshotObject(version, "community-rankings")),
-              bytes: rankings,
-            },
-          ]
-        : []),
-      ...(history
-        ? [
-            {
-              file: this.publicBucket.file(snapshotObject(version, "change-history")),
-              bytes: history,
-            },
-          ]
-        : []),
-    ];
+      publicArtifact("payload", leaderboard),
+      publicArtifact("intelligence-index", index),
+      publicArtifact("community-rankings", rankings),
+      publicArtifact("change-history", history),
+    ].filter((artifact) => artifact != null);
     const files = [checkpointFile, ...publicArtifacts.map(({ file }) => file)];
     const checkpointSource = (await open(databasePath, "r")).createReadStream();
     let publication: { manifest: SnapshotManifest; bytes: number } | null = null;
@@ -282,10 +255,7 @@ export class SnapshotStorage {
         manifest,
         bytes:
           checkpoint.value.bytes +
-          leaderboard.length +
-          (index?.length ?? 0) +
-          (rankings?.length ?? 0) +
-          (history?.length ?? 0) +
+          publicArtifacts.reduce((total, { bytes }) => total + bytes.length, 0) +
           (evidenceBytes?.length ?? 0) +
           manifestBytes.length,
       };
@@ -326,34 +296,14 @@ export class SnapshotStorage {
         snapshotVersions(previous.manifest)
           .filter((entry) => !retained.has(entry.version))
           .flatMap((entry) => [
-            this.checkpointBucket
-              .file(snapshotObject(entry.version, "checkpoint"))
-              .setMetadata({ customTime: retiredAt }),
-            this.publicBucket
-              .file(snapshotObject(entry.version, "payload"))
-              .setMetadata({ customTime: retiredAt }),
-            ...(entry.intelligence_index_sha256
-              ? [
-                  this.publicBucket
-                    .file(snapshotObject(entry.version, "intelligence-index"))
-                    .setMetadata({ customTime: retiredAt }),
-                ]
-              : []),
-            ...(entry.community_rankings_sha256
-              ? [
-                  this.publicBucket
-                    .file(snapshotObject(entry.version, "community-rankings"))
-                    .setMetadata({ customTime: retiredAt }),
-                ]
-              : []),
-            ...(entry.change_history_sha256
-              ? [
-                  this.publicBucket
-                    .file(snapshotObject(entry.version, "change-history"))
-                    .setMetadata({ customTime: retiredAt }),
-                ]
-              : []),
-          ]),
+            this.checkpointBucket.file(snapshotObject(entry.version, "checkpoint")),
+            ...Object.values(publicSnapshotArtifacts(entry)).flatMap((artifact) =>
+              artifact
+                ? [this.publicBucket.file(snapshotObject(artifact.version, artifact.kind))]
+                : [],
+            ),
+          ])
+          .map((file) => file.setMetadata({ customTime: retiredAt })),
       );
       for (const result of retired) {
         if (result.status === "rejected")

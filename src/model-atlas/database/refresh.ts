@@ -1,4 +1,4 @@
-/** Refreshes the local SQLite checkpoint: loads source caches, derives and writes every table in one transaction, checks integrity, then compacts it into a replacement file that takes its place; publishing it to GCS is the publisher's job. */
+/** Load source caches, derive and commit the local checkpoint, then check integrity and compact it before publication. */
 
 import { existsSync } from "node:fs";
 import { rename } from "node:fs/promises";
@@ -12,14 +12,9 @@ import { loadSourceSnapshots } from "../sources/snapshots/load";
 import type { RawSourceCacheStatus, SourceRefreshOptions } from "../sources/types";
 import { sqlStringLiteral } from "../sqlite-utils";
 import type { ModelAtlasPayload } from "../stats/types";
-import { readCapabilityState, writeCapabilityState } from "./capability-state";
+import { readCapabilityState } from "./capability-state";
 import { deriveDatabaseSnapshot, readScoringMethodology, writeCheckpoint } from "./checkpoint";
-import {
-  DEFAULT_DATABASE_PATH,
-  openDatabase,
-  removeDatabaseFiles,
-  runInTransaction,
-} from "./schema";
+import { DEFAULT_DATABASE_PATH, openDatabase, removeDatabaseFiles } from "./schema";
 import { readDatabasePayload } from "./sqlite-payload";
 
 type DatabaseRefreshResult = {
@@ -35,7 +30,7 @@ export async function refreshDatabase(
 ): Promise<DatabaseRefreshResult> {
   const startedAtEpochSeconds = nowEpochSeconds();
   const existed = existsSync(outputPath);
-  let db: DatabaseSync | null = await openDatabase(outputPath);
+  const db = await openDatabase(outputPath);
 
   try {
     const previousPayload =
@@ -52,7 +47,7 @@ export async function refreshDatabase(
       sourceCacheStatuses,
       (modelIds) =>
         loadOpenRouterRawPayload(
-          db as DatabaseSync,
+          db,
           modelIds,
           STAGE_CONFIG.openrouter.speedConcurrency,
           startedAtEpochSeconds,
@@ -62,31 +57,25 @@ export async function refreshDatabase(
         previousPayload,
         previousScoringMethodology: readScoringMethodology(db),
         previousRefreshId: latestRefreshId(db),
-        capabilityState: capabilityState ?? undefined,
+        capabilityState,
         replaceSourceRows: options.replaceSourceRows,
       },
     );
 
-    const activeDb = db;
-    runInTransaction(activeDb, () => {
-      writeCheckpoint(activeDb, derived.rows);
-      if (derived.rows.capabilityState)
-        writeCapabilityState(activeDb, derived.rows.capabilityState);
-    });
-    if (activeDb.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok") {
+    writeCheckpoint(db, derived.rows);
+    if (db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok") {
       throw new Error("Refusing to publish a SQLite checkpoint that failed its integrity check");
     }
     const result = {
       path: outputPath,
-      table_row_counts: countTableRows(activeDb),
+      table_row_counts: countTableRows(db),
       source_cache: derived.sourceCacheStatuses,
       final_model_count: derived.rows.finalModelRows.length,
     };
-    await compactDatabaseFile(activeDb, outputPath);
-    db = null;
+    await compactDatabaseFile(db, outputPath);
     return result;
   } finally {
-    db?.close();
+    if (db.isOpen) db.close();
   }
 }
 
@@ -117,7 +106,7 @@ function countTableRows(db: DatabaseSync): Record<string, number> {
   return counts;
 }
 
-/** Compact by vacuuming into a replacement file first so readers never see a partially rewritten database. */
+/** Finish the replacement before closing the database and removing its old files, including SQLite sidecars. */
 async function compactDatabaseFile(db: DatabaseSync, outputPath: string): Promise<void> {
   const persistedPath = `${outputPath}.persisted`;
   await removeDatabaseFiles(persistedPath);
