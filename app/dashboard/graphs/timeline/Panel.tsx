@@ -459,6 +459,23 @@ export const TimelinePanel = memo(function TimelinePanel({
       />
     ) : null;
 
+  // The Timeline has its own request. Until it settles, there is no chart to capture or population to count.
+  if (points == null) {
+    return (
+      <ResearchRegion
+        id="timeline"
+        className={styles.section}
+        plane={styles.panel}
+        capture={{ action: null }}
+      >
+        <div className={timeline.loading} role="status">
+          {error || "Loading Timeline…"}
+          {error && <button onClick={retry}>Retry</button>}
+        </div>
+      </ResearchRegion>
+    );
+  }
+
   return (
     <ResearchRegion
       id="timeline"
@@ -469,23 +486,17 @@ export const TimelinePanel = memo(function TimelinePanel({
       <div className={timeline.content} data-keeps-pick>
         {/* The organization choice and the find field share the figure's top edge, as Pareto's performance choice and its field do; the readout runs beneath them. */}
         <div className={timeline.top}>
-          <OrganizationSelect
-            points={points ?? []}
-            selected={providers}
-            onChange={chooseProviders}
+          <OrganizationSelect points={points} selected={providers} onChange={chooseProviders} />
+          <ChartFind
+            label="Locate models on the Timeline"
+            find={find}
+            documents={findDocuments}
+            describe={timelineSuggestionRow}
+            onChange={changeFind}
+            nothingFound={() => "No Timeline model matches."}
           />
-          {points ? (
-            <ChartFind
-              label="Locate models on the Timeline"
-              find={find}
-              documents={findDocuments}
-              describe={timelineSuggestionRow}
-              onChange={changeFind}
-              nothingFound={() => "No Timeline model matches."}
-            />
-          ) : null}
         </div>
-        {points && shown != null ? (
+        {shown != null ? (
           <InstrumentReadout
             className={timeline.readout}
             label="Timeline model details"
@@ -524,12 +535,7 @@ export const TimelinePanel = memo(function TimelinePanel({
             }
           />
         ) : null}
-        {!points ? (
-          <div className={timeline.loading} role="status">
-            {error || "Loading Timeline…"}
-            {error && <button onClick={retry}>Retry</button>}
-          </div>
-        ) : !visible.length ? (
+        {!visible.length ? (
           <div className={timeline.loading} role="status">
             No dated models in this selection.
           </div>

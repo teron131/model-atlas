@@ -296,7 +296,7 @@ function useCurrentResearchRegion(indexRef: RefObject<HTMLElement | null>) {
   const [currentRegion, setCurrentRegion] = useState<ResearchRegionId | null>(null);
   const scheduleRef = useRef<(() => void) | null>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let updateFrame: number | null = null;
     let anchored: ResearchRegionId | undefined;
     const updateCurrentRegion = () => {
@@ -349,7 +349,13 @@ function useCurrentResearchRegion(indexRef: RefObject<HTMLElement | null>) {
     const followUrl = () => alignRegion();
     const resize = () => (anchored ? alignRegion(anchored) : scheduleUpdate());
     scheduleRef.current = scheduleUpdate;
-    followUrl();
+    // A direct link must open on its region, without animating through the other views while they mount.
+    const initial = readDashboardUrl(new URL(window.location.href)).section;
+    if (initial != null) {
+      const region = sectionRegion(initial);
+      regionElement(region)?.scrollIntoView({ block: "start", behavior: "instant" });
+      alignRegion(region);
+    }
     window.addEventListener("popstate", followUrl);
     window.addEventListener("resize", resize);
     window.addEventListener("scroll", scheduleUpdate, { passive: true });

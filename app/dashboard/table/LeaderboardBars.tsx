@@ -175,10 +175,7 @@ export const LeaderboardBars = memo(function LeaderboardBars({
     },
     [pinned],
   );
-  // The still star images need WebGL, so they are drawn once the page runs in a browser.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const starsReady = useModelAtlasTheme() === "dark" && mounted;
+  const darkTheme = useModelAtlasTheme() === "dark";
 
   // The first group stands for no choice, so its link stays bare.
   const [groupKey, setGroupKey] = useUrlState("table-group");
@@ -186,10 +183,12 @@ export const LeaderboardBars = memo(function LeaderboardBars({
 
   const gridRef = useRef<HTMLDivElement>(null);
   const [gridWidth, setGridWidth] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    const grid = gridRef.current!;
+    setGridWidth(grid.getBoundingClientRect().width);
     // The content box's fractional width, not `clientWidth`, which rounds up as often as down and so can draw a panel half a pixel wider than its column, which then scrolls.
     const observer = new ResizeObserver(([entry]) => setGridWidth(entry!.contentRect.width));
-    observer.observe(gridRef.current!);
+    observer.observe(grid);
     return () => observer.disconnect();
   }, []);
   // Pointing at a bar re-renders every panel, so the cards are built once per group and rows.
@@ -300,7 +299,7 @@ export const LeaderboardBars = memo(function LeaderboardBars({
                   located={located}
                   lit={lit}
                   litName={litName}
-                  starsReady={starsReady}
+                  darkTheme={darkTheme}
                   matches={matches}
                   onPoint={setPointed}
                   onPick={pick}
@@ -416,7 +415,7 @@ type BarRowProps = {
   located: readonly TableRow[];
   lit: string | null;
   litName: string | null;
-  starsReady: boolean;
+  darkTheme: boolean;
   matches: ReadonlySet<string> | null;
   onPoint: (key: string | null) => void;
   onPick: (row: TableRow) => void;
@@ -441,7 +440,7 @@ const BarPanel = memo(function BarPanel({
   const { panel, card, label } = tabs.find((tab) => tab.panel.column.key === tabKey) ?? tabs[0]!;
   const { column, ranked, total } = panel;
   return (
-    <figure className={styles.panel}>
+    <figure className={styles.panel} aria-busy={!drawn}>
       <figcaption className={styles.caption}>
         <div className={styles.head}>
           <button
@@ -602,7 +601,8 @@ const ColumnAbout = memo(function ColumnAbout({ card }: { card: DashboardColumnT
 });
 
 function rowHeight(width: number) {
-  return width < 420 ? 44 : ROW.height;
+  // Two lines of a narrow name use 14px each, leaving 4px between neighbouring labels.
+  return width < 420 ? 32 : ROW.height;
 }
 
 function Rows({
@@ -612,7 +612,7 @@ function Rows({
   located,
   lit,
   litName,
-  starsReady,
+  darkTheme,
   matches,
   onPoint,
   onPick,
@@ -772,7 +772,7 @@ function Rows({
             scale={stars[index]!.scale}
             match={matches?.has(entry.key) === true}
             named={named.has(entry.key)}
-            starsReady={starsReady}
+            darkTheme={darkTheme}
           />
         ))}
         {litColor != null && <XAxisGuides color={litColor} bottom={bottom} guides={guides} />}
@@ -795,7 +795,7 @@ const RankedRow = memo(function RankedRow({
   scale,
   match,
   named,
-  starsReady,
+  darkTheme,
 }: {
   entry: RankedBar;
   rank: number;
@@ -809,7 +809,7 @@ const RankedRow = memo(function RankedRow({
   scale: number;
   match: boolean;
   named: boolean;
-  starsReady: boolean;
+  darkTheme: boolean;
 }) {
   const logo = providerLogo(row.model.provider);
   const color = providerChartColor(row.model.provider);
@@ -854,7 +854,7 @@ const RankedRow = memo(function RankedRow({
         style={{ "--run": `${start - end}px` } as CSSProperties}
         opacity={reading.estimated ? MUTED_STAR_GLOW : 1}
       >
-        <Star x={end} y={y} color={color} role={role} scale={scale} starsReady={starsReady} />
+        <Star x={end} y={y} color={color} role={role} scale={scale} darkTheme={darkTheme} />
       </g>
       <text
         className={reading.estimated ? `${styles.value} ${styles.estimated}` : styles.value}
@@ -945,16 +945,16 @@ function Star({
   color,
   role,
   scale,
-  starsReady,
+  darkTheme,
 }: {
   x: number;
   y: number;
   color: string;
   role: SkyStarRole;
   scale: number;
-  starsReady: boolean;
+  darkTheme: boolean;
 }) {
-  const image = starsReady ? stillStarImage(color, role) : null;
+  const image = darkTheme ? stillStarImage(color, role) : null;
   if (image == null) return <StarMark cx={x} cy={y} color={color} radius={4 * scale} />;
   const span = stillStarSpan(role) * scale;
   return (

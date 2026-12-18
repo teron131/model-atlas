@@ -16,7 +16,7 @@ function clampDisplayLimit(limit: number, maximum: number): number {
 
 /** Clamp the rendered limit without discarding the user's requested value as filters change. */
 export function useDisplayLimit(maximum: number): [number, (value: number) => void] {
-  const [limit, setLimit] = useState(DEFAULT_DISPLAY_ITEMS);
+  const [limit, setLimit] = useState(maximum);
   return [clampDisplayLimit(limit, maximum), setLimit];
 }
 

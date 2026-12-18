@@ -42,12 +42,10 @@ const emptyColumnTooltips: ModelAtlasColumnTooltips = {};
 export function DashboardLeaderboard({
   payload,
   errorMessage,
-  isLoading,
   filters,
 }: {
   payload: ModelAtlasPayload | null;
   errorMessage: string | null;
-  isLoading: boolean;
   filters: GlobalModelFilters;
 }) {
   const [requestedSort, setSortState] = useUrlState("sort");
@@ -170,7 +168,7 @@ export function DashboardLeaderboard({
     ]
       .filter((part) => part != null)
       .join(" · ") || null;
-  const emptyMessage = errorMessage ?? (payload == null ? "Loading stats" : "No models");
+  const emptyMessage = errorMessage ?? "No models";
 
   useEffect(() => {
     setLimit(scopedRows.length);
@@ -266,7 +264,6 @@ export function DashboardLeaderboard({
             searchedLabels={labels}
             visibleRows={visibleRows}
             emptyMessage={emptyMessage}
-            isLoading={isLoading}
             isSorting={deferredSortState !== sortState}
             onSort={handleSort}
             onTooltip={showTooltip}

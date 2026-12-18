@@ -1,20 +1,24 @@
 "use client";
 
-/** Follow a CSS media query on the client, starting unmatched so the server render and hydration agree. */
+/** Server markup and hydration start unmatched. Views mounted after hydration need the real breakpoint on their first render, before tables hold column widths and plots measure labels. */
 
-import { useEffect, useState } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 
-/** Whether `query` matches, updated as the viewport crosses it; `false` until the first client effect. */
 export function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(false);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia(query);
-    const update = () => setMatches(mediaQuery.matches);
-    update();
-    mediaQuery.addEventListener("change", update);
-    return () => mediaQuery.removeEventListener("change", update);
-  }, [query]);
-
-  return matches;
+  const media = useMemo(
+    () => (typeof window === "undefined" ? null : window.matchMedia(query)),
+    [query],
+  );
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      media?.addEventListener("change", notify);
+      return () => media?.removeEventListener("change", notify);
+    },
+    [media],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => media?.matches ?? false,
+    () => false,
+  );
 }

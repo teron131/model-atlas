@@ -33,7 +33,8 @@
   pointer-events: none;
 }
 .loading {
-  min-height: 360px;
+  /* A direct Timeline link needs enough page below the heading to align it before its chart arrives. */
+  min-height: calc(100svh - var(--dashboard-rail-height, 48px) - var(--research-gap));
   display: flex;
   align-items: center;
   justify-content: center;

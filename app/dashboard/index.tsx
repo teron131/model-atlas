@@ -47,8 +47,8 @@ export function Dashboard() {
 
   const referenceModels = useMemo(() => payload?.models ?? [], [payload]);
   const providerChoices = useMemo(() => providerOptions(referenceModels), [referenceModels]);
-  const isInitialLoading = payload == null && errorMessage == null;
   const regions = useRegionPopulations(payload, filters);
+  const isInitialLoading = regions.payload == null && errorMessage == null;
   // On refresh the charts take the new snapshot's results while the deferred filters and populations catch up.
   const chartPayload = regions.payload == null ? null : payload;
   const chartsFor = useMemo(() => chartPayload && prepareChartData(chartPayload), [chartPayload]);
@@ -57,16 +57,19 @@ export function Dashboard() {
     [chartsFor, regions.modelRows, regions.variantModels],
   );
 
-  // The hero and the leaderboard keep their places while the payload arrives, so neither remounts when the rail and the analyses join them.
+  // Mount the sky while rankings download so the shaders can compile in parallel. Each region mounts directly in its chosen view.
   return (
     <main className="dashboard-main" aria-busy={isInitialLoading}>
+      <p className="dashboard-wait" role="status">
+        Model Atlas is taking longer than usual. <a href="">Reload</a>
+      </p>
       <ModelAtlasHeader page="dashboard">
         {regions.signature.referenceModels.length > 0 && <ModelSearchButton />}
       </ModelAtlasHeader>
       <div className={graphStyles.atlas} data-capture-theme>
         <ModelSignature
           {...regions.signature}
-          loading={regions.payload == null && errorMessage == null}
+          loading={isInitialLoading}
           retry={payload == null && errorMessage != null ? refreshPayload : null}
         />
         {payload != null && regions.payload != null ? (
@@ -79,13 +82,14 @@ export function Dashboard() {
             />
           </ResearchRail>
         ) : null}
-        <LeaderboardRegion
-          charts={charts}
-          payload={payload}
-          errorMessage={errorMessage}
-          isLoading={isInitialLoading}
-          filters={filters}
-        />
+        {!isInitialLoading && (
+          <LeaderboardRegion
+            charts={charts}
+            payload={payload}
+            errorMessage={errorMessage}
+            filters={filters}
+          />
+        )}
         {regions.payload != null && charts != null ? (
           <ParetoRegion
             charts={charts}
@@ -147,7 +151,7 @@ function useRegionPopulations(snapshot: ModelAtlasPayload | null, filters: Globa
   return { payload, referenceModels: reference, models, modelRows, variantModels, signature };
 }
 
-/** The table holds the Leaderboard region until the charts' data arrives, whichever chart is chosen. */
+/** A failed initial request leaves the error in the table until the reader retries from the hero. */
 function LeaderboardRegion({
   charts,
   ...table

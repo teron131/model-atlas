@@ -129,6 +129,8 @@ async function stageCapture(element: HTMLElement, width: number) {
     // A fixed stage lets the copy take its own width whatever layout its ancestors set.
     const stage = frameDocument.createElement("div");
     stage.style.position = "fixed";
+    // The copied dashboard stays hidden because the sky that triggers its reveal is outside the export.
+    stage.style.visibility = "visible";
     stage.style.top = "0";
     stage.style.left = "0";
     stage.style.width = `${width}px`;

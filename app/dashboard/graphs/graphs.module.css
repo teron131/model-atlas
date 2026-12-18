@@ -582,6 +582,7 @@
 }
 
 /* Where the sky draws, it carries the horizon and the stars; the SVG's marks stay as pointer and focus targets, painted only to show keyboard focus. */
+.skyStage:not([data-sky]) .skyCanvas,
 .skyStage[data-sky] .horizon,
 .skyStage[data-sky] .starGlows {
   display: none;
@@ -905,15 +906,14 @@ svg:has(.cursorProjection) .axisLabel {
   opacity: 0.2;
 }
 
+/* Fill and stroke switch immediately when SVG takes over from a lost canvas. Fading from transparent would leave a frame without stars. */
 .datavizPoint {
   outline: none;
   transform-box: fill-box;
   transform-origin: center;
   transition:
-    fill 0.12s ease,
     opacity 0.16s ease,
     r 0.16s ease,
-    stroke 0.16s ease,
     stroke-width 0.12s ease,
     transform 0.12s ease;
 }

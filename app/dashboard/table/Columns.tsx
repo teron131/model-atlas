@@ -13,7 +13,7 @@ type SortableColumnDefinition = {
   className?: string;
 };
 
-/** A score column also carries its mark, its full name, and its score and evidence-support readers, which the phone score strip, the evidence column, and the model sheet share. */
+/** A score column also carries its mark, its full name, and its score and evidence-support readers, which the evidence column and the model sheet share. */
 type ScoreColumnDefinition = SortableColumnDefinition & {
   key: ModelAtlasScoreKey;
   name: string;
@@ -71,6 +71,7 @@ export const staticSortableColumns: SortableColumnDefinition[] = [
   ...resourceRatioColumns.map(({ key, name, better, searchText }) => ({
     key,
     label: better == null ? name : `${name} ↓`,
+    className: "resource-ratio",
     searchText,
   })),
   ...resourceMetricColumns.map(({ key, label }) => ({ key, label, searchText: label })),

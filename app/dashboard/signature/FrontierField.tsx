@@ -2,7 +2,7 @@
 
 /** One fixed WebGL layer renders the frontier sky behind the dashboard and runs its scroll-driven camera. */
 
-import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
 import { clamp01, smoothstep } from "../../../src/model-atlas/math-utils";
@@ -60,7 +60,8 @@ export function FrontierField({
   onSelectStar,
   onInspect,
 }: {
-  stars: SkyStar[];
+  /** Null while waiting for rankings. An empty result or a failed request can still show the sky. */
+  stars: SkyStar[] | null;
   focusKey: string | null;
   horizon: number | null;
   heroRef: RefObject<HTMLElement | null>;
@@ -74,18 +75,16 @@ export function FrontierField({
   const horizonRef = useRef(horizon);
   const skyRef = useRef<ReturnType<typeof createSky> | null>(null);
   const invalidateRef = useRef<(() => void) | null>(null);
-  const openRef = useRef<(() => void) | null>(null);
   const labelElements = useRef(new Map<string, HTMLSpanElement>());
   const [mode, setMode] = useState<"loading" | "webgl" | "static">("loading");
   const labels = useMemo(
-    () => stars.flatMap((star) => (star.label == null ? [] : [star.label])),
+    () => stars?.flatMap((star) => (star.label == null ? [] : [star.label])) ?? [],
     [stars],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     starsRef.current = stars;
-    skyRef.current?.setStars(stars);
-    openRef.current?.();
+    if (stars != null) skyRef.current?.setStars(stars);
     invalidateRef.current?.();
   }, [stars]);
 
@@ -98,7 +97,7 @@ export function FrontierField({
     invalidateRef.current?.();
   }, [focusKey]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     horizonRef.current = horizon;
     skyRef.current?.setHorizon(horizon);
     invalidateRef.current?.();
@@ -125,7 +124,7 @@ export function FrontierField({
     camera.position.set(0, 0, CAMERA_DISTANCE);
     const sky = createSky(scene, camera);
     sky.setHorizon(horizonRef.current);
-    sky.setStars(starsRef.current);
+    if (starsRef.current != null) sky.setStars(starsRef.current);
     skyRef.current = sky;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -141,14 +140,14 @@ export function FrontierField({
       pointer: null,
     };
     let cameraScroll = 0;
-    let introStart = performance.now();
+    let introStart: number | null = null;
     let lastRender = 0;
     let animating = false;
     let frame = 0;
     let dirty = true;
     let lost = false;
     let compiled = false;
-    let opened = false;
+    let sizeChanged = false;
     // The mouse wherever it is on the page; frames pass it to the sky as `pointer` only while it is over open sky.
     let mouse: { x: number; y: number } | null = null;
     let inspected: SkyStar | null = null;
@@ -165,8 +164,18 @@ export function FrontierField({
 
     /** Draw one frame and report whether the opening or a transition still needs frames. */
     const render = (now: number) => {
-      frameState.elapsed =
-        motion.matches || lastRender === 0 ? Infinity : (now - lastRender) / 1000;
+      // Resizing clears the drawing buffer. Resize and paint together, even on a still sky.
+      if (sizeChanged) {
+        renderer.setSize(frameState.width, frameState.height, false);
+        sizeChanged = false;
+      }
+      if (introStart == null) {
+        introStart = now;
+        restartSkyClock(now);
+      }
+      frameState.time = ambient() ? readSkyClock(now) : 0;
+      const firstFrame = lastRender === 0;
+      frameState.elapsed = motion.matches || firstFrame ? Infinity : (now - lastRender) / 1000;
       lastRender = now;
       const bounds = hero.getBoundingClientRect();
       const scroll = Math.max(0, window.scrollY);
@@ -193,6 +202,8 @@ export function FrontierField({
       placeLabels(sky.labels(), bounds);
       exploreStars(pointer);
       renderer.render(scene, camera);
+      // The dashboard can reveal this frame only after the draw, including after a graphics reset.
+      if (firstFrame) setMode("webgl");
       return frameState.intro < 1 || cameraScroll !== target || sky.settling();
     };
 
@@ -271,7 +282,6 @@ export function FrontierField({
       frame = 0;
       if (document.hidden || lost) return;
       const moving = ambient();
-      frameState.time = moving ? readSkyClock(now) : 0;
       const interval =
         window.scrollY > hero.offsetHeight ? FIELD_FRAME_INTERVAL : HERO_FRAME_INTERVAL;
       if (dirty || animating || (moving && now - lastRender >= interval)) {
@@ -283,23 +293,16 @@ export function FrontierField({
     const invalidate = () => {
       dirty = true;
       if (!compiled || frame !== 0 || document.hidden || lost) return;
+      if (starsRef.current == null || horizonRef.current == null) return;
       frame = requestAnimationFrame(loop);
-    };
-    // The stars ignite once both their data and the shaders are ready.
-    const open = () => {
-      if (opened || !compiled || starsRef.current.length === 0) return;
-      opened = true;
-      introStart = performance.now();
-      // The sky clock starts with the opening, so every rim's first pulse crosses while the stars light rather than before the page shows.
-      restartSkyClock(introStart);
-      frameState.time = 0;
-      invalidate();
     };
     const resize = () => {
       labelSlots.clear();
-      frameState.width = Math.max(1, host.clientWidth);
-      frameState.height = Math.max(1, host.clientHeight);
-      renderer.setSize(frameState.width, frameState.height, false);
+      const width = Math.max(1, host.clientWidth);
+      const height = Math.max(1, host.clientHeight);
+      if (width !== frameState.width || height !== frameState.height) sizeChanged = true;
+      frameState.width = width;
+      frameState.height = height;
       camera.aspect = frameState.width / frameState.height;
       camera.updateProjectionMatrix();
       // Measure the line box at rest. The word itself translates during the opening.
@@ -332,22 +335,22 @@ export function FrontierField({
       const index = starAt(event.clientX, event.clientY);
       if (index != null) onSelectStarRef.current(sky.stars()[index]!.key);
     };
-    const visibility = () => {
-      // A tab opened in the background plays the opening when it is first seen.
-      if (!document.hidden && lastRender === 0) introStart = performance.now();
-      invalidate();
-    };
     const contextLost = (event: Event) => {
       event.preventDefault();
       lost = true;
+      lastRender = 0;
       onInspect(null);
       hero.style.cursor = "";
       cancelAnimationFrame(frame);
       frame = 0;
       setMode("static");
     };
+    // Three rebuilds its graphics state on restoration. Keep the complete CSS sky until the next draw.
+    const contextRestored = () => {
+      lost = false;
+      invalidate();
+    };
     invalidateRef.current = invalidate;
-    openRef.current = open;
     const observer = new ResizeObserver(resize);
     observer.observe(host);
     observer.observe(hero);
@@ -356,18 +359,24 @@ export function FrontierField({
     window.addEventListener("pointermove", track, { passive: true });
     window.addEventListener("click", select);
     document.documentElement.addEventListener("pointerleave", leave);
-    document.addEventListener("visibilitychange", visibility);
+    document.addEventListener("visibilitychange", invalidate);
     motion.addEventListener("change", invalidate);
     renderer.domElement.addEventListener("webglcontextlost", contextLost);
+    renderer.domElement.addEventListener("webglcontextrestored", contextRestored);
     resize();
     // Finish shader compilation before starting the reveal, so its first frames do not pay for graphics setup.
-    void renderer.compileAsync(scene, camera).then(() => {
-      if (skyRef.current !== sky || lost) return;
-      compiled = true;
-      open();
-      invalidate();
-      setMode("webgl");
-    });
+    void renderer
+      .compileAsync(scene, camera)
+      .then(() => {
+        if (skyRef.current !== sky) return;
+        compiled = true;
+        invalidate();
+      })
+      .catch((error: unknown) => {
+        if (skyRef.current !== sky) return;
+        console.error("Unable to prepare the dashboard sky", error);
+        setMode("static");
+      });
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -375,11 +384,11 @@ export function FrontierField({
       window.removeEventListener("pointermove", track);
       window.removeEventListener("click", select);
       document.documentElement.removeEventListener("pointerleave", leave);
-      document.removeEventListener("visibilitychange", visibility);
+      document.removeEventListener("visibilitychange", invalidate);
       motion.removeEventListener("change", invalidate);
       renderer.domElement.removeEventListener("webglcontextlost", contextLost);
+      renderer.domElement.removeEventListener("webglcontextrestored", contextRestored);
       invalidateRef.current = null;
-      openRef.current = null;
       skyRef.current = null;
       sky.dispose();
       renderer.dispose();

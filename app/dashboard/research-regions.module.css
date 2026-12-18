@@ -35,14 +35,11 @@
 
 @media (max-width: 520px) {
   .shortcuts {
-    gap: clamp(16px, 6vw, 30px);
+    gap: 5vw;
   }
   .shortcuts a {
-    flex-direction: column;
-    justify-content: center;
-    min-width: 44px;
-    gap: 3px;
-    font-size: var(--type-data-size);
+    gap: 4px;
+    font-size: var(--sans-note);
   }
   .shortcuts svg {
     width: 12px;

@@ -15,7 +15,7 @@
 }
 
 /* Fixed field layers: a static gradient, the WebGL light field over it, and film grain over both. */
-/* The hero opens on plain night; only the layer that draws the field fades in, WebGL once it is ready or CSS where it cannot run, with the grain over either. */
+/* The dashboard fades in as one surface. The chosen sky must already be at full strength underneath it. */
 .atmosphere,
 .field,
 .grain {
@@ -23,7 +23,6 @@
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 1200ms ease;
 }
 
 .field[data-sky="webgl"],
@@ -226,6 +225,7 @@
   display: block;
   padding-right: 0.036em;
   animation: title-rise 1300ms cubic-bezier(0.2, 0.75, 0, 1) both;
+  animation-play-state: var(--opening-play-state);
 }
 
 @keyframes title-rise {
@@ -284,6 +284,7 @@
   align-items: center;
   min-height: var(--row-height);
   animation: register-draw 900ms cubic-bezier(0.2, 0.75, 0, 1) both;
+  animation-play-state: var(--opening-play-state);
 }
 
 .registerItem:nth-child(2) {
@@ -473,13 +474,10 @@
     animation: none;
   }
 
-  .atmosphere,
-  .field,
   .starLabel,
   .starReadout,
   .registerRole,
-  .registerStar,
-  .grain {
+  .registerStar {
     transition: none;
   }
 
@@ -504,7 +502,9 @@
   }
 
   .title {
-    font-size: min(24vw, 17svh);
+    /* Meet the desktop title at 15vw on the 720px boundary, with space above the rim on phones. */
+    font-size: min(18.5vw, 17svh, 108px);
+    line-height: 1.25;
     padding-top: max(145px, 20svh);
   }
 

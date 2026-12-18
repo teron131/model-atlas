@@ -1,4 +1,4 @@
-/** Leaderboard rows and their cells, plus the loading, empty, and image-export rows: a row opens its model sheet on click, draws its full cells only while near the viewport or focused, and hides display-only name tokens such as "preview". */
+/** Leaderboard rows and their cells, plus empty and image-export rows: a row opens its model sheet on click, draws its full cells only while near the viewport or focused, and hides display-only name tokens such as "preview". */
 
 import { Columns2 } from "lucide-react";
 import { type CSSProperties, memo, useLayoutEffect, useRef, useState } from "react";
@@ -44,20 +44,6 @@ const MARK_FULL_DELTA = 4;
 // Every row leads with its rank and model cells, whichever columns are shown.
 const IDENTITY_COLUMN_COUNT = 2;
 const NO_COLUMN_KEYS: ReadonlySet<TableColumnKey> = new Set();
-const LOADING_ROW_KEYS = [
-  "loading-row-01",
-  "loading-row-02",
-  "loading-row-03",
-  "loading-row-04",
-  "loading-row-05",
-  "loading-row-06",
-  "loading-row-07",
-  "loading-row-08",
-  "loading-row-09",
-  "loading-row-10",
-  "loading-row-11",
-  "loading-row-12",
-] as const;
 
 export function EmptyStateRow({ message, columnCount }: { message: string; columnCount: number }) {
   return (
@@ -65,59 +51,6 @@ export function EmptyStateRow({ message, columnCount }: { message: string; colum
       <td className="empty" colSpan={columnCount}>
         {message}
       </td>
-    </tr>
-  );
-}
-
-export function LoadingRows({
-  columnKeys,
-  ruledColumnKeySet,
-}: {
-  columnKeys: readonly TableColumnKey[];
-  ruledColumnKeySet: ReadonlySet<TableColumnKey>;
-}) {
-  return (
-    <>
-      {LOADING_ROW_KEYS.map((key, index) => (
-        <LoadingRow
-          key={key}
-          index={index}
-          columnKeys={columnKeys}
-          ruledColumnKeySet={ruledColumnKeySet}
-        />
-      ))}
-    </>
-  );
-}
-
-function LoadingRow({
-  index,
-  columnKeys,
-  ruledColumnKeySet,
-}: {
-  index: number;
-  columnKeys: readonly TableColumnKey[];
-  ruledColumnKeySet: ReadonlySet<TableColumnKey>;
-}) {
-  return (
-    <tr className="loading-row" style={{ "--loading-row-index": index } as CSSProperties}>
-      <td className="rank">
-        <span className="loading-block loading-rank" />
-      </td>
-      <td className="model-column">
-        <div className="model-cell loading-model-cell">
-          <span className="provider-logo loading-logo" />
-          <div className="model-copy loading-model-copy">
-            <span className="loading-block loading-model-name" />
-            <span className="loading-block loading-model-id" />
-          </div>
-        </div>
-      </td>
-      {columnKeys.slice(2).map((key) => (
-        <td className={tableCellClassName(key, ruledColumnKeySet)} key={`loading-${key}`}>
-          <span className="loading-block loading-metric" />
-        </td>
-      ))}
     </tr>
   );
 }
@@ -133,7 +66,7 @@ export const ModelRow = memo(function ModelRow({
   rowData,
   visibleColumnKeySet,
   ruledColumnKeySet,
-  scoreStrip,
+  compact,
   sheetOpen,
   kept,
   detailed,
@@ -141,7 +74,7 @@ export const ModelRow = memo(function ModelRow({
   rowData: TableRow;
   visibleColumnKeySet: ReadonlySet<TableColumnKey>;
   ruledColumnKeySet: ReadonlySet<TableColumnKey>;
-  scoreStrip: boolean;
+  compact: boolean;
   sheetOpen: boolean;
   kept: KeptForComparison | undefined;
   detailed: boolean;
@@ -191,7 +124,7 @@ export const ModelRow = memo(function ModelRow({
         ruledColumnKeySet={ruledColumnKeySet}
         opensSheet
         kept={kept}
-        scoreStrip={scoreStrip}
+        compact={compact}
       />
       {drawsEveryColumn ? (
         <>
@@ -203,7 +136,7 @@ export const ModelRow = memo(function ModelRow({
                 <RatioCell
                   key={column.key}
                   ratio={summary?.ratio}
-                  className={tableCellClassName(column.key, ruledColumnKeySet)}
+                  className={`resource-ratio ${tableCellClassName(column.key, ruledColumnKeySet)}`}
                   title={
                     summary == null
                       ? undefined
@@ -249,7 +182,7 @@ function rowProviderStyle(provider: string | null | undefined) {
 
 /**
  * `opensSheet` makes the model name the keyboard path to the model sheet; exported rows stay plain text.
- * `scoreStrip` sets the four scores under the name, for phones, where the caller leaves their columns out.
+ * A compact row stacks the provider mark with the rank to leave room for the model name beside the scores.
  */
 function ModelScoreCells({
   rowData,
@@ -257,24 +190,27 @@ function ModelScoreCells({
   ruledColumnKeySet,
   opensSheet = false,
   kept,
-  scoreStrip = false,
+  compact = false,
 }: {
   rowData: TableRow;
   visibleColumnKeySet?: ReadonlySet<TableColumnKey>;
   ruledColumnKeySet?: ReadonlySet<TableColumnKey>;
   opensSheet?: boolean;
   kept?: KeptForComparison;
-  scoreStrip?: boolean;
+  compact?: boolean;
 }) {
   const model = rowData.model;
   const visibleName = visibleModelName(modelName(model));
   const visibleSlug = visibleModelSlug(model.id);
   return (
     <>
-      <TableCell text={String(rowData.intelligenceRank).padStart(2, "0")} className="rank" />
+      <td className="rank">
+        {String(rowData.intelligenceRank).padStart(2, "0")}
+        {compact && <ProviderLogo model={model} />}
+      </td>
       <td className="model-column">
         <div className="model-cell">
-          <ProviderLogo model={model} />
+          {!compact && <ProviderLogo model={model} />}
           <div className="model-copy">
             <div className="model" title={model.name ?? undefined}>
               {opensSheet ? (
@@ -300,7 +236,6 @@ function ModelScoreCells({
               </div>
             )}
           </div>
-          {scoreStrip ? <ScoreStrip model={model} /> : null}
         </div>
         {opensSheet ? (
           <button
@@ -633,29 +568,6 @@ function RatioCell({
       {text}
       <RatioTrack ratio={ratio} />
     </td>
-  );
-}
-
-function ScoreStrip({ model }: { model: ModelAtlasModel }) {
-  const color = providerBrandColor(model.provider);
-  return (
-    <span className="score-strip">
-      {scoreMetricColumns.map((column) => {
-        const value = column.score(model);
-        const score = finiteNumber(value);
-        return (
-          <span
-            key={column.key}
-            className="score-strip-item"
-            style={score == null ? undefined : scoreMeterStyle(score, color)}
-          >
-            <span className="visually-hidden">{column.name} </span>
-            <span className="score-value">{formatScore(score)}</span>
-            {score == null ? null : <span className="score-meter" aria-hidden="true" />}
-          </span>
-        );
-      })}
-    </span>
   );
 }
 

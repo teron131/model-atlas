@@ -50,7 +50,6 @@
 .documentTitle:global(.dashboard-section-title) {
   margin: var(--research-gap) 0 clamp(18px, 2.4vw, 30px);
   padding-inline: var(--research-inset);
-  font-size: clamp(36px, 6vw, 58px);
   text-wrap: balance;
 }
 
@@ -1137,7 +1136,6 @@
   }
 
   .documentTitle:global(.dashboard-section-title) {
-    font-size: clamp(26px, 7.4vw, 43px);
     margin-top: clamp(26px, 5svh, 46px);
   }
 

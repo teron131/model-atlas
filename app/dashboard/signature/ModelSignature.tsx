@@ -134,7 +134,7 @@ export const ModelSignature = memo(function ModelSignature({
       <div className={styles.atmosphere} aria-hidden="true" />
       <div className={styles.grain} aria-hidden="true" />
       <FrontierField
-        stars={stars}
+        stars={loading ? null : stars}
         focusKey={highlighted}
         onInspect={inspect}
         horizon={horizon}

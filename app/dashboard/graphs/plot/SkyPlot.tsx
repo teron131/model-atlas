@@ -57,25 +57,40 @@ export function SkyPlot({
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     if (canvas == null) return;
-    const created = createSkyRenderer(canvas);
-    if (created == null) return;
-    const lose = () => setRenderer(null);
+    let created: SkyRenderer = null;
+    const prepare = () => {
+      created = createSkyRenderer(canvas);
+      setRenderer(created);
+    };
+    // A restored context has lost every shader and buffer. Keep the SVG until the replacement has drawn.
+    const lose = (event: Event) => {
+      event.preventDefault();
+      created = null;
+      setRenderer(null);
+    };
     canvas.addEventListener("webglcontextlost", lose);
-    setRenderer(created);
+    canvas.addEventListener("webglcontextrestored", prepare);
+    prepare();
     return () => {
       canvas.removeEventListener("webglcontextlost", lose);
-      created.dispose();
+      canvas.removeEventListener("webglcontextrestored", prepare);
+      created?.dispose();
       setRenderer(null);
     };
   }, [dark]);
 
   useLayoutEffect(() => {
     const stage = stageRef.current;
-    if (renderer == null || stage == null) return;
+    if (stage == null) return;
+    if (renderer == null || !dark) {
+      stage.removeAttribute("data-sky");
+      return;
+    }
     const capturing = stage.closest('[data-capture-layout="artifact"]') != null;
     renderer.setScene(scene, capturing ? CAPTURE_PIXEL_RATIO : skyPixelRatio("chart"));
     renderer.draw(still ? 0 : readSkyClock(performance.now()), still ? Infinity : 0);
-  }, [renderer, scene, still]);
+    stage.toggleAttribute("data-sky", true);
+  }, [dark, renderer, scene, still]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -110,7 +125,7 @@ export function SkyPlot({
   }, [renderer, still]);
 
   return (
-    <div ref={stageRef} className={styles.skyStage} data-sky={renderer == null ? undefined : ""}>
+    <div ref={stageRef} className={styles.skyStage}>
       {underlay == null ? null : (
         <svg
           className={styles.skyUnderlay}
@@ -143,7 +158,7 @@ export function SkyStar({
   style?: CSSProperties;
 }) {
   const [image, setImage] = useState<string | null>(null);
-  useEffect(() => setImage(stillStarImage(color, role)), [color, role]);
+  useLayoutEffect(() => setImage(stillStarImage(color, role)), [color, role]);
   const span = stillStarSpan(role);
   return (
     <span

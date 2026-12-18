@@ -44,7 +44,6 @@ type UseTableViewportResult = {
 
 const PINNED_COLUMNS_WIDTH_MULTIPLIER = 2;
 const PINNED_COLUMNS_ENABLE_BUFFER_PX = 24;
-const UNPIN_COLUMNS_MEDIA_QUERY = "(max-width: 720px)";
 const NON_PASSIVE_WHEEL_OPTIONS: AddEventListenerOptions = { passive: false };
 
 /**
@@ -90,6 +89,7 @@ export function useTableViewport({
         viewportWidthRef.current != null &&
         Math.abs(viewportWidth - viewportWidthRef.current) >= 0.5
       ) {
+        widestPinnedWidthRef.current = 0;
         setMeasureEpoch((epoch) => epoch + 1);
       }
       viewportWidthRef.current = viewportWidth;
@@ -348,9 +348,6 @@ function shouldPinColumns(
   isPinned: boolean,
 ): boolean {
   if (viewport == null || pinnedWidth <= 0) {
-    return false;
-  }
-  if (window.matchMedia(UNPIN_COLUMNS_MEDIA_QUERY).matches) {
     return false;
   }
   const threshold = pinnedWidth * PINNED_COLUMNS_WIDTH_MULTIPLIER;

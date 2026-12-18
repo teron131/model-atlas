@@ -25,15 +25,12 @@ import type { SearchedLabel } from "./column-views";
 import { scoreMetricColumns, staticSortableColumns } from "./Columns";
 import type { HeaderTooltipHandler } from "./ColumnTooltip";
 import { type TableRow } from "./leaderboard-rows";
-import { EmptyStateRow, type KeptForComparison, LoadingRows, ModelRow } from "./Rows";
+import { EmptyStateRow, type KeptForComparison, ModelRow } from "./Rows";
 import { type SortState } from "./sort";
 import { TableScrollRail } from "./TableScrollRail";
 import { useDetailedRowRange, useTableViewport } from "./viewport";
 
 const TABLE_SCROLL_REGION_ID = "model-table-scroll-region";
-const SCORE_KEYS = new Set<TableColumnKey>(scoreMetricColumns.map((column) => column.key));
-// Phones gather the four scores under each model's name, at the stylesheet's 760px phone boundary.
-const SCORE_STRIP_MEDIA_QUERY = "(max-width: 760px)";
 
 type SortControls = {
   sortState: SortState;
@@ -49,29 +46,22 @@ type ModelTableProps = SortControls & {
   searchedLabels: readonly SearchedLabel[];
   visibleRows: TableRow[];
   emptyMessage: string;
-  isLoading: boolean;
   isSorting: boolean;
 };
 
 export const ModelTable = memo(function ModelTable({
   sortState,
   fitColumnContent,
-  visibleColumnKeys,
+  visibleColumnKeys: columnKeys,
   searchedLabels,
   visibleRows,
   emptyMessage,
-  isLoading,
   isSorting,
   onSort,
   onTooltip,
   onTooltipEnd,
 }: ModelTableProps) {
-  const scoreStrip = useMediaQuery(SCORE_STRIP_MEDIA_QUERY);
-  const columnKeys = useMemo(
-    () =>
-      scoreStrip ? visibleColumnKeys.filter((key) => !SCORE_KEYS.has(key)) : visibleColumnKeys,
-    [scoreStrip, visibleColumnKeys],
-  );
+  const compact = useMediaQuery("(max-width: 760px)");
   const visibleColumnKeySet = useMemo(() => new Set(columnKeys), [columnKeys]);
   const [sheetModel] = useUrlState("model");
   const [sheetEffort] = useUrlState("effort");
@@ -87,7 +77,7 @@ export const ModelTable = memo(function ModelTable({
     rowHeight,
     columnWidths,
     columnWidthsHeld,
-    pinnedColumnsEnabled,
+    pinnedColumnsEnabled: pinByWidth,
     handleScroll,
     scrollTableTo,
   } = useTableViewport({
@@ -95,14 +85,8 @@ export const ModelTable = memo(function ModelTable({
     rows: visibleRows,
     onTooltipEnd,
   });
-  const runs = useMemo(() => {
-    const groups = tableColumnRuns(columnKeys);
-    // When the model column scrolls away it takes the phone's score strip with it.
-    if (scoreStrip && !pinnedColumnsEnabled) {
-      groups.unshift({ group: "scores", first: columnKeys.indexOf("model"), benchmarks: 0 });
-    }
-    return groups;
-  }, [columnKeys, scoreStrip, pinnedColumnsEnabled]);
+  const pinnedColumnsEnabled = compact || pinByWidth;
+  const runs = useMemo(() => tableColumnRuns(columnKeys), [columnKeys]);
   // A mouse pans the columns from any cell or header, as the rail does from its track.
   const pan = useDragPan({
     accepts: () => {
@@ -140,7 +124,7 @@ export const ModelTable = memo(function ModelTable({
         onTooltipEnd={onTooltipEnd}
         visibleColumnKeySet={visibleColumnKeySet}
         ruledColumnKeySet={ruledColumnKeySet}
-        scoreStrip={scoreStrip}
+        compact={compact}
         searchedLabels={searchedLabels}
       />
     </thead>
@@ -153,7 +137,6 @@ export const ModelTable = memo(function ModelTable({
       data-fit-column-content={fitColumnContent}
       data-pinned-columns={pinnedColumnsEnabled}
       data-sticky-head-ready={isStickyHeaderReady}
-      data-score-strip={scoreStrip}
       style={tableShellStyle}
     >
       <TableScrollRail
@@ -174,7 +157,7 @@ export const ModelTable = memo(function ModelTable({
       <div
         id={TABLE_SCROLL_REGION_ID}
         className="table-wrap"
-        aria-busy={isLoading || isSorting}
+        aria-busy={isSorting}
         ref={tableScrollRef}
         onScroll={handleScroll}
         {...pan}
@@ -183,25 +166,19 @@ export const ModelTable = memo(function ModelTable({
           {columnWidthsHeld && isStickyHeaderReady ? columns : null}
           {header}
           <tbody>
-            {isLoading ? (
-              <LoadingRows columnKeys={columnKeys} ruledColumnKeySet={ruledColumnKeySet} />
-            ) : (
-              <>
-                {visibleRows.map((rowData, index) => (
-                  <ModelRow
-                    key={rowKeys[index] ?? `${rowData.originalIndex}`}
-                    rowData={rowData}
-                    visibleColumnKeySet={visibleColumnKeySet}
-                    ruledColumnKeySet={ruledColumnKeySet}
-                    scoreStrip={scoreStrip}
-                    detailed={index >= detailedRows.start && index < detailedRows.end}
-                    {...rowSheetState(rowData.model, sheet)}
-                  />
-                ))}
-                {visibleRows.length === 0 && (
-                  <EmptyStateRow message={emptyMessage} columnCount={columnKeys.length} />
-                )}
-              </>
+            {visibleRows.map((rowData, index) => (
+              <ModelRow
+                key={rowKeys[index] ?? `${rowData.originalIndex}`}
+                rowData={rowData}
+                visibleColumnKeySet={visibleColumnKeySet}
+                ruledColumnKeySet={ruledColumnKeySet}
+                compact={compact}
+                detailed={index >= detailedRows.start && index < detailedRows.end}
+                {...rowSheetState(rowData.model, sheet)}
+              />
+            ))}
+            {visibleRows.length === 0 && (
+              <EmptyStateRow message={emptyMessage} columnCount={columnKeys.length} />
             )}
           </tbody>
         </table>
@@ -266,13 +243,13 @@ const TableHeaderRow = memo(function TableHeaderRow({
   onTooltipEnd,
   visibleColumnKeySet,
   ruledColumnKeySet,
-  scoreStrip,
+  compact,
   searchedLabels,
 }: SortControls &
   Pick<ModelTableProps, "searchedLabels"> & {
     visibleColumnKeySet: ReadonlySet<TableColumnKey>;
     ruledColumnKeySet: ReadonlySet<TableColumnKey>;
-    scoreStrip: boolean;
+    compact: boolean;
   }) {
   const controls = { sortState, onSort, onTooltip, onTooltipEnd };
   const detailHeader = (key: "evidenceSupport" | "change", label: string, className: string) =>
@@ -294,22 +271,27 @@ const TableHeaderRow = memo(function TableHeaderRow({
     <tr>
       {staticSortableColumns
         .filter((column) => visibleColumnKeySet.has(column.key))
-        .map((column) => (
-          <SortableHeader
-            key={column.key}
-            label={column.label}
-            keyName={column.key}
-            className={[
-              column.className,
-              ruledColumnKeySet.has(column.key) ? "column-group-end" : undefined,
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            {...controls}
-          >
-            {scoreStrip && column.key === "model" ? <ScoreSortStrip {...controls} /> : null}
-          </SortableHeader>
-        ))}
+        .map((column) => {
+          const score = compact
+            ? scoreMetricColumns.find((score) => score.key === column.key)
+            : undefined;
+          return (
+            <SortableHeader
+              key={column.key}
+              label={column.label}
+              keyName={column.key}
+              compactScore={score?.name}
+              className={[
+                column.className,
+                score ? "score-cell" : undefined,
+                ruledColumnKeySet.has(column.key) ? "column-group-end" : undefined,
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              {...controls}
+            />
+          );
+        })}
       {dashboardMetricColumns
         .filter((column) => visibleColumnKeySet.has(column.key))
         .map((column) => (
@@ -345,7 +327,6 @@ function searchedChips(column: DashboardMetricColumn, labels: readonly SearchedL
     .map(({ domain }) => <DomainChip key={domain} domain={domain} />);
 }
 
-/** `children` follow the sort button inside the header cell. */
 function SortableHeader({
   label,
   keyName,
@@ -354,61 +335,33 @@ function SortableHeader({
   onSort,
   onTooltip,
   onTooltipEnd,
-  children,
+  compactScore,
 }: SortControls & {
   label: ReactNode;
   keyName: SortKey;
   className?: string;
-  children?: ReactNode;
+  compactScore?: string;
 }) {
   const sortDirection = sortState.key === keyName ? sortState.direction : "none";
   return (
     <th className={className} aria-sort={sortDirection} data-column-key={keyName}>
       <button
         className="header-button sort-button"
+        aria-label={compactScore ? `Sort by ${compactScore}` : undefined}
         data-sort-state={sortDirection}
         type="button"
         onClick={() => onSort(keyName)}
-        onMouseEnter={(event) => onTooltip(event, keyName)}
+        onPointerEnter={(event) => {
+          // A compact score has its own label and the tooltip would catch a second tap.
+          if (!compactScore || event.pointerType === "mouse") onTooltip(event, keyName);
+        }}
         onFocus={(event) => onTooltip(event, keyName)}
-        onMouseLeave={onTooltipEnd}
+        onPointerLeave={onTooltipEnd}
         onBlur={onTooltipEnd}
       >
         {label}
         <span className="sort-indicator" />
       </button>
-      {children}
     </th>
-  );
-}
-
-/** The phone header sorts the scores under each name. Only a mouse opens the tooltip because its layer would catch the next tap. */
-function ScoreSortStrip({ sortState, onSort, onTooltip, onTooltipEnd }: SortControls) {
-  return (
-    <span className="score-strip score-strip-head" role="group" aria-label="Sort by score">
-      {scoreMetricColumns.map((column) => {
-        const direction = sortState.key === column.key ? sortState.direction : "none";
-        return (
-          <button
-            key={column.key}
-            type="button"
-            className="header-button sort-button score-strip-sort"
-            aria-label={`Sort by ${column.name}`}
-            aria-pressed={direction !== "none"}
-            data-sort-state={direction}
-            onClick={() => onSort(column.key)}
-            onPointerEnter={(event) => {
-              if (event.pointerType === "mouse") onTooltip(event, column.key);
-            }}
-            onPointerLeave={(event) => {
-              if (event.pointerType === "mouse") onTooltipEnd();
-            }}
-          >
-            {column.label}
-            <span className="sort-indicator" />
-          </button>
-        );
-      })}
-    </span>
   );
 }

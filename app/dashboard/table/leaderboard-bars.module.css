@@ -51,6 +51,11 @@
   margin: 0;
 }
 
+/* Reserve the panel's space while its rows are queued. Reveal the caption and its curve together. */
+.panel[aria-busy="true"] {
+  visibility: hidden;
+}
+
 /* A panel's caption: its title row, then its column's description and weights; the margin keeps it clear of the median's label above the rows. */
 .caption {
   display: grid;

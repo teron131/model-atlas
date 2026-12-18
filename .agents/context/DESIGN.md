@@ -15,17 +15,17 @@ colors:
   horizon-rose: "#ff92bd"
 typography:
   display:
-    fontFamily: '"Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif'
-    fontSize: "clamp(64px, min(15.2vw, 26svh), 232px)"
-    fontWeight: 500
-    lineHeight: 0.98
-    letterSpacing: "-0.058em"
+    fontFamily: '"Iowan Old Style", Georgia, "Times New Roman", serif'
+    fontSize: "clamp(72px, min(15vw, 21svh), 256px)"
+    fontWeight: 400
+    lineHeight: 1.1
+    letterSpacing: "-0.036em"
   region:
     fontFamily: '"Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif'
-    fontSize: "clamp(34px, 8.8vw, 136px)"
+    fontSize: "clamp(26px, 17px + 3vw, 58px)"
     fontWeight: 500
-    lineHeight: 0.86
-    letterSpacing: "-0.054em"
+    lineHeight: 1.12
+    letterSpacing: "-0.045em"
   readout:
     fontFamily: '"Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif'
     fontSize: "24px"
@@ -64,12 +64,6 @@ typography:
     fontFamily: '"Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif'
     fontSize: "15px"
     fontWeight: 500
-  document-title:
-    fontFamily: '"Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif'
-    fontSize: "clamp(36px, min(9vw, calc(var(--document-frame) * 0.068)), 72px)"
-    fontWeight: 500
-    lineHeight: 0.86
-    letterSpacing: "-0.054em"
   document-heading:
     fontFamily: '"Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif'
     fontSize: "24px"
@@ -144,15 +138,16 @@ Dark is the default: blue-charcoal planes with chalk ink, kept neutral against t
 
 ## Typography
 
-**Display and body:** Avenir Next, with Segoe UI, Helvetica, and Arial fallbacks.
-**Labels and data:** SFMono-Regular, with SF Mono, Menlo, and Consolas fallbacks.
+**Horizon and frontier roles** use Iowan Old Style, with Georgia and Times New Roman fallbacks.
+**Region names and body** use Avenir Next, with Segoe UI, Helvetica, and Arial fallbacks.
+**Labels and data** use SFMono-Regular, with SF Mono, Menlo, and Consolas fallbacks.
 
 **Character:** a wide, calm sans sets the field and names things; compact monospace carries measurements, parameters, and state.
 
 ### Hierarchy
 
-- **Display** sets Horizon in one centred line of serif type. Its baseline follows the top of the planet and its size follows the smaller of the available width and height.
-- **Region** (500, 42–66px on desktop): research region names use Avenir Next with the dashboard’s sans-serif fallbacks. On phones, region names scale from 31 to 44px to leave space beside the index. Image exports set region names at 30px.
+- **Display** sets Horizon on one centred line above the rim. At 720px and below, use `min(18.5vw, 17svh, 108px)` with a line height of 1.25 so the word leaves sky on both sides and clears the light beneath it.
+- **Region** sets dashboard headings and document titles on one continuous scale. At 390px wide the heading is about 29px, reaching 58px on a wide desktop. Keep the data legible independently of the heading size. Image exports set region names at 30px.
 - **Readout** (620, 24px, tabular): the headline figure of an analysis, such as a duel's score, and the model sheet's name at 600. One size keeps the headline numbers in agreement.
 - **Figure** (mono 600, 18px, 14px on phones, tabular): the values on a chart's instrument readout, each followed by what it measures in the label size.
 - **Body** (500, 16px, 1.5): factual prose.
@@ -172,14 +167,14 @@ Dark is the default: blue-charcoal planes with chalk ink, kept neutral against t
 
 The dashboard is one column. Header, hero text, research rail, leaderboard, and analysis planes share one content width, and only the sky is full-bleed. Content may scroll sideways where its density requires it, but the page itself never overflows.
 
-The hero opens with Horizon, the frontier register and links to the three research regions. The register lists models in frontier role order (Best Intelligence, Best Agentic, Another Lab, Best Open Weight, Pareto Balance, Pareto Value). Roles held by the same model share one row. A role without a distinct model falls back to the next strongest by Intelligence, while the Pareto roles drop out instead. Each row starts with the model's logo and name. The first score places a star on a common 0–100 scale. A fine line picks up the lab’s colour as it approaches the star, then continues in neutral dots to the end of the scale. At 720px and below the role, additional scores and price sit on a second line.
+The hero opens with Horizon, the frontier register and links to the three research regions. Each link keeps its arrow beside the name, even on a phone. The register lists models in frontier role order (Best Intelligence, Best Agentic, Another Lab, Best Open Weight, Pareto Balance, Pareto Value). Roles held by the same model share one row. A role without a distinct model falls back to the next strongest by Intelligence, while the Pareto roles drop out instead. Each row starts with the model's logo and name. The first score places a star on a common 0–100 scale. A fine line picks up the lab’s colour as it approaches the star, then continues in neutral dots to the end of the scale. At 720px and below the role, additional scores and price sit on a second line.
 
 A sticky research rail follows the hero and links the current view in each of three regions, initially Leaderboard, Pareto and Timeline. Where views share a region, their names form a fixed vertical index next to the title. A glowing star marks the selected view. The capture and link actions sit at the far edge on wide screens and beneath the title beside the index on phones.
 
 Responsive changes keep the model evidence visible:
 
 - At 820px and below, a chart's instrument readout takes two lines: the model with its lab and evidence, then its first three figures in their short words. At 640px and below a plain readout sets the model's name on its own line above its facts.
-- At 760px and below, labels and controls reflow, and the leaderboard folds its four score columns into a strip beneath each model's name: the same numbers over the same star tracks, sorted by four score marks on the model header's line.
+- At 760px and below, pin the rank, provider mark and model name while the measurements scroll. Stack the mark under the rank and let the name wrap. Keep rows 54px high and fit all four sortable scores with their star tracks beside the name on the first screen.
 
 ## Elevation & Depth
 
@@ -195,7 +190,11 @@ Stars and motes near the pointer lean toward it at their own pace. Named stars m
 
 A small amber spark and its halo travel together along the rim from left to right. Stars briefly brighten in their own colours as the spark passes below them. Each four-second crossing is followed by twelve seconds without a spark.
 
-**Opening.** The dashboard stays dark until the sky can draw and the hero has its models, then fades in whole over 1.2 seconds; where WebGL cannot run, CSS draws the same horizon still, and a ten-second safety net shows the page without scripts or data. The horizon is at full strength from the first frame. The stars light scattered across the sky, each at its own moment with a brief flash, its rays extending and its name appearing as it lights, so no edge or direction leads, while the rim's first pulse crosses on its own path.
+**First visible frame.** Keep the dashboard dark until the rankings have settled, the layout is measured and the background has drawn its first frame. Shader compilation alone is too early. Reveal the header, title, register and sky together over 1.2 seconds, with the rim at full strength beneath the fade. Start the opening motion with that frame. With reduced motion, show the complete still frame immediately. If a load stalls for ten seconds, show a reload link while the page stays hidden. If rankings fail, show the retry control.
+
+**Charts.** Reveal each chart with its axes, labels, curve and marks together at the measured width. Open a direct link on its requested region. While a separate dataset is pending, show a loading state without partial controls or provisional counts. Where WebGL is unavailable or lost, use the complete CSS sky and SVG plots. On restoration, replace each fallback only after drawing its replacement.
+
+**Opening motion.** Stars light scattered across the sky, each at its own moment with a brief flash, its rays extending and its name appearing as it lights, while the rim's first pulse crosses on its own path.
 
 **Scroll.** The camera eases into the star field as the reader scrolls. The horizon tightens from a shallow arc into a limb, then drops away as the stars spread with perspective. Names stay on the same side of each star and fade as the title approaches. The rim passes behind the register and dims before it reaches the research headings. Past the hero the camera continues a slow flight that ends before the nearest star.
 
@@ -227,7 +226,7 @@ Navigation is a flight path. The research rail draws a hairline track with a way
 
 The global model search fills the middle of the rail and opens over the links on a phone. Pressing / reaches it from anywhere, bringing the leaderboard up first when the reader is in the hero. Typing filters every view and suggests matching models. The arrow keys select a match and Enter opens its sheet. As space narrows, Filters reveals a second row for effort, profiles and additional filters. A violet dot marks an active profile or a change from the default filters.
 
-The leaderboard's horizontal scrollbar is a second flight path above its headers, drawn as the rail is. Each column group's name sits where the group starts, with its waypoint beneath it, and each group's stretch follows what it counts (benchmarks for benchmark groups, columns otherwise), so its length reads as its size. On phones, Scores takes the reader back to the score strip under the model name. When the full labels would crowd one another, the rail uses the smaller sans labels of the phone score headers and keeps counts in the accessible names. Names nudge apart to stay legible, a crowded name gives way to the group being read unless it has keyboard focus, a name scrolls its group to just past the pinned columns, and dragging along the track scrolls to the pointer.
+The leaderboard's horizontal scrollbar is a second flight path above its headers, drawn as the rail is. Each column group's name sits where the group starts, with its waypoint beneath it, and each group's stretch follows what it counts (benchmarks for benchmark groups, columns otherwise), so its length reads as its size. On phones, Scores returns to the four scores beside the pinned name. When the full labels would crowd one another, the rail uses the smaller sans labels of the phone score headers and keeps counts in the accessible names. Names nudge apart to stay legible, a crowded name gives way to the group being read unless it has keyboard focus, a name scrolls its group to just past the pinned columns, and dragging along the track scrolls to the pointer.
 
 ### Leaderboard
 
@@ -256,7 +255,7 @@ In the dark sky, Pareto's frontier stars carry rays while the stars below them v
 
 Spectra traces the Intelligence leader across the domains until the reader points at a model or locates models together. Each trace passes through measured scores in its lab’s colour. A pair gets equal emphasis, including the glow in each lab’s colour in the dark theme. With more than two models, only the model in the readout gets that emphasis and score labels. A dashed line crosses missing results, and an asterisk marks a score with too little evidence to rank. Where the domains scroll, a miniature of the readout model’s range frames the visible columns. Swiping the sky or dragging the frame moves both views together.
 
-The leaderboard’s Bars view joins the stars in rank order with a single luminous rim, rose at the top through violet to cobalt at the bottom. As in the frontier register, each model’s horizontal line takes on the lab’s colour near its star. Pointing at the name, trail, star or value flares the star and brings the name and value to full contrast across panels. The preview holds as the pointer crosses the gap between the star and the value. Narrow panels give names two lines and each row a 44px tap target.
+The leaderboard’s Bars view joins the stars in rank order with a single luminous rim, rose at the top through violet to cobalt at the bottom. As in the frontier register, each model’s horizontal line takes on the lab’s colour near its star. Pointing at the name, trail, star or value flares the star and brings the name and value to full contrast across panels. The preview holds as the pointer crosses the gap between the star and the value. Panels narrower than 420px use 32px rows with room for two lines of text. The tap area follows the row so adjacent ranks stay distinct.
 
 The shading behind the ranked stars fades toward the start of the horizontal scale, keeping the lab colours visible along the trails.
 
@@ -304,7 +303,7 @@ Frontier role stars carry rays and a small mixed-case name. Names stay clear of 
 
 ### Methodology
 
-The documentation sits under a still CSS sky, sparse stars over the dashboard's night gradient with a faint dawn at the top, in both themes. The title opens on the sky in the region-name style, using the dashboard's sans serif at up to 58px. On phones, the title starts at 26px and balances across lines when it needs to wrap. One opaque plane holds a slim navigation bar, the docked navigation, and the Markdown text, so reading stays on one surface. The bar shows the current page in muted type, preceded on wide screens by its parent and a ›. Document tables read in the body face under measurement-label headers, and prose, tables, and figures share one right edge. Inline math is set at 1.1em, matching the text's x-height, and display formulas a step under it so long ones fit. The current document is lit in the tree by the selection star, and the on-page outline is the rail's flight path turned vertical, with one star gliding with the scroll.
+The documentation sits under a still CSS sky, sparse stars over the dashboard's night gradient with a faint dawn at the top, in both themes. The title uses the shared region style on the sky and balances across lines when it wraps. One opaque plane holds a slim navigation bar, the docked navigation, and the Markdown text, so reading stays on one surface. The bar shows the current page in muted type, preceded on wide screens by its parent and a ›. Document tables read in the body face under measurement-label headers, and prose, tables, and figures share one right edge. Inline math is set at 1.1em, matching the text's x-height, and display formulas a step under it so long ones fit. The current document is lit in the tree by the selection star, and the on-page outline is the rail's flight path turned vertical, with one star gliding with the scroll.
 
 The whole bar toggles navigation. From 720px the document tree and outline sit beside the text, and the reader's choice to show or hide them carries across documents. Hiding navigation gives its space to the text within the same frame, up to an 860px reading column. On phones the menu starts closed and opens above the text, with On this page focused on the current section and Documents one tap away. Dismissing the menu returns to the same passage. Following a link closes it and takes the reader to the destination.
 
@@ -322,7 +321,7 @@ On phones the text under a section heading runs the plane's full width, keeping 
 ### Don't:
 
 - **Don't** add a key, legend, or explanatory caption to the hero, or name stars beyond the frontier roles.
-- **Don't** show a placeholder sky or part of the page before the sky can draw.
+- **Don't** let a redesign or loading optimization expose an unfinished frame. Check a cold load with delayed rankings, a direct chart link and a graphics reset in Firefox. Watch the first visible frame as well as the settled result.
 - **Don't** sweep the opening in one direction or make the rim's light follow the stars as they light.
 - **Don't** restyle the horizon with glints, floating airglow arcs, limb bands, or banded stipple.
 - **Don't** pan the whole sky with the pointer; pointer effects stay local to nearby stars.

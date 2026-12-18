@@ -3,9 +3,7 @@
   --font-display: "Iowan Old Style", Georgia, "Times New Roman", serif;
   --font-sans: "Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif;
   --font-mono: "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
-  --type-display-size: clamp(58px, 6.4vw, 92px);
-  --type-section-size: clamp(36px, 4.3vw, 64px);
-  --type-document-title-size: clamp(36px, 4vw, 46px);
+  --type-section-size: clamp(26px, 17px + 3vw, 58px);
   --type-body-size: 16px;
   --type-note-size: 15px;
   --type-data-size: 13px;
@@ -70,8 +68,6 @@
   --scrollbar-thumb: rgb(var(--ink-rgb) / 0.34);
   --sticky-head-background: rgb(var(--paper-rgb) / 0.94);
   --row-alt: color-mix(in srgb, var(--paper) 99.3%, var(--ink));
-  --loading-sheen: rgb(var(--ink-rgb) / 0.11);
-  --loading-fill: rgb(var(--ink-rgb) / 0.065);
   --tooltip-surface: rgb(var(--paper-rgb) / 0.97);
   --tooltip-shadow: 0 18px 48px rgb(1 3 16 / 0.62);
   --score-track: rgb(var(--ink-rgb) / 0.12);
@@ -107,8 +103,6 @@ html[data-model-atlas-theme="light"] {
   --focus-ring: rgb(var(--ink-rgb) / 0.55);
   --scrollbar-track: rgb(var(--ink-rgb) / 0.055);
   --row-alt: color-mix(in srgb, var(--paper) 98.2%, var(--ink));
-  --loading-sheen: rgb(var(--ink-rgb) / 0.105);
-  --loading-fill: rgb(var(--ink-rgb) / 0.055);
   --tooltip-surface: rgb(var(--paper-rgb) / 0.98);
   --tooltip-shadow:
     0 12px 32px -8px rgb(var(--ink-rgb) / 0.18), 0 2px 6px rgb(var(--ink-rgb) / 0.06);
@@ -226,9 +220,7 @@ html {
 
   .header-route,
   .header-icon-button,
-  .header-button,
-  .loading-block,
-  .loading-logo {
+  .header-button {
     animation: none;
     transition: none;
   }
@@ -314,6 +306,47 @@ html:has(.document-main) body {
   position: relative;
   isolation: isolate;
   padding-bottom: var(--research-gap);
+  visibility: hidden;
+  --opening-play-state: paused;
+}
+
+/* Keep the entire first frame together. The hero publishes its sky only after drawing with the measured layout and settled rankings. */
+.dashboard-main[aria-busy="false"]:has([data-sky="webgl"], [data-sky="static"]) {
+  visibility: visible;
+  --opening-play-state: running;
+
+  > .dashboard-wait {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    animation: dashboard-open 1200ms ease backwards;
+  }
+}
+
+/* A stalled script or download must leave a way back without exposing a half-drawn page. */
+.dashboard-wait {
+  position: fixed;
+  inset: 45% 0 auto;
+  text-align: center;
+  color: var(--scene-ink);
+  animation: sky-wait 0s 10s forwards;
+}
+
+.dashboard-wait a {
+  color: inherit;
+}
+
+@keyframes sky-wait {
+  to {
+    visibility: visible;
+  }
+}
+
+@keyframes dashboard-open {
+  from {
+    opacity: 0;
+  }
 }
 
 html[data-model-atlas-theme="light"] .dashboard-main,
@@ -526,8 +559,8 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
   min-width: 0;
   margin: 0;
   color: var(--scene-ink);
-  font: 500 clamp(42px, 5.3vw, 66px) / 1.12 var(--font-sans);
-  letter-spacing: -0.054em;
+  font: var(--type-body-weight) var(--type-section-size) / 1.12 var(--font-sans);
+  letter-spacing: -0.045em;
   /* Avenir Next's Ti kerning brings the dot of the i into the T at this spacing. */
   font-kerning: none;
 }
@@ -726,7 +759,7 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
 
 .table-wrap {
   width: 100%;
-  /* The unmeasured table includes its header; bound it to the same eight-row viewport before hydration. */
+  /* The unmeasured table includes its header. Reserve the eight-row viewport until the first layout. */
   height: var(
     --table-body-height,
     calc(
@@ -748,6 +781,12 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
   height: 0;
 }
 
+/* Firefox can count overflow beyond the last cell in the body's scroll range. Both scrollers must end at the table edge. */
+.table-wrap > table,
+.table-sticky-head > table {
+  overflow: clip;
+}
+
 /* The table's group rail is the research rail's flight path laid over its columns: the same measurement labels above a hairline track, a waypoint under each group's name, and the selection star with the path behind it lit in horizon light. */
 .table-scrollbar {
   display: grid;
@@ -761,7 +800,7 @@ html[data-model-atlas-theme="light"] .theme-icon-dark {
 
 .table-scrollbar-labels[data-compact] .table-scrollbar-label {
   font-family: var(--font-sans);
-  font-size: var(--type-caption-size);
+  font-size: clamp(var(--type-micro-size), 3vw, var(--type-caption-size));
   font-weight: var(--type-heading-weight);
   letter-spacing: 0;
   text-transform: none;
@@ -1011,79 +1050,6 @@ tbody tr.model-row[data-sheet-open] td:first-child {
 /* The kept row's slug gives way to what to do next, in full ink. */
 .id[data-compare-hint] {
   color: var(--ink);
-}
-
-.loading-row {
-  pointer-events: none;
-}
-
-.loading-row td {
-  height: var(--table-row-content-height);
-}
-
-.loading-model-cell {
-  width: max-content;
-}
-
-.loading-model-copy {
-  display: grid;
-  gap: 7px;
-  width: 148px;
-}
-
-.loading-block,
-.loading-logo {
-  position: relative;
-  overflow: hidden;
-  background:
-    linear-gradient(90deg, transparent, var(--loading-sheen), transparent), var(--loading-fill);
-  background-size: 220% 100%;
-  animation: loading-sheen 1.65s ease-in-out infinite;
-  animation-delay: calc(var(--loading-row-index, 0) * 70ms);
-}
-
-.loading-rank {
-  display: inline-block;
-  width: 22px;
-  height: 1em;
-}
-
-.loading-model-name {
-  display: block;
-  width: 126px;
-  height: 1.05em;
-}
-
-.loading-model-id {
-  display: block;
-  width: 92px;
-  height: 0.85em;
-  opacity: 0.68;
-}
-
-.loading-metric {
-  display: inline-block;
-  width: 44px;
-  height: 1em;
-}
-
-.loading-row td:nth-child(3) .loading-metric,
-.loading-row td:nth-child(4) .loading-metric,
-.loading-row td:nth-child(5) .loading-metric,
-.loading-row td:nth-child(6) .loading-metric,
-.loading-row td:nth-child(7) .loading-metric {
-  width: 54px;
-}
-
-@keyframes loading-sheen {
-  0% {
-    background-position: 120% 0;
-  }
-
-  55%,
-  100% {
-    background-position: -120% 0;
-  }
 }
 
 thead {
@@ -2316,112 +2282,6 @@ html[data-model-atlas-theme="light"] .score-meter::after {
   box-shadow: none;
 }
 
-/* On phones the four scores ride under each model's name instead of in columns, so a row reads whole without a sideways scroll; the model header sorts by them from the same four tracks. */
-.table-shell[data-score-strip="true"] {
-  --model-column-width: clamp(220px, 64vw, 300px);
-  /* Where the four scores start inside the model cell: clear of the MODEL header, which they share a line with. */
-  --score-strip-indent: 64px;
-}
-
-/* The MODEL header keeps its place while the score marks take the same line beside it. */
-.table-shell[data-score-strip="true"] th[data-column-key="model"] > .sort-button {
-  position: absolute;
-  top: 50%;
-  margin-block: 0;
-  transform: translateY(-50%);
-}
-
-/* The scores take their own line under the name, which keeps the logo beside it as on wider screens; logo and gap put the name 32px into the cell, so the scores move on to the marks' indent. */
-.model-cell > .score-strip {
-  grid-column: 2;
-  margin-left: calc(var(--score-strip-indent) - 32px);
-}
-
-/* A strip row keeps to two lines, the name over its scores: it drops the slug, which the model sheet shows, and sets a logo no taller than the name's line. */
-.table-shell[data-score-strip="true"] .model-cell {
-  grid-template-columns: 22px minmax(0, 1fr);
-  gap: 0 10px;
-}
-
-.table-shell[data-score-strip="true"] .provider-logo {
-  width: 22px;
-  height: 22px;
-}
-
-.table-shell[data-score-strip="true"] .id {
-  display: none;
-}
-
-/* Name and scores set tighter than the table's line height, so the two tiers stay compact. */
-.table-shell[data-score-strip="true"] :is(.model, .score-strip-item) {
-  line-height: 1.25;
-}
-
-/* The rank lines up with the logo, beside the name rather than the middle of the taller row. */
-.table-shell[data-score-strip="true"] table tbody td.rank {
-  vertical-align: top;
-  padding-top: calc(var(--table-row-padding-y) + 1px);
-}
-
-.score-strip {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 6px;
-}
-
-/* Scores right-align in their cells, as in the score columns, so each sits under its mark. */
-.score-strip-item {
-  min-width: 0;
-  text-align: right;
-  font-family: var(--font-mono);
-  font-size: var(--mono-data);
-  font-variant-numeric: tabular-nums;
-}
-
-.score-strip-item .score-meter {
-  width: 100%;
-  margin: 3px 0 0;
-}
-
-/* The header's score marks sit over the strips, past the provider logo's column. */
-.score-strip-head {
-  gap: 0;
-  margin: -8px 0 -8px var(--score-strip-indent);
-}
-
-/* Keep the same short names as the wider table so a touch reader can identify each score without a tooltip. */
-.score-strip-sort {
-  position: relative;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  font: 600 clamp(10px, 2.9vw, 12px) var(--font-sans);
-  text-transform: none;
-}
-
-.score-strip-sort .metric-head {
-  flex-direction: column;
-  gap: 2px;
-}
-
-.score-strip-sort svg {
-  width: 14px;
-  height: 14px;
-}
-
-.score-strip-sort .sort-indicator {
-  position: absolute;
-  top: 7px;
-  right: 2px;
-}
-
-.score-strip-sort[aria-pressed="false"] .sort-indicator {
-  display: none;
-}
-
 .benchmark-cell {
   min-width: 78px;
 }
@@ -2851,13 +2711,6 @@ td.modality-cell {
     padding-bottom: 40px;
   }
 
-  .table-shell {
-    --rank-column-width: 38px;
-    --table-visible-rows: 8;
-    --table-row-content-height: 33px;
-    --table-row-padding-y: 8px;
-  }
-
   .brand-lockup h1,
   .brand-title {
     font-size: 15px;
@@ -2896,8 +2749,6 @@ td.modality-cell {
 
   .dashboard-section-head {
     gap: 8px;
-    margin-bottom: 14px;
-    padding: 0;
   }
 
   .table-scrollbar[data-overflow-end="true"] ~ :is(.table-sticky-head, .table-wrap) {
@@ -2913,55 +2764,133 @@ td.modality-cell {
 }
 
 @media (max-width: 760px) {
-  /* Keep a complete score beside model identity even on a narrow phone. */
+  /* The pinned name leaves room for four scores or three resource ratios alongside it. */
   .table-shell {
-    --model-column-width: clamp(144px, 42vw, 210px);
+    container-type: inline-size;
+    --table-row-padding-y: 4px;
+    --phone-rank-width: 32px;
+    --measurements-width: 56cqi;
+    --model-column-width: min(166px, 100cqi - var(--measurements-width) - var(--phone-rank-width));
+    --model-name: clamp(12px, 3.45vw, 14px);
   }
 
-  .model-column {
-    width: var(--model-column-width);
-    min-width: var(--model-column-width);
-    max-width: var(--model-column-width);
+  .table-shell table :is(th, td) {
+    padding-inline: 7px;
   }
 
-  .table-shell[data-sticky-head-ready][data-pinned-columns] table th,
-  .table-shell[data-sticky-head-ready][data-pinned-columns] table td {
-    padding: var(--table-row-padding-y) 7px;
+  /* Keep a constant row height even for long names, later columns, and rows outside the rendered window. */
+  .table-shell .model-row td {
+    height: 54px;
   }
 
-  .rank {
-    width: 38px;
+  .table-shell table .rank {
+    width: var(--phone-rank-width);
+    padding-inline: 2px;
+    text-align: center;
+    font-size: 12px;
+  }
+
+  .table-shell .rank .provider-logo {
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 2px auto 0;
+  }
+
+  .table-shell table .model-column {
+    padding-inline: 5px;
   }
 
   .table-shell .model-cell {
-    grid-template-columns: 28px minmax(0, 1fr);
-    gap: 0 12px;
-    width: calc(var(--model-column-width) - 14px);
+    display: block;
+    width: calc(var(--model-column-width) - 10px);
   }
 
   .table-shell .model-copy {
-    min-width: 0;
     width: auto;
   }
 
-  .table-shell .model,
-  .table-shell .id {
+  .table-shell .model-sheet-trigger {
+    display: -webkit-box;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-height: 15px;
   }
 
-  .provider-logo {
-    width: 28px;
-    height: 28px;
+  .table-shell .id {
+    display: none;
   }
 
-  .score-cell {
-    min-width: 58px;
+  .table-shell table .score-cell {
+    --score-width: min(60px, var(--measurements-width) / 4);
+    width: var(--score-width);
+    min-width: var(--score-width);
+    padding-inline: 3px;
+    text-align: center;
+  }
+
+  .table-shell .score-cell .score-meter {
+    width: 100%;
+    margin-top: 3px;
+  }
+
+  .table-shell th .sort-button {
+    min-height: 44px;
+    margin-block: -4px;
+  }
+
+  .table-shell .score-cell .sort-button {
+    position: relative;
+    justify-content: center;
+    width: calc(100% + 6px);
+    margin-inline: -3px;
+    padding: 0;
+    font: 600 clamp(10px, 2.9vw, 12px) var(--font-sans);
+    text-transform: none;
+  }
+
+  .table-shell .score-cell .metric-head {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .table-shell .score-cell .metric-head svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .table-shell :is(.rank, .score-cell, .resource-ratio) .sort-indicator {
+    position: absolute;
+    top: 7px;
+    right: 2px;
   }
 
   .score-meter,
   .ratio-track {
     width: 40px;
+  }
+
+  /* Cost, time and tokens fit together beside the pinned name on a typical phone. */
+  .table-shell table .resource-ratio {
+    min-width: clamp(56px, var(--measurements-width) / 3, 78px);
+    padding-inline: 2px;
+    text-align: center;
+  }
+
+  .table-shell .resource-ratio .sort-button {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+    margin-inline: 0;
+    font-size: var(--type-micro-size);
+  }
+
+  .resource-ratio .ratio-track {
+    margin-inline: auto;
   }
 
   .data-cell {
@@ -2976,17 +2905,23 @@ td.modality-cell {
     display: inline-grid;
     grid-template-columns: repeat(2, max-content);
     gap: 5px 6px;
+    vertical-align: middle;
   }
 
   .table-shell .change-cell {
     min-width: 62px;
+    line-height: 1.2;
+  }
+
+  .score-change-button {
+    vertical-align: middle;
   }
 
   .score-change-meta {
     flex-direction: column;
     align-items: flex-end;
     gap: 2px;
-    margin-top: 2px;
+    margin-top: 1px;
   }
 }
 
@@ -3000,10 +2935,6 @@ td.modality-cell {
   .dashboard-section-head {
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px 10px;
-  }
-
-  .dashboard-section-head .dashboard-section-title {
-    font-size: clamp(31px, 10vw, 44px);
   }
 
   .dashboard-section-head:has(.dashboard-section-index) {
@@ -3021,7 +2952,7 @@ td.modality-cell {
   .dashboard-section-index + .dashboard-section-actions {
     grid-area: 2 / 1;
     align-self: start;
-    margin-left: -8px;
+    margin-left: -14px;
     gap: 2px;
   }
 }
