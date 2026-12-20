@@ -5,13 +5,11 @@ import {
   indexPolicy,
 } from "../../../src/model-atlas/benchmarks/index-policy";
 import { benchmarkValue } from "../../../src/model-atlas/benchmarks/registry";
+import { medianOfFinite, positiveFiniteNumber } from "../../../src/model-atlas/math-utils";
 import {
-  linearScore,
-  medianOfFinite,
-  minMaxRange,
-  positiveFiniteNumber,
-} from "../../../src/model-atlas/math-utils";
-import { clampScore } from "../../../src/model-atlas/pipeline/scores/normalization";
+  normalizedMetricValue,
+  observedRangesByBenchmark,
+} from "../../../src/model-atlas/pipeline/scores/quality-context";
 import {
   intelligenceRanks,
   modelsForVariantDisplay,
@@ -41,10 +39,6 @@ const inputModalityScores = [
   ["audio", 2],
   ["video", 1],
 ] as const;
-
-const scaledBenchmarkMetricColumns = benchmarkMetricColumns.filter(
-  (column) => column.format !== "currency",
-);
 
 export type TableRow = {
   model: ModelAtlasModel;
@@ -123,11 +117,9 @@ function buildLeaderboardRows(payload: ModelAtlasPayload, showVariants: boolean)
 
 /** Scale benchmark meters and amount ratios against the full incoming population before filtering or limiting rows. */
 export function scaledDisplayRows(models: ModelAtlasModel[]): DisplayRow[] {
-  const ranges = new Map(
-    scaledBenchmarkMetricColumns.map((column) => [
-      column.key,
-      minMaxRange(models.map((model) => benchmarkMetricValue(model, column))),
-    ]),
+  const ranges = observedRangesByBenchmark(
+    models,
+    benchmarkMetricColumns.map((column) => column.benchmark),
   );
   const amountScales = amountColumns.map(({ key, get, estimate }) => {
     // Zero or missing amounts have no position on a ratio's log scale.
@@ -147,18 +139,17 @@ export function scaledDisplayRows(models: ModelAtlasModel[]): DisplayRow[] {
     intelligenceRank: ranks[originalIndex]!,
     originalIndex,
     benchmarkDisplayScores: Object.fromEntries(
-      scaledBenchmarkMetricColumns.map((column) => {
-        const value = benchmarkMetricValue(model, column);
-        const normalized = linearScore(ranges.get(column.key) ?? null, value);
-        return [column.key, normalized == null ? null : clampScore(normalized)];
-      }),
+      benchmarkMetricColumns.map((column) => [
+        column.key,
+        normalizedMetricValue(ranges, column.benchmark, benchmarkMetricValue(model, column)),
+      ]),
     ),
     benchmarkEstimateScores: Object.fromEntries(
-      scaledBenchmarkMetricColumns.flatMap((column) => {
+      benchmarkMetricColumns.flatMap((column) => {
         const estimate = estimatedMetricValue(model, column);
-        if (estimate == null) return [];
-        const normalized = linearScore(ranges.get(column.key) ?? null, estimate);
-        return [[column.key, normalized == null ? null : clampScore(normalized)]];
+        return estimate == null
+          ? []
+          : [[column.key, normalizedMetricValue(ranges, column.benchmark, estimate)]];
       }),
     ),
     metricRatios: Object.fromEntries(

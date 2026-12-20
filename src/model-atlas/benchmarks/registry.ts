@@ -33,6 +33,8 @@ import {
   type BenchmarkSourceRuntime,
   type BenchmarkSourceTransform,
   defineBenchmarks,
+  scalePosition,
+  valueAtScalePosition,
 } from "./factory";
 
 export type { BenchmarkKey } from "./catalog";
@@ -54,6 +56,7 @@ function resolveBenchmarkProcessing(
     transform: overrides.transform ?? IDENTITY_TRANSFORM,
     aggregation: overrides.aggregation ?? DIRECT_AGGREGATION,
     ...(overrides.sourceCrosswalk == null ? {} : { sourceCrosswalk: overrides.sourceCrosswalk }),
+    ...(overrides.logFloor == null ? {} : { logFloor: overrides.logFloor }),
   };
 }
 
@@ -329,6 +332,24 @@ export function benchmarkValue(model: BenchmarkMetricModel, key: string): number
     );
   }
   return asFiniteNumber(asRecord(model.benchmarks)[key]) ?? null;
+}
+
+/** A result's position along its benchmark's scoring scale, the coordinate every observed range is measured in; a key outside the catalog scores on its reported values. */
+export function benchmarkScalePosition(key: string, value: number): number {
+  return scalePosition(value, BENCHMARK_CATALOG[key as BenchmarkKey]?.processing.logFloor);
+}
+
+export function benchmarkValueAtScalePosition(key: string, position: number): number {
+  return valueAtScalePosition(
+    position,
+    BENCHMARK_CATALOG[key as BenchmarkKey]?.processing.logFloor,
+  );
+}
+
+/** The model's own result as a scoring-scale position. */
+export function benchmarkResultPosition(model: BenchmarkMetricModel, key: string): number | null {
+  const value = benchmarkValue(model, key);
+  return value == null ? null : benchmarkScalePosition(key, value);
 }
 
 /** A benchmark's name without case, separators, and the endings that mark a version, a date, a private set, or Artificial Analysis's run: "FrontierMath-Tier-4-v2-Private" → "frontiermathtier4", "GDPval-AA" → "gdpval". A plain final number stays part of the name: "ARC-AGI-2" → "arcagi2". */

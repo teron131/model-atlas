@@ -29,7 +29,6 @@ import type { ArtificialAnalysisBenchmarkResourceRow } from "../src/model-atlas/
 import type { FrontierCodeModelEffortRow } from "../src/model-atlas/sources/frontier-code/leaderboard";
 import type { TerminalBenchModelHarnessRow } from "../src/model-atlas/sources/terminal-bench/leaderboard";
 import { buildValsIndexMap } from "../src/model-atlas/sources/vals/index-benchmark";
-import type { VendingBench2ModelScoreRow } from "../src/model-atlas/sources/vending-bench-2/leaderboard";
 
 const arenaAgentRow: ArenaAgentModelScoreRow = {
   source_url: "https://arena.ai/leaderboard/agent",
@@ -102,15 +101,6 @@ const terminalBenchRow: TerminalBenchModelHarnessRow = {
   total_tokens: 330_000,
   cost_per_task_usd: 1,
   tokens_per_task: 1_000,
-};
-const vendingBench2Row: VendingBench2ModelScoreRow = {
-  rank: 1,
-  model: "Example Model",
-  base_model: "Example Model",
-  reasoning_effort: null,
-  run_count: 5,
-  final_balance_usd: 9_000,
-  daily_balance_usd: [500, 9_000],
 };
 const artificialAnalysisHleResourceRow = {
   benchmark_key: "hle",
@@ -284,9 +274,7 @@ const lookups = {
   valsIndex: {
     rowsByModelName: emptyLookup(),
   },
-  vendingBench2: {
-    rowsByModelName: new Map([["example-model", vendingBench2Row]]),
-  },
+  vendingBench: { rowsByModelName: emptyLookup() },
   vibeCode: { rowsByModelName: emptyLookup() },
   voxelBench: { rowsByModelName: emptyLookup() },
   arenaWebDev: { rowsByModelName: emptyLookup() },
@@ -304,7 +292,6 @@ assert.deepEqual(observationAssignment.benchmarks, {
   frontier_code: 0.535,
   hle: 0.4,
   terminal_bench: 0.4353,
-  vending_bench_2: 9_000,
 });
 
 const effortObservationAssignment = buildObservationBenchmarks(
@@ -470,7 +457,6 @@ assert.deepEqual(defaultVariantAssignment.benchmarks, {
   frontier_code: 0.535,
   hle: 0.4,
   terminal_bench: 0.4353,
-  vending_bench_2: 9_000,
 });
 assert.deepEqual(defaultVariantAssignment.scoringSources, {
   arena_agent: arenaAgentRow,
@@ -483,7 +469,6 @@ assert.deepEqual(defaultVariantAssignment.scoringSources, {
   frontier_code: frontierCodeRow,
   hle: artificialAnalysisHleResourceRow,
   terminal_bench: terminalBenchRow,
-  vending_bench_2: vendingBench2Row,
 });
 const effortQualifiedDefault = buildDefaultVariantBenchmarks(
   ["Example Model - Max"],
@@ -495,13 +480,11 @@ assert.deepEqual(effortQualifiedDefault.benchmarks, {
   arena_agent: 0.14,
   automation_bench: 0.3044,
   chartography: 0.47,
-  vending_bench_2: 9_000,
 });
 assert.deepEqual(effortQualifiedDefault.scoringSources, {
   arena_agent: arenaAgentRow,
   automation_bench: automationBenchRow,
   chartography: chartographyRow,
-  vending_bench_2: vendingBench2Row,
 });
 const sourceOnlyEffortAssignment = assignBenchmarksToVariants(
   [
@@ -756,7 +739,6 @@ const versionedLuna = stampObservationUpdates(
     benchmarks: {
       agents_last_exam: 0.72,
       terminal_bench_science: 0.5,
-      vending_bench_2: 4_094.712,
     },
     benchmark_dates: null,
   } as ModelAtlasModel,
@@ -952,31 +934,13 @@ const effortAwareLookups = {
       { ...arenaAgentRow, model: "Example Model (max)", reasoning_effort: "max", score: 0.2 },
     ]),
   },
-  vendingBench2: {
-    rowsByModelName: buildBenchmarkModelMap([
-      {
-        ...vendingBench2Row,
-        model: "Example Model (low)",
-        reasoning_effort: "low",
-        final_balance_usd: 100,
-      },
-      {
-        ...vendingBench2Row,
-        model: "Example Model (max)",
-        reasoning_effort: "max",
-        final_balance_usd: 200,
-      },
-    ]),
-  },
 };
 const lowerEffort = buildObservationBenchmarks(["Example Model"], effortAwareLookups, {}, "low");
 assert.equal(lowerEffort.benchmarks.arena_agent, 0.1);
-assert.equal(lowerEffort.benchmarks.vending_bench_2, 100);
 const unreportedEffort = buildObservationBenchmarks(
   ["Example Model"],
   effortAwareLookups,
   {},
   "medium",
 );
-for (const key of ["arena_agent", "vending_bench_2"])
-  assert.equal(unreportedEffort.benchmarks[key], undefined);
+assert.equal(unreportedEffort.benchmarks.arena_agent, undefined);

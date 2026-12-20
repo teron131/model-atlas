@@ -69,6 +69,7 @@ export type BenchmarkObservationLoader =
       costAndLatencyPerTask?: false;
     }
   | { kind: "vals_rsi"; sourceUrl: string }
+  | { kind: "vending_bench"; sourceUrl: string }
   | { kind: "voxelbench"; sourceUrl: string }
   | { kind: "weirdml"; sourceUrl: string; crosswalkSourceUrl: string };
 export type BenchmarkSourceRuntime = {
@@ -121,6 +122,8 @@ type BenchmarkSourceCrosswalkPolicy = { kind: "custom" };
 
 export type BenchmarkProcessingFacet = {
   transform: BenchmarkSourceTransform;
+  /** Score by the result's logarithm, for amounts that compound, where equal ratios matter more than equal gaps. Results below the floor count as the floor, because a zero has no logarithm and one near zero would stretch the scale until the other models bunch together. Stored and displayed results stay in their own units; resource comparisons still read those, so a benchmark with a resource policy cannot take one. */
+  logFloor?: number;
   /** Frozen labels: apart from validation requiring several sources for `sourceCrosswalk`, nothing branches on `aggregation` or `sourceCrosswalk`, but `benchmarkVersionId` hashes them into persisted timeline version ids, so editing one retires that benchmark's timeline identity and its links. */
   aggregation: BenchmarkAggregationPolicy;
   sourceCrosswalk?: BenchmarkSourceCrosswalkPolicy;
@@ -251,6 +254,16 @@ export function applyBenchmarkTransform(
     : mapped;
 }
 
+/** Where a result sits along its benchmark's scoring scale: the result itself, or its logarithm above `logFloor`. */
+export function scalePosition(value: number, logFloor: number | undefined): number {
+  return logFloor == null ? value : Math.log(Math.max(value, logFloor));
+}
+
+/** The result at a scoring-scale position, in the benchmark's own units. */
+export function valueAtScalePosition(position: number, logFloor: number | undefined): number {
+  return logFloor == null ? position : Math.exp(position);
+}
+
 export function validateBenchmarkPortfolio(portfolio: BenchmarkPortfolio): void {
   for (const [key, entry] of Object.entries(portfolio)) {
     if (entry.group !== "baseline" && entry.group !== "frontier") {
@@ -278,6 +291,9 @@ function validateDefinitions(definitions: BenchmarkDefinitions): void {
     }
     if (definition.resources != null && definition.scoring == null) {
       throw new Error(`Benchmark resource policy requires scoring policy for ${key}`);
+    }
+    if (definition.processing.logFloor != null && definition.resources != null) {
+      throw new Error(`Benchmark log scale cannot be combined with a resource policy for ${key}`);
     }
     for (const input of definition.source.inputs) {
       if (input.runtime == null) {
@@ -449,6 +465,10 @@ function validateProcessing(
   source: BenchmarkSourceFacet,
 ): void {
   validateLinearTransform(key, processing.transform);
+  const { logFloor } = processing;
+  if (logFloor != null && !(Number.isFinite(logFloor) && logFloor > 0)) {
+    throw new Error(`Benchmark log floor must be positive and finite for ${key}`);
+  }
   if (processing.sourceCrosswalk == null) {
     return;
   }

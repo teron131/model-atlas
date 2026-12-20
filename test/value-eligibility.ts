@@ -17,7 +17,7 @@ import {
 import { minimalModelAtlasModel, minimalModelAtlasPayload } from "./model-atlas-fixtures";
 
 const portfolio = STAGE_CONFIG.scoring.benchmarkPortfolio;
-const keys = ["hle", "briefcase", "critpt", "arc_agi_2"];
+const keys = ["hle", "briefcase", "frontierphysics", "arc_agi_2"];
 const model = {
   ...minimalModelAtlasModel({ id: "test/model", name: "Test Model" }),
   reasoning_effort: "high",

@@ -85,10 +85,12 @@ function assertThrowsWithMessage(action: () => void, expectedMessage: string): v
 
 const rawAgentBenchmarkRanges = new Map([
   ["arena_agent", minMaxRange([-0.15305257102824063, 0, 0.1394124051275084])],
-  ["vending_bench_2", minMaxRange([-31.18399999999995, 9_000, 10_936.763333333334])],
+  ["vending_bench", minMaxRange([Math.log(1_000), Math.log(100_000)])],
 ]);
 assertClose(normalizedMetricValue(rawAgentBenchmarkRanges, "arena_agent", 0), 52.3319);
-assertClose(normalizedMetricValue(rawAgentBenchmarkRanges, "vending_bench_2", 9_000), 82.3416);
+// On a log scale equal ratios are equal steps, and a business that went bankrupt sits at the bottom instead of having no score.
+assertClose(normalizedMetricValue(rawAgentBenchmarkRanges, "vending_bench", 10_000), 50);
+assertClose(normalizedMetricValue(rawAgentBenchmarkRanges, "vending_bench", 0), 0);
 assertClose(evidenceRetentionFactor(1, 1, 3), 0);
 assertClose(evidenceRetentionFactor(2, 1, 3), 0.5);
 assertClose(evidenceRetentionFactor(3, 1, 3), 1);

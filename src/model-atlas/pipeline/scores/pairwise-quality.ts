@@ -6,7 +6,7 @@ import { isAggregateIndex } from "../../benchmarks/index-policy";
 import {
   benchmarkAllocation,
   type BenchmarkMetricModel,
-  benchmarkValue,
+  benchmarkResultPosition,
 } from "../../benchmarks/registry";
 import {
   countsTowardIntelligence,
@@ -304,17 +304,17 @@ function pairwiseObservationsForKey(
   range: MinMaxRange | null,
 ): PairwiseObservation[] {
   const values = models.flatMap((model, modelIndex) => {
-    const value = benchmarkValue(model, key);
-    return value == null || !Number.isFinite(value)
+    const position = benchmarkResultPosition(model, key);
+    return position == null || !Number.isFinite(position)
       ? []
-      : [{ modelIndex, modelKey: canonicalModelKey(model), value }];
+      : [{ modelIndex, modelKey: canonicalModelKey(model), position }];
   });
   const weights = referenceWeightsForIndexes(
     models,
     values.map(({ modelIndex }) => modelIndex),
   );
-  return values.flatMap(({ modelIndex, modelKey, value }) => {
-    const score = linearScore(range, value);
+  return values.flatMap(({ modelIndex, modelKey, position }) => {
+    const score = linearScore(range, position);
     return score == null
       ? []
       : [{ modelIndex, modelKey, score, referenceWeight: weights.get(modelIndex)! }];

@@ -279,6 +279,18 @@ export const BENCHMARK_TOOLTIPS = {
       ["Role", "research-level mathematics"],
     ],
   },
+  frontierphysics: {
+    body: "Carry out a physicist's research question end to end: review literature, run simulations or analyses, and deliver checked results with a manuscript.",
+    rows: [
+      ["Source", "Artificial Analysis"],
+      [
+        "Metric",
+        "mean reviewer quality rating; 0 for a run that fails a check or a blocking criterion",
+      ],
+      ["Scope", "54 private tasks; three runs each"],
+      ["Role", "end-to-end physics research"],
+    ],
+  },
   gdp_xlsx: {
     body: "Answer professional questions by reconciling workbook data, formulas, formatting, and business rules across sheets.",
     rows: [
@@ -481,10 +493,12 @@ export const BENCHMARK_TOOLTIPS = {
       ["Role", "professional finance, coding, legal, and tax work"],
     ],
   },
-  vending_bench_2: {
-    body: "Run a simulated vending business for a year: inventory, suppliers, pricing, and cash flow.",
+  vending_bench: {
+    version: "3",
+    body: "Two agents of one model run a simulated vending business for a year: suppliers, pricing, workers, taxes, and new locations.",
     rows: [
       ["Source", "Andon Labs"],
+      ["Metric", "final business value, mean of six runs"],
       ["Role", "long-horizon business operation"],
     ],
   },
@@ -559,6 +573,7 @@ export const BENCHMARK_LABELS = {
   finance_agent: "Finance Agent",
   frontier_code: "FrontierCode",
   frontiermath_tier_4: "FrontierMath Tier 4",
+  frontierphysics: "FrontierPhysics",
   gdp_xlsx: "GDP.xlsx",
   gdpx: "GDPx",
   handbook_md: "HANDBOOK.md",
@@ -583,7 +598,7 @@ export const BENCHMARK_LABELS = {
   terminal_bench_science: "Terminal-Bench-Science",
   textquests: "TextQuests",
   vals_index: "Vals Index",
-  vending_bench_2: "Vending-Bench 2",
+  vending_bench: "Vending-Bench",
   vibe_code: "Vibe Code",
   voxelbench: "VoxelBench",
   weirdml: "WeirdML",
@@ -896,6 +911,27 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       metric: "tokens",
       direction: "ascending",
       label: "FCode Tok",
+    },
+  ],
+  frontierphysics: [
+    {
+      key: "frontierPhysicsCost",
+      metric: "cost",
+      direction: "ascending",
+      label: "FPhys$",
+    },
+    {
+      key: "frontierPhysicsSeconds",
+      metric: "seconds",
+      direction: "ascending",
+      label: "FPhys T",
+      format: "duration",
+    },
+    {
+      key: "frontierPhysicsTokens",
+      metric: "tokens",
+      direction: "ascending",
+      label: "FPhys Tok",
     },
   ],
   hle: [
@@ -1406,6 +1442,11 @@ export const BENCHMARK_COLUMNS = {
     label: "FM T4",
     format: "percent",
   },
+  frontierphysics: {
+    key: "frontierPhysics",
+    label: "FPhys",
+    format: "percent",
+  },
   gdp_xlsx: {
     key: "gdpXlsx",
     label: "GDP.xlsx",
@@ -1526,8 +1567,8 @@ export const BENCHMARK_COLUMNS = {
     label: "Vals",
     format: "percent",
   },
-  vending_bench_2: {
-    key: "vendingBench2",
+  vending_bench: {
+    key: "vendingBench",
     label: "Vending",
     format: "currency",
   },

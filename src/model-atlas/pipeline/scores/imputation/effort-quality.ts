@@ -1,7 +1,11 @@
 /** Missing benchmark scores use observations from another effort and measured gaps on shared benchmarks; estimates never become reference evidence, and only held-out-checked ones are published as results. */
 
 import { isAggregateIndex } from "../../../benchmarks/index-policy";
-import { benchmarkAllocation, benchmarkValue } from "../../../benchmarks/registry";
+import {
+  benchmarkAllocation,
+  benchmarkValue,
+  benchmarkValueAtScalePosition,
+} from "../../../benchmarks/registry";
 import { countsTowardIntelligence, type ScoringConfig } from "../../../config/stage";
 import {
   canonicalModelKey,
@@ -82,7 +86,10 @@ export function publishedEffortResults(
           const range = qualityContext.benchmarkRangesByKey.get(key);
           if (!checked.has(key) || range == null) continue;
           const variantResults = results.get(variantKey) ?? {};
-          variantResults[key] = range.min + (score / 100) * (range.max - range.min);
+          variantResults[key] = benchmarkValueAtScalePosition(
+            key,
+            range.min + (score / 100) * (range.max - range.min),
+          );
           results.set(variantKey, variantResults);
         }
       }

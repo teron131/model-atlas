@@ -398,7 +398,8 @@ const qualityRows = [0.0001, 0.9].map((value, index) => ({
   benchmarks: Object.fromEntries(
     selectedBenchmarkKeys
       .filter((key) => key !== "aa_intelligence_index")
-      .map((key) => [key, value]),
+      // Vending-Bench reports dollars, so a fraction would put both models below its log floor.
+      .map((key) => [key, key === "vending_bench" ? value * 10_000 : value]),
   ),
 }));
 const qualitySelection = prepareModelSelection(qualityRows, STAGE_CONFIG.scoring, {

@@ -1,6 +1,7 @@
 /** Prepare diagnostic cells and validate shared-input predictors; inferred values never become calibration observations. */
 
 import { calibrationObservations, distinctModelCount } from "../benchmarks/calibration-population";
+import { scalePosition, valueAtScalePosition } from "../benchmarks/factory";
 import { STAGE_CONFIG } from "../config/stage";
 import { prepareBenchmarkImputation } from "../pipeline/scores/imputation/benchmark";
 import {
@@ -17,6 +18,7 @@ type TimelineRow = {
   id: string;
   name: string;
   reasoning_effort: string | null;
+  /** Scoring-scale positions, because the imputer looks scales up by catalog key and Timeline's ids have none. */
   benchmarks: Record<string, number>;
 };
 
@@ -55,7 +57,10 @@ function buildEvidence(data: HistoricalDataset, parameters: TimelineParameters) 
   for (const observation of data.observations) {
     const definition = byDefinition.get(observation.benchmarkId);
     if (definition && isInformativeValue(definition, observation.value, parameters))
-      byId.get(observation.modelId)!.benchmarks[definition.id] = observation.value;
+      byId.get(observation.modelId)!.benchmarks[definition.id] = scalePosition(
+        observation.value,
+        definition.logFloor,
+      );
   }
   const predictors: TimelinePredictor[] = [];
   const cells: TimelineEvidenceCell[] = [];
@@ -196,9 +201,10 @@ function prepareImputation(
     details,
     predict(row: TimelineRow) {
       if (!details.accepted) return null;
-      const value = result?.imputationByModel.get(row)?.get(target.id);
+      const position = result?.imputationByModel.get(row)?.get(target.id);
       const evidenceFactor = result?.imputationFactorsByModel.get(row)?.get(target.id);
-      if (value == null || evidenceFactor == null || evidenceFactor <= 0) return null;
+      if (position == null || evidenceFactor == null || evidenceFactor <= 0) return null;
+      const value = valueAtScalePosition(position, target.logFloor);
       return isInformativeValue(target, value, parameters)
         ? { value, evidenceFactor, details }
         : null;

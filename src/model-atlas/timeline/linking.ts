@@ -1,6 +1,7 @@
 /** Observed common-model links align benchmark units; graph constraints never treat projected model scores as new measurements. */
 
 import { modelCalibrationWeights } from "../benchmarks/calibration-population";
+import { scalePosition } from "../benchmarks/factory";
 import { weightedMeanOfFinite, weightedMedianOfFinite } from "../math-utils";
 import type {
   HistoricalBenchmark,
@@ -11,13 +12,13 @@ import type {
 
 type PairedTimelineObservation = { family: string; left: number; right: number };
 
-/** All benchmark coordinates retain their reported gaps; probability labels constrain valid inputs only. */
+/** Benchmark coordinates retain their reported gaps, or their ratios on a log scale; probability labels constrain valid inputs only. */
 export function timelineNativeValue(
-  benchmark: Pick<HistoricalBenchmark, "scale">,
+  benchmark: Pick<HistoricalBenchmark, "scale" | "logFloor">,
   value: number,
 ): number | null {
   if (!Number.isFinite(value)) return null;
-  if (benchmark.scale === "linear") return value;
+  if (benchmark.scale === "linear") return scalePosition(value, benchmark.logFloor);
   return value >= 0 && value <= 1 ? value : null;
 }
 

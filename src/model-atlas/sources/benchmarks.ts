@@ -14,7 +14,6 @@ import { riemannBenchRuntime } from "./surge/riemann-bench-runtime";
 import { terminalBenchRuntime } from "./terminal-bench/runtime";
 import type { RawSourceCacheStatus, SourceRefreshOptions, SourceSnapshots } from "./types";
 import { valsIndexRuntime } from "./vals/index-benchmark-runtime";
-import { vendingBench2Runtime } from "./vending-bench-2/runtime";
 
 type RuntimesBySource<Source extends BenchmarkRuntimeKey> = { [Key in Source]: { source: Key } };
 
@@ -26,7 +25,6 @@ const BENCHMARK_RUNTIMES = {
   arena_agent: arenaAgentRuntime,
   frontier_code: frontierCodeRuntime,
   terminal_bench: terminalBenchRuntime,
-  vending_bench_2: vendingBench2Runtime,
 } as const satisfies RuntimesBySource<BenchmarkRuntimeKey>;
 
 type BenchmarkRuntimes = typeof BENCHMARK_RUNTIMES;

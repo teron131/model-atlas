@@ -7,7 +7,12 @@ import {
   modelCalibrationWeights,
 } from "../../../benchmarks/calibration-population";
 import type { BenchmarkCapability } from "../../../benchmarks/factory";
-import { benchmarkAllocation, benchmarkValue } from "../../../benchmarks/registry";
+import {
+  benchmarkAllocation,
+  benchmarkResultPosition,
+  benchmarkValue,
+  benchmarkValueAtScalePosition,
+} from "../../../benchmarks/registry";
 import {
   MAX_NORMALIZED_IMPUTATION_ERROR,
   type ScoringConfig,
@@ -228,6 +233,7 @@ function imputationEvidenceFactor(diagnostic: BenchmarkImputationDiagnostic): nu
 
 type ContextualPrediction = {
   contextSupport: number;
+  /** A scoring-scale position, as are the target observations it is drawn from. */
   value: number;
 };
 
@@ -403,7 +409,9 @@ export function prepareBenchmarkImputation(
     if (portfolioEntry == null) {
       continue;
     }
-    const observations = calibrationObservations(models, (model) => benchmarkValue(model, key));
+    const observations = calibrationObservations(models, (model) =>
+      benchmarkResultPosition(model, key),
+    );
     const contexts = IMPUTATION_CAPABILITIES.flatMap((capability) => {
       const weight = portfolioEntry.dimensionLoadings[capability];
       if (!(weight > 0)) return [];
@@ -428,7 +436,7 @@ export function prepareBenchmarkImputation(
       const prediction = predict(model);
       if (prediction == null || !Number.isFinite(prediction.value)) continue;
       const imputedValuesByKey = imputationByModel.get(model) ?? new Map<string, number>();
-      imputedValuesByKey.set(key, prediction.value);
+      imputedValuesByKey.set(key, benchmarkValueAtScalePosition(key, prediction.value));
       imputationByModel.set(model, imputedValuesByKey);
       const factorsByKey = imputationFactorsByModel.get(model) ?? new Map<string, number>();
       factorsByKey.set(key, imputationEvidenceFactor(diagnostic) * prediction.contextSupport);
@@ -454,8 +462,8 @@ function rangesWithout(
     if (
       range != null &&
       heldOutModels.some((model) => {
-        const value = benchmarkValue(model, key);
-        return value === range.min || value === range.max;
+        const position = benchmarkResultPosition(model, key);
+        return position === range.min || position === range.max;
       })
     ) {
       if (!trainingModels) {
@@ -465,7 +473,7 @@ function rangesWithout(
       trainingRanges ??= new Map(rangesByKey);
       trainingRanges.set(
         key,
-        minMaxRange(trainingModels.map((model) => benchmarkValue(model, key))),
+        minMaxRange(trainingModels.map((model) => benchmarkResultPosition(model, key))),
       );
     }
   }

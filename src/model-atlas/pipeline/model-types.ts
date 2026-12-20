@@ -11,7 +11,6 @@ import type { ArenaAgentModelScoreRow } from "../sources/arena/agent";
 import type { ArtificialAnalysisBenchmarkResourceRow } from "../sources/artificial-analysis/benchmark-resources";
 import type { FrontierCodeModelEffortRow } from "../sources/frontier-code/leaderboard";
 import type { TerminalBenchModelHarnessRow } from "../sources/terminal-bench/leaderboard";
-import type { VendingBench2ModelScoreRow } from "../sources/vending-bench-2/leaderboard";
 
 export type ModelAtlasModalities = {
   input?: string[];
@@ -111,8 +110,7 @@ type ScoringSourceRow =
   | AleBenchModelScoreRow
   | BenchmarkObservationRow
   | FrontierCodeModelEffortRow
-  | TerminalBenchModelHarnessRow
-  | VendingBench2ModelScoreRow;
+  | TerminalBenchModelHarnessRow;
 
 export type ModelAtlasScoringSources =
   | (Record<string, ScoringSourceRow | null | undefined> & {
@@ -122,7 +120,6 @@ export type ModelAtlasScoringSources =
       automation_bench?: BenchmarkObservationRow | null;
       frontier_code?: FrontierCodeModelEffortRow | null;
       terminal_bench?: TerminalBenchModelHarnessRow | null;
-      vending_bench_2?: VendingBench2ModelScoreRow | null;
     })
   | null;
 

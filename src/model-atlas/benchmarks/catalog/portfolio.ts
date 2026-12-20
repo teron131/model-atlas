@@ -119,7 +119,7 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
   },
   ebr_bench: {
-    group: "frontier",
+    group: "baseline",
     dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
   },
   emb: {
@@ -146,6 +146,10 @@ export const BENCHMARK_SCORING_WEIGHTS = {
   frontiermath_tier_4: {
     group: "baseline",
     dimensionLoadings: { intelligence: 1, agentic: 0 },
+  },
+  frontierphysics: {
+    group: "frontier",
+    dimensionLoadings: { intelligence: 0.75, agentic: 0.25 },
   },
   gdp_xlsx: {
     group: "frontier",
@@ -237,8 +241,8 @@ export const BENCHMARK_SCORING_WEIGHTS = {
     dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
   },
   vals_index: INDEX_SCORING_WEIGHT,
-  vending_bench_2: {
-    group: "baseline",
+  vending_bench: {
+    group: "frontier",
     dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
   },
   vibe_code: {
@@ -286,6 +290,7 @@ export const BENCHMARK_RESOURCE_POLICIES = {
   emb: BENCHMARK_PER_TASK_RESOURCE,
   finance_agent: BENCHMARK_PER_TASK_RESOURCE,
   frontier_code: BENCHMARK_PER_TASK_RESOURCE,
+  frontierphysics: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,
   gdpx: BENCHMARK_OUTPUT_PER_TASK_RESOURCE,
   hle: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,
   mlcr_aa: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,

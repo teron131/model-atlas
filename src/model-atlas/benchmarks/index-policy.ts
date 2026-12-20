@@ -26,8 +26,8 @@ type IndexPolicy = {
 export const ARTIFICIAL_ANALYSIS_INDEX_COMPONENTS = {
   "aa-briefcase": "briefcase",
   "automationbench-aa": "automation_bench",
-  "critpt-v2-hard": "critpt",
   "frontiercode-2-0": "frontier_code",
+  frontierphysics: "frontierphysics",
   "gdp-pdf": null,
   "hle-diamond": "hle",
   omniscience: "omniscience_accuracy",

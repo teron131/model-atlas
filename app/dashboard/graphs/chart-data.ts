@@ -16,9 +16,18 @@ import { shortLabel } from "../shared/model-display";
 import type { ModelSuggestionRow } from "../shared/ModelSuggestions";
 import { providerLogo } from "../shared/provider-theme";
 import type { SearchDocument } from "../shared/search";
-import { type BenchmarkMetricColumn, benchmarkMetricColumns } from "../table/column-registry";
+import {
+  type BenchmarkMetricColumn,
+  benchmarkMetricColumns,
+  isAmountColumn,
+} from "../table/column-registry";
 import { displayedNumber, formatDashboardMetric } from "../table/format";
-import { benchmarkDisplayValue, leaderboardRows, type TableRow } from "../table/leaderboard-rows";
+import {
+  benchmarkDisplayValue,
+  benchmarkMeterValue,
+  leaderboardRows,
+  type TableRow,
+} from "../table/leaderboard-rows";
 import { columnCard, type DashboardColumnTooltip } from "../table/tooltips";
 
 type ChartModel = {
@@ -35,7 +44,7 @@ type ChartModel = {
 /** One reasoning variant with its Cost×, Time×, and Tokens× as the leaderboard shows them: its resource use against the benchmark medians, null where unmeasured. */
 export type ChartVariant = ChartModel & { ratios: Record<ResourceRatioKind, number | null> };
 
-/** One leaderboard row per model, with each benchmark result as the leaderboard prints it, so two models' results differ as the model sheet's Compare shows. */
+/** One leaderboard row per model, with each benchmark result as the leaderboard prints it, so two models' results differ as the model sheet's Compare shows; a result reported as an amount is its 0–100 position instead. */
 export type ChartRow = ChartModel & { benchmarks: Record<string, number> };
 
 export type ChartBenchmark = {
@@ -91,7 +100,7 @@ export function prepareChartData(payload: ModelAtlasPayload) {
       familyOf(row.model),
       Object.fromEntries(
         charted.flatMap(({ key, column }) => {
-          const value = printedResult(row, column);
+          const value = chartedResult(row, column);
           return value == null ? [] : [[key, value]];
         }),
       ),
@@ -159,8 +168,12 @@ export function prepareChartData(payload: ModelAtlasPayload) {
   });
 }
 
-// A result as its leaderboard cell prints it, a percent in points and every result to the cell's decimal, so equal-looking results are level and a gap is the one Compare shows.
-function printedResult(row: TableRow, column: BenchmarkMetricColumn): number | null {
+// A result as its leaderboard cell prints it, a percent in points and every result to the cell's decimal, so equal-looking results are level and a gap is the one Compare shows. An amount becomes its 0–100 position, or a gap of thousands of dollars would dwarf every gap in points.
+function chartedResult(row: TableRow, column: BenchmarkMetricColumn): number | null {
+  if (isAmountColumn(column)) {
+    const position = benchmarkMeterValue(row, column);
+    return position == null ? null : Number(position.toFixed(1));
+  }
   const value = benchmarkDisplayValue(row, column);
   return typeof value === "number" && Number.isFinite(value)
     ? displayedNumber(formatDashboardMetric(value, column))

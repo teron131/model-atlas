@@ -51,7 +51,7 @@ Accepted connections chain from the [snapshot scores](#freeze-the-initial-refere
 
 ![Shared model results connect old, middle and new benchmarks to the same scale. A future model's result reaches the scale once its benchmark is connected, without results on every earlier benchmark.](../assets/timeline/timeline-benchmark-links.svg)
 
-Each chain is stored as one line per benchmark. For variant $m$ on benchmark $b$, the converted result $q_{m,b}$ on the reference scale is the reported result $x_{m,b}$ multiplied by a slope $\beta_b$, plus an intercept $\alpha_b$:
+Each chain is stored as one line per benchmark. For variant $m$ on benchmark $b$, the converted result $q_{m,b}$ on the reference scale is the reported result $x_{m,b}$, or its logarithm for a benchmark scored on a [log scale](../methodology/intelligence-agentic.md#log-scale), multiplied by a slope $\beta_b$, plus an intercept $\alpha_b$:
 
 $$
 q_{m,b}=\beta_b x_{m,b}+\alpha_b,\qquad \beta_b>0.

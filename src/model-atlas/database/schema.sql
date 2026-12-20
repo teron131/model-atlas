@@ -331,21 +331,6 @@ CREATE TABLE IF NOT EXISTS vals_index_raw_rows (
 	PRIMARY KEY (row_index)
 );
 
-CREATE TABLE IF NOT EXISTS vending_bench_2_raw_rows (
-	row_index INTEGER NOT NULL,
-	fetched_at_epoch_seconds INTEGER,
-	url TEXT NOT NULL,
-	data_url TEXT,
-	rank INTEGER NOT NULL,
-	model TEXT NOT NULL,
-	base_model TEXT NOT NULL,
-	reasoning_effort TEXT,
-	run_count INTEGER NOT NULL,
-	final_balance_usd REAL NOT NULL,
-	daily_balance_usd_json TEXT NOT NULL,
-	PRIMARY KEY (row_index)
-);
-
 CREATE TABLE IF NOT EXISTS source_quarantines (
 	source TEXT NOT NULL,
 	row_key TEXT NOT NULL,

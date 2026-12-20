@@ -254,6 +254,7 @@ assertDeepEqual(
         score: 1196.4,
       },
     ],
+    "2",
     aa3dUrl,
   ),
   [
@@ -268,7 +269,7 @@ assertDeepEqual(
       rank: 1,
       canonical_value: 1196.4,
       observed_at: null,
-      metadata: {},
+      metadata: { benchmark_version: "2" },
     },
     {
       benchmark_key: "aa_3d",
@@ -281,7 +282,7 @@ assertDeepEqual(
       rank: 2,
       canonical_value: 1164.1,
       observed_at: null,
-      metadata: {},
+      metadata: { benchmark_version: "2" },
     },
   ],
 );

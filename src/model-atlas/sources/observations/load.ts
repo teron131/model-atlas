@@ -37,6 +37,7 @@ import {
 import type { BenchmarkObservationRows } from "../types";
 import { getValsBenchmarkStats, valsBenchmarkCacheMatches } from "../vals/results";
 import { getValsRsiStats, valsRsiCacheMatches } from "../vals/rsi";
+import { getVendingBenchStats } from "../vending-bench";
 import { getVoxelBenchStats } from "../voxelbench";
 import { getWeirdMlStats, weirdMlSourceCacheMatches } from "../weirdml";
 
@@ -165,6 +166,8 @@ function loaderSource(binding: BenchmarkObservationBinding): ObservationSource {
         fetchRows: () => getValsRsiStats(loader.sourceUrl),
         acceptsCache: valsRsiCacheMatches,
       };
+    case "vending_bench":
+      return { fetchRows: () => getVendingBenchStats(loader.sourceUrl) };
     case "voxelbench":
       return { fetchRows: () => getVoxelBenchStats(loader.sourceUrl) };
     case "weirdml":

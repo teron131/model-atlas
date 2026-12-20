@@ -445,6 +445,16 @@ export const BENCHMARK_STANDARD_SOURCES = {
     sourceDataKey: "textquests",
     sourceRowsKey: "textquestsRows",
   },
+  vending_bench: {
+    group: "standalone",
+    id: "andon_labs",
+    loader: {
+      kind: "vending_bench",
+      sourceUrl: "https://andonlabs.com/evals/vending-bench-3",
+    },
+    sourceDataKey: "vendingBench",
+    sourceRowsKey: "vendingBenchRows",
+  },
   vibe_code: {
     group: "vals",
     id: "vals",
@@ -615,6 +625,23 @@ export const BENCHMARK_EXTENDED_SOURCES = {
       },
     ],
   },
+  frontierphysics: {
+    inputs: [
+      {
+        group: "artificial_analysis",
+        id: "artificial_analysis",
+        roles: ["observation", "resource"],
+        adapters: [
+          {
+            kind: "artificial_analysis_resource_page",
+            url: "https://artificialanalysis.ai/evaluations/frontierphysics",
+            evaluationSlug: "frontierphysics",
+            methodologyName: "FrontierPhysics",
+          },
+        ],
+      },
+    ],
+  },
   hle: {
     inputs: [
       {
@@ -743,16 +770,6 @@ export const BENCHMARK_EXTENDED_SOURCES = {
       },
     ],
   },
-  vending_bench_2: {
-    inputs: [
-      {
-        group: "standalone",
-        id: "andon_labs",
-        roles: ["observation"],
-        runtime: { key: "vending_bench_2", publicRows: true },
-      },
-    ],
-  },
   weirdml: {
     inputs: [
       {
@@ -793,6 +810,10 @@ export const BENCHMARK_PROCESSING_OVERRIDES = {
   terminal_bench_science: {
     aggregation: { kind: "custom" },
     sourceCrosswalk: { kind: "custom" },
+  },
+  vending_bench: {
+    // A tenth of the $5,550 each run starts with; a lower average means most runs went bankrupt.
+    logFloor: 555,
   },
   weirdml: { sourceCrosswalk: { kind: "custom" } },
 } as const satisfies Partial<Record<BenchmarkKey, Partial<BenchmarkProcessingFacet>>>;

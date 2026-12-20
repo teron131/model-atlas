@@ -6,7 +6,12 @@ import {
 } from "../../benchmarks/calibration-population";
 import type { BenchmarkCapability } from "../../benchmarks/factory";
 import { indexPolicy } from "../../benchmarks/index-policy";
-import { type BenchmarkMetricModel, benchmarkValue } from "../../benchmarks/registry";
+import {
+  type BenchmarkMetricModel,
+  benchmarkResultPosition,
+  benchmarkScalePosition,
+  benchmarkValue,
+} from "../../benchmarks/registry";
 import { type ScoringConfig, selectedBenchmarkKeys } from "../../config/stage";
 import { canonicalModelKey, canonicalReasoningEffort } from "../../identity/normalization";
 import { linearScore, minMaxRange, type MinMaxRange } from "../../math-utils";
@@ -55,18 +60,20 @@ export function normalizedMetricValue(
   key: string,
   value: number | null,
 ): number | null {
-  const normalized = linearScore(rangesByKey.get(key) ?? null, value);
+  const position = value == null ? null : benchmarkScalePosition(key, value);
+  const normalized = linearScore(rangesByKey.get(key) ?? null, position);
   return normalized == null ? null : clampScore(normalized);
 }
 
-/** Ranges come from observed values only, so estimates never move normalization anchors. */
+/** Ranges are scoring-scale positions of observed values only, so estimates never move normalization anchors. */
 export function observedRangesByBenchmark(
   models: readonly BenchmarkMetricModel[],
   benchmarkKeys: readonly string[],
 ): Map<string, MinMaxRange | null> {
   return new Map(
     [...new Set(benchmarkKeys)].map(
-      (key) => [key, minMaxRange(models.map((model) => benchmarkValue(model, key)))] as const,
+      (key) =>
+        [key, minMaxRange(models.map((model) => benchmarkResultPosition(model, key)))] as const,
     ),
   );
 }

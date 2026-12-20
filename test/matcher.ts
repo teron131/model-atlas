@@ -66,6 +66,12 @@ assert.equal(
 );
 assert.notEqual(modelNameIdentityKey("Muse Wonder 1.0"), modelNameIdentityKey("Muse Wonder Full"));
 assert.notEqual(modelNameIdentityKey("Muse Wonder 1.1"), modelNameIdentityKey("Muse Wonder"));
+assert.equal(
+  modelNameIdentityKey("Gemini Neon (high)"),
+  modelNameIdentityKey("google/gemini-4-neon (high)"),
+);
+assert.equal(modelNameIdentityKey("Gemini Helium"), modelNameIdentityKey("google/gemini-helium"));
+assert.notEqual(modelNameIdentityKey("Gemini Neon"), modelNameIdentityKey("Gemini Helium"));
 
 // Provider identity is a prerequisite, even when another publisher's base model has a stronger name score.
 const publisherMatches = buildMatchDiagnostics({
@@ -94,7 +100,7 @@ const providerPrefixMatches = buildMatchDiagnostics({
   ],
   modelsDevModels: [
     model("openrouter", "tencent/hy4", "Hy4"),
-    model("openrouter", "tencent/hy4-preview", "Hy4 preview"),
+    model("vercel", "tencent/hy4-preview", "Tencent Hy4 Preview"),
     model("openrouter", "deepseek/deepseek-v3", "DeepSeek V3"),
   ],
   matcherConfig: STAGE_CONFIG.matcher,
@@ -102,7 +108,7 @@ const providerPrefixMatches = buildMatchDiagnostics({
 assert.deepEqual(
   providerPrefixMatches.models.map((row) => row.best_match?.model_id ?? null),
   ["tencent/hy4", "deepseek/deepseek-v3"],
-  "a source name led by its own provider's name matches the catalog's plain name, while a provider word the catalog also carries stays part of the name",
+  "a source name led by its own provider's name matches the catalog's plain name ahead of a preview whose name alone carries the provider, while a provider word the catalog id also carries stays part of the name",
 );
 
 const turboReleases = [
@@ -1371,10 +1377,7 @@ function modelStatsSourceData(
       rows: valsIndexModelScoreRows,
       rowsByModelName: buildValsIndexMap(valsIndexModelScoreRows),
     },
-    vendingBench2: {
-      rows: [],
-      rowsByModelName: new Map(),
-    },
+    vendingBench: { rows: [], rowsByModelName: new Map() },
     vibeCode: { rows: [], rowsByModelName: new Map() },
     voxelBench: { rows: [], rowsByModelName: new Map() },
     arenaWebDev: { rows: [], rowsByModelName: new Map() },

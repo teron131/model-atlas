@@ -11,6 +11,7 @@ Benchmarks report results in different units and difficulty ranges, so each one 
 | Fraction | A result on a 0–1 scale. |
 | Percentage or points | Read in the declared units; points need not represent accuracy. |
 | Elo rating | A relative rating kept in native units unless a source-specific conversion applies. |
+| Amount | A quantity such as US dollars, kept in its own units and scored on a [log scale](#log-scale). |
 
 ### Normalization
 
@@ -31,6 +32,16 @@ $$
 $$
 
 The endpoints are adopted from Artificial Analysis as a source-specific convention, not universal Elo limits. The [source notes](../benchmarks.md#source-notes) say which benchmarks use the conversion.
+
+### Log Scale
+
+An amount that compounds, such as the value of a growing business, can leave one model several times ahead of the next. Linear scaling would then place every other model near 0, however clearly they differ from each other. Such a benchmark is scored on the natural logarithm of its result, so equal ratios give equal score differences. With $\ell_b$ as the benchmark's floor, the logarithm takes the place of the result and of both observed bounds in the normalization above:
+
+$$
+x_{m,b}\;\rightarrow\;\ln\bigl(\max(x_{m,b},\ell_b)\bigr).
+$$
+
+A result below the floor counts as the floor. Zero has no logarithm, and a result close to zero would stretch the scale until the other models bunch together at the top. The [source notes](../benchmarks.md#source-notes) give each floor and its reason.
 
 ## Weights and the Benchmark Mean
 

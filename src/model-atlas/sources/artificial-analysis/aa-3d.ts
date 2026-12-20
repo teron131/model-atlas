@@ -10,19 +10,31 @@ import type {
 } from "../../benchmarks/observation";
 import { parseModelEffort } from "../../identity/normalization";
 import { asFiniteNumber, asNonEmptyString, type JsonObject, nowEpochSeconds } from "../../runtime";
+import { fetchSourceText } from "../request-scheduler";
+import { artificialAnalysisEvaluationVersion } from "./benchmark-resources";
 import {
   cleanArtificialAnalysisModelName,
   parseArtificialAnalysisReasoningEffort,
 } from "./model-labels";
-import { getArtificialAnalysisEvaluationModels } from "./page-data";
+import { artificialAnalysisPageTitle, getArtificialAnalysisEvaluationModels } from "./page-data";
 
 export async function getAa3dStats(sourceUrl: string): Promise<BenchmarkObservationPayload> {
-  const models = await getArtificialAnalysisEvaluationModels(sourceUrl, "aa-3d");
-  const data = processAa3dRows(models, sourceUrl);
+  const [html, models] = await Promise.all([
+    fetchSourceText(sourceUrl),
+    getArtificialAnalysisEvaluationModels(sourceUrl, "aa-3d"),
+  ]);
+  const version = artificialAnalysisEvaluationVersion(artificialAnalysisPageTitle(html));
+  const data = processAa3dRows(models, version, sourceUrl);
   return { fetched_at_epoch_seconds: data.length === 0 ? null : nowEpochSeconds(), data };
 }
 
-export function processAa3dRows(rows: JsonObject[], sourceUrl: string): BenchmarkObservationRow[] {
+export function processAa3dRows(
+  rows: JsonObject[],
+  version: string | null,
+  sourceUrl: string,
+): BenchmarkObservationRow[] {
+  const metadata: BenchmarkObservationRow["metadata"] =
+    version == null ? {} : { benchmark_version: version };
   return rows
     .flatMap((row) => {
       const slug = asNonEmptyString(row.slug);
@@ -46,7 +58,7 @@ export function processAa3dRows(rows: JsonObject[], sourceUrl: string): Benchmar
         rank: index + 1,
         canonical_value: elo,
         observed_at: null,
-        metadata: {},
+        metadata,
       };
     });
 }

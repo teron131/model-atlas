@@ -50,7 +50,6 @@ export type BenchmarkAssignmentLookups = BenchmarkObservationLookups & {
   riemannBench: Pick<ModelAtlasSourceData["riemannBench"], "rowsByModelName">;
   terminalBench: Pick<ModelAtlasSourceData["terminalBench"], "rowsByModelName">;
   valsIndex: Pick<ModelAtlasSourceData["valsIndex"], "rowsByModelName">;
-  vendingBench2: Pick<ModelAtlasSourceData["vendingBench2"], "rowsByModelName">;
 };
 
 type AssignedBenchmarks = {
@@ -337,25 +336,6 @@ const STANDALONE_BENCHMARK_ADAPTERS = {
   terminal_bench: {
     defaultVariant: addTerminalBench,
     observation: addTerminalBench,
-  },
-  vending_bench_2: {
-    defaultVariant: ({ assignedBenchmarks, lookups, modelNameCandidates }) => {
-      const row = findBaseModelSourceRow(
-        modelNameCandidates,
-        lookups.vendingBench2.rowsByModelName,
-      );
-      if (row != null) {
-        assignedBenchmarks.benchmarks.vending_bench_2 = row.final_balance_usd;
-        assignedBenchmarks.scoringSources.vending_bench_2 = row;
-      }
-    },
-    observation: ({ assignedBenchmarks, lookups, resolveSourceRow }) => {
-      const row = resolveSourceRow(lookups.vendingBench2.rowsByModelName);
-      if (row != null) {
-        assignedBenchmarks.benchmarks.vending_bench_2 = row.final_balance_usd;
-        assignedBenchmarks.scoringSources.vending_bench_2 = row;
-      }
-    },
   },
 } satisfies Record<BenchmarkRuntimeKeyFor<"standalone">, StandaloneBenchmarkAdapter>;
 

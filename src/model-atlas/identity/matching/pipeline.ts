@@ -5,6 +5,7 @@ import { asRecord } from "../../runtime";
 import {
   FALLBACK_PROVIDER_IDS,
   modelSlugFromModelId,
+  normalizeModelToken,
   OPENROUTER_PROVIDER_ID,
   parseSlugEffort,
 } from "../normalization";
@@ -112,8 +113,7 @@ function collectCandidatesForSourceSlug(
         return period != null && isSameRelease(sourcePeriod, period);
       })
       .map((modelsDevModel) => {
-        const modelsDevModelName =
-          typeof modelsDevModel.model.name === "string" ? modelsDevModel.model.name : "";
+        const modelsDevModelName = candidateName(modelsDevModel);
         return {
           model_id: modelsDevModel.model_id,
           provider_id: modelsDevModel.provider_id,
@@ -122,6 +122,21 @@ function collectCandidatesForSourceSlug(
         };
       }),
   );
+}
+
+/**
+ * The catalog name without a leading provider word its id does not carry, so one gateway's spelling never outranks the others: `tencent/hy4-preview` named "Tencent Hy4 Preview" → "Hy4 Preview", while `deepseek/deepseek-v3` keeps "DeepSeek V3".
+ */
+function candidateName({ model_id, provider_id, model }: ModelsDevModel): string {
+  const name = typeof model.name === "string" ? model.name : "";
+  const [first = "", ...rest] = name.split(" ");
+  const provider = modelProviderIdentity(model_id, provider_id);
+  const idCarriesWord = normalizeModelToken(modelSlugFromModelId(model_id) ?? "").startsWith(
+    normalizeModelToken(first),
+  );
+  return rest.length > 0 && providerIdentityKey(first) === provider && !idCarriesWord
+    ? rest.join(" ")
+    : name;
 }
 
 function isExactIdentityMatch(sourceSlug: string, candidate: MatchCandidate): boolean {

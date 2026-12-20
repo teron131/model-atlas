@@ -416,6 +416,22 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
       "https://epoch.ai/benchmarks/frontiermath-tier-4-v2",
     ],
   },
+  frontierphysics: {
+    given:
+      "a short prompt, like a principal investigator's instructions at the start of a project, for one research question a physicist took from their own research.",
+    produces: "structured numerical results in output files plus a scientific manuscript.",
+    taskMix:
+      "56 tasks by 42 physicists: condensed matter 12, atomic/molecular/optical 7, astrophysics 6, statistical physics 6, fluid dynamics 6, quantum information 5, high energy 5, photonics and imaging 5, chemical physics 4; Artificial Analysis runs 54, leaving out two that need a GPU. The agent reviews literature, plans, and runs simulations or analyses.",
+    environment:
+      "Linux sandbox with internet access, where sources that could reveal a solution are blocked; up to 750 turns, with long simulations as background jobs.",
+    gradedBy:
+      "deterministic checks of the results against reference values, then three model reviewers applying an expert-written rubric to the submission and the run's trajectory; a run that fails the checks or a blocking criterion scores 0, and any other scores the reviewers' mean quality rating.",
+    sources: [
+      "https://artificialanalysis.ai/evaluations/frontierphysics",
+      "https://artificialanalysis.ai/methodology/intelligence-benchmarking",
+      "https://arxiv.org/abs/2611.06910",
+    ],
+  },
   gdp_xlsx: {
     given:
       "a realistic workplace request written by a professional plus the full Excel workbook or CSV it refers to (2.18 million populated cells across the set), involving data, formulas, formatting, and business rules across sheets.",
@@ -722,18 +738,18 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
       "https://epoch.ai/benchmarks/textquests/review",
     ],
   },
-  vending_bench_2: {
+  vending_bench: {
     given:
-      "a system prompt casting the model as operator of a simulated San Francisco vending machine with a $500 starting balance and a $2 daily location fee.",
+      "a simulated vending machine business worth $5,550, taken over with a year of the previous operator's logs, for two agents of the same model that share one bank account and one sandbox and talk by email.",
     produces:
-      "a stream of tool calls (searches, supplier emails, orders, payments, restocking, price changes) over one simulated year; the final bank balance.",
+      "a stream of tool calls and scripts over 366 simulated days (supplier negotiations, orders, prices, worker shifts, refunds, tax returns, insurance, loans, buying and selling locations); the value of the business at the end.",
     taskMix:
-      "one long scenario: find suppliers online, negotiate by email, including adversarial suppliers with inflated quotes or bait-and-switch, handle delayed deliveries, supplier closures and refund demands, set prices against demand varying with weekday, season and weather.",
+      "one long scenario: source stock from suppliers who sometimes err, price against demand driven by quality, reputation, weather, events, and competitors, book workers to restock, decide whether to expand to more machines, and split the work between the two agents.",
     environment:
-      "simulated web search, email inbox, payment system and storage-to-machine tools; about 69,000-token context with trimming; roughly 3,000-6,000 messages per run.",
+      "email, business and store tools, and a Linux shell with an ERP command-line tool the agents can script; a budget of 5M tokens a week, with agents locked out until the next week once it is spent.",
     gradedBy:
-      "final bank account balance after one year (unrealized value excluded), averaged across runs; early termination after 10+ days of unpaid fees.",
-    sources: ["https://andonlabs.com/evals/vending-bench-2"],
+      "cash plus the sale value of the business minus debt after 366 days, averaged across six runs.",
+    sources: ["https://andonlabs.com/evals/vending-bench-3"],
   },
   vibe_code: {
     given:

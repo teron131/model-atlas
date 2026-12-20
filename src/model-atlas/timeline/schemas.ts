@@ -10,6 +10,8 @@ export type HistoricalBenchmark = {
   label: string;
   kind: "task" | "index";
   scale: "probability" | "linear";
+  /** Present where positions follow the logarithm of the result, held at this floor; kept here so a retained benchmark keeps the scale its curve was fitted on. */
+  logFloor?: number;
   weights: Record<TimelineCapability, number>;
   releaseDate?: string | null;
   normalization?: string;

@@ -51,7 +51,7 @@ export async function getValsRsiStats(sourceUrl: string): Promise<BenchmarkObser
 
 /**
  * Read the metadata literal and the task results the module passes to `JSON.parse`, without executing the publisher's JavaScript.
- * Reject the whole refresh unless a declared version, the four-task composition, model counts, and harness assignments form one complete cohort.
+ * Reject the whole refresh unless a declared version, the four-task composition, and model counts form one complete cohort.
  */
 export function processValsRsiModule(
   moduleSource: string,
@@ -87,7 +87,7 @@ export function processValsRsiModule(
   return rows.length === RSI_TASKS.length * modelCount ? rows : [];
 }
 
-/** The cached suite must contain every task under a declared source version and disclosed harness mapping. */
+/** The cached suite must contain every task under a declared source version. */
 export function valsRsiCacheMatches(rows: readonly BenchmarkObservationRow[]): boolean {
   return (
     RSI_TASKS.every((task) => rows.some((row) => row.metadata.task === task)) &&
@@ -95,7 +95,6 @@ export function valsRsiCacheMatches(rows: readonly BenchmarkObservationRow[]): b
       (row) =>
         RSI_TASKS.some((task) => row.metadata.task === task) &&
         typeof row.metadata.benchmark_version === "string" &&
-        typeof row.metadata.harness === "string" &&
         row.metadata.metric ===
           (row.metadata.task === "overall" ? RSI_METRIC : "reference_scaled_task_score") &&
         row.metadata.observation_role ===
@@ -151,13 +150,14 @@ function taskResults(moduleSource: string): Record<string, unknown> | null {
 /**
  * Convert one task's results into model-plus-agent observations.
  * The overall task remains scoring evidence, while the four subtasks are marked diagnostic and the caller rejects an incomplete task cohort.
+ * Vals can publish a new model's scores before naming its agent, so such a row keeps its score without a harness instead of costing the board its refresh.
  */
 function taskObservations(
   taskResult: unknown,
   task: (typeof RSI_TASKS)[number],
   version: string,
   updated: string,
-  harnesses: Readonly<Record<string, string>>,
+  harnesses: Readonly<Partial<Record<string, string>>>,
   sourceUrl: string,
 ): BenchmarkObservationRow[] {
   const rows = Object.entries(asRecord(taskResult)).flatMap(([modelId, value]) => {
@@ -165,7 +165,7 @@ function taskObservations(
     const score = percentToUnitScore(asFiniteNumber(sourceRow.accuracy));
     const provider = asNonEmptyString(sourceRow.provider);
     const harness = harnesses[modelId];
-    if (score == null || provider == null || harness == null) return [];
+    if (score == null || provider == null) return [];
     const baseModel = valsModelSlug(modelId);
     const reasoningEffort = canonicalReasoningEffort(
       asNonEmptyString(sourceRow.reasoning_effort) ?? asNonEmptyString(sourceRow.compute_effort),
@@ -174,7 +174,7 @@ function taskObservations(
       task,
       benchmark_version: version,
       metric: task === "overall" ? RSI_METRIC : "reference_scaled_task_score",
-      harness,
+      ...(harness == null ? {} : { harness }),
       ...(task === "overall" ? {} : { observation_role: "component" }),
     };
     return [

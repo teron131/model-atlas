@@ -52,6 +52,7 @@ import { TERMINAL_BENCH_SCIENCE_VALS_URL } from "../src/model-atlas/sources/term
 import type { SourceSnapshots } from "../src/model-atlas/sources/types";
 import { processValsBenchmarkView } from "../src/model-atlas/sources/vals/results";
 import { processValsRsiModule, valsRsiCacheMatches } from "../src/model-atlas/sources/vals/rsi";
+import { processVendingBenchModule } from "../src/model-atlas/sources/vending-bench";
 import {
   mergeWeirdMlRows,
   processWeirdMlPayload,
@@ -455,6 +456,47 @@ assert.deepEqual(
   ),
   [],
   "A partner outside the domain list changes the basket, so the bundle yields no rows",
+);
+
+const vendingRun = (...dailyValues: number[]) => ({ dailyValues });
+const vendingModels = [
+  {
+    name: "Amazon Ergo",
+    lab: "Amazon",
+    runs: [vendingRun(5_000, 1_000), vendingRun(5_000, 3_000)],
+  },
+  { name: "GPT-6.3 Astra", lab: "OpenAI", runs: [vendingRun(5_000, 9_000)] },
+  { name: "Unfinished", lab: "OpenAI", runs: [vendingRun()] },
+];
+assert.deepEqual(
+  processVendingBenchModule(
+    `var a=JSON.parse(\`${JSON.stringify(vendingModels)}\`),b={"Amazon Ergo":\`default\`,"GPT-6.3 Astra":\`max\`},c={"GPT-6.3 Astra":\`#004334\`};`,
+    "<title>Vending-Bench 3 | Andon Labs</title>",
+    "https://andonlabs.com/evals/vending-bench-3",
+  ).map(({ model, reasoning_effort, rank, canonical_value, metadata }) => ({
+    model,
+    reasoning_effort,
+    rank,
+    canonical_value,
+    metadata,
+  })),
+  [
+    {
+      model: "GPT-6.3 Astra (max)",
+      reasoning_effort: "max",
+      rank: 1,
+      canonical_value: 9_000,
+      metadata: { benchmark_version: "3" },
+    },
+    {
+      model: "Amazon Ergo",
+      reasoning_effort: null,
+      rank: 2,
+      canonical_value: 2_000,
+      metadata: { benchmark_version: "3", score_standard_error: 1_000 },
+    },
+  ],
+  "A model scores the mean of its runs' final business values, and one with an unfinished run gets no score",
 );
 
 const MAZEBENCH_URL = "https://mazebench.com/data/ai-leaderboards.json";
@@ -1138,6 +1180,17 @@ assert.deepEqual(
 );
 assert.equal(rsi.filter((row) => row.metadata.observation_role === "component").length, 8);
 assert.equal(rsi[0]?.metadata.harness, "Claude Code");
+const rsiUnnamedHarness = processValsRsiModule(
+  rsiModule,
+  rsiComponent.replace("openai/gpt-6-astra", "openai/gpt-6-sol"),
+  rsiBinding.loader.sourceUrl,
+);
+assert.deepEqual(
+  rsiUnnamedHarness.map((row) => row.canonical_value),
+  rsi.map((row) => row.canonical_value),
+  "A model Vals lists without its agent keeps its score and does not cost the board its refresh",
+);
+assert.equal(valsRsiCacheMatches(rsiUnnamedHarness), true);
 assert.equal(buildBenchmarkObservationLookup(rsi).get("gpt-6-astra--max")?.canonical_value, 0.2903);
 assert.equal(valsRsiCacheMatches(rsi), true);
 assert.equal(valsRsiCacheMatches(rsi.filter((row) => row.metadata.task !== "compression")), false);

@@ -1,5 +1,6 @@
 /** Model identity normalization owns provider, model-token, and reasoning-effort rules used across ingestion and scoring. */
 
+import { canonicalGeminiToken } from "./gemini";
 import { isGptModelIdentity } from "./gpt";
 import { canonicalMuseToken } from "./muse";
 import { hasQwenMaxTier } from "./qwen";
@@ -125,13 +126,15 @@ const MAX_NORMALIZED_TOKENS = 50_000;
 export function normalizeModelToken(value: string): string {
   let token = normalizedTokens.get(value);
   if (token == null) {
-    token = canonicalMuseToken(
-      value
-        .toLowerCase()
-        .replace(/[._:\s]+/g, "-")
-        .replace(/[^a-z0-9/-]+/g, "")
-        .replace(/-+/g, "-")
-        .replace(/^[-/]+|[-/]+$/g, ""),
+    token = canonicalGeminiToken(
+      canonicalMuseToken(
+        value
+          .toLowerCase()
+          .replace(/[._:\s]+/g, "-")
+          .replace(/[^a-z0-9/-]+/g, "")
+          .replace(/-+/g, "-")
+          .replace(/^[-/]+|[-/]+$/g, ""),
+      ),
     );
     // Request handlers can normalize caller-supplied names, so the memo restarts rather than grow without bound.
     if (normalizedTokens.size >= MAX_NORMALIZED_TOKENS) normalizedTokens.clear();

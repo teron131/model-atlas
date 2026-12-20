@@ -33,7 +33,7 @@ Reasoning-effort labels include `none`, `low`, `medium`, `high`, `xhigh`, and `m
 
 ## How to Read the Scores
 
-Scores are relative to the models currently observed, so they can change when a new model or result arrives. On each benchmark, the weakest observed result maps to 0 and the strongest to 100, so equal improvements within the observed range give equal score changes. A benchmark score of 100 means the strongest observed result, not perfect task completion. A final capability score is not an accuracy percentage, and twice the score does not mean twice the capability.
+Scores are relative to the models currently observed, so they can change when a new model or result arrives. On each benchmark, the weakest observed result maps to 0 and the strongest to 100, so equal improvements within the observed range give equal score changes; on a benchmark scored on a [log scale](intelligence-agentic.md#log-scale), equal ratios do. A benchmark score of 100 means the strongest observed result, not perfect task completion. A final capability score is not an accuracy percentage, and twice the score does not mean twice the capability.
 
 Each variant has its own four scores, and a model's scores are never averaged across its reasoning efforts into one.
 

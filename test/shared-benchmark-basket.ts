@@ -211,9 +211,9 @@ const graphKeys = [
   "vals_index",
   "briefcase",
   "hle",
-  "critpt",
+  "frontierphysics",
 ];
-const allEvidenceKeys = [...graphKeys, "arena_agent", "analyst_agent", "vending_bench_2"];
+const allEvidenceKeys = [...graphKeys, "arena_agent", "analyst_agent", "vending_bench"];
 const restrictedRows = frontierBenchmarkRows(
   [{ ...low, benchmarks: Object.fromEntries(allEvidenceKeys.map((key) => [key, 0.5])) }],
   Object.fromEntries(allEvidenceKeys.map((key) => [key, { ...policy, group: "frontier" }])),
@@ -224,9 +224,9 @@ assert.deepEqual(
   "The effort graph includes the approved task benchmarks, standalone AA components, and index proxies",
 );
 
-assert.equal(residualIndexBreadth("aa_intelligence_index", ["critpt"]), aaBreadth - 1);
+assert.equal(residualIndexBreadth("aa_intelligence_index", ["frontierphysics"]), aaBreadth - 1);
 assert.equal(
-  residualIndexBreadth("aa_intelligence_index", ["critpt", "hle", "critpt"]),
+  residualIndexBreadth("aa_intelligence_index", ["frontierphysics", "hle", "frontierphysics"]),
   aaBreadth - 2,
   "Each separately included component reduces AA breadth once",
 );
@@ -237,7 +237,7 @@ assert.equal(
 );
 const residualMean = aggregateFrontierBenchmarkRows([
   row(low, "aa_intelligence_index", 100, 10, 20),
-  row(low, "critpt", 0, 0, 0),
+  row(low, "frontierphysics", 0, 0, 0),
 ])[0]!;
 assert.equal(residualMean.score, ((aaBreadth - 1) * 100) / aaBreadth);
 assert.equal(residualMean.cost, 10);
@@ -246,17 +246,17 @@ const incompleteComponent = commonBenchmarkComparison(
   [
     row(low, "aa_intelligence_index", 40, 2),
     row(high, "aa_intelligence_index", 50, 4),
-    row(low, "critpt", 70, 1),
-    row(high, "critpt", 80, null),
+    row(low, "frontierphysics", 70, 1),
+    row(high, "frontierphysics", 80, null),
   ],
   [
     row(low, "aa_intelligence_index", 40, 2),
     row(high, "aa_intelligence_index", 50, 4),
-    row(low, "critpt", 70, 1),
-    row(high, "critpt", 80, null),
+    row(low, "frontierphysics", 70, 1),
+    row(high, "frontierphysics", 80, null),
     row({ ...low, name: "Reference", id: "test/reference" }, indexKey, 30, 3),
   ],
-  ["aa_intelligence_index", "critpt"],
+  ["aa_intelligence_index", "frontierphysics"],
   "cost",
 );
 assert.deepEqual(incompleteComponent.groups[0]?.benchmarkKeys, ["aa_intelligence_index"]);

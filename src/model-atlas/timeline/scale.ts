@@ -55,6 +55,7 @@ export function prepareTimelineRelease(
       existing &&
       (existing.key !== definition.key ||
         existing.scale !== definition.scale ||
+        existing.logFloor !== definition.logFloor ||
         existing.normalization !== definition.normalization ||
         existing.kind !== definition.kind)
     )

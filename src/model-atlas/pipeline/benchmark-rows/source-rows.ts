@@ -291,13 +291,6 @@ const STANDALONE_SOURCE_ROW_ADAPTERS = {
       reasoningEffort: row.reasoning_effort,
       value: row.score,
     })),
-  vending_bench_2: (sourceData) =>
-    benchmarkRowDrafts("vending_bench_2", sourceData.vendingBench2.rows, (row) => ({
-      identity: row.base_model,
-      label: row.model,
-      reasoningEffort: row.reasoning_effort,
-      value: row.final_balance_usd,
-    })),
 } satisfies Record<PublicBenchmarkRuntimeKeyFor<"standalone">, StandaloneSourceRowAdapter>;
 
 export function benchmarkRowsFromSourceData(sourceData: ModelAtlasSourceData): BenchmarkRowsByKey {
