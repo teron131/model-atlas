@@ -60,6 +60,9 @@ export type ModelAtlasColumnTooltip = {
 
 export type ModelAtlasColumnTooltips = Record<string, ModelAtlasColumnTooltip>;
 
+const INDEX_SCALING =
+  "Aggregate indexes count at the frontier score of models with the same standing on them.";
+
 const QUALITY_REGULARIZATION_SCALE =
   "retain 85% of the score through 1.2 supported benchmark weight, rising smoothly to 100% at 12; eligible indexes count their overlap-adjusted breadth";
 
@@ -83,29 +86,6 @@ export const EVIDENCE_SUPPORT_TOOLTIP = {
 function percent(value: number, fractionDigits = 0): string {
   return `${(value * 100).toFixed(fractionDigits)}%`;
 }
-
-const benchmarkContributionPercent = (
-  keys: readonly BenchmarkKey[],
-  key: BenchmarkKey,
-  capability: BenchmarkCapability,
-) => {
-  const group = benchmarkPortfolioEntry(key)?.group;
-  if (group === "baseline") return "display only";
-  const totalWeight = keys.reduce(
-    (sum, benchmarkKey) =>
-      sum +
-      (!isAggregateIndex(benchmarkKey) && benchmarkPortfolioEntry(benchmarkKey)?.group === group
-        ? benchmarkAllocation(benchmarkKey, capability)
-        : 0),
-    0,
-  );
-  return totalWeight > 0
-    ? percent(
-        benchmarkAllocation(key, capability) / totalWeight,
-        capability === "intelligence" ? 2 : 1,
-      )
-    : "-";
-};
 
 const PROVIDER_SPEED_LABELS = ["Throughput", "Latency ↓", "End-to-end latency ↓"] as const;
 const PRICE_COMPONENT_LABELS = [
@@ -165,26 +145,24 @@ function benchmarkResourceRows(
   return keys.map((key) => [`${labelPrefix}${benchmarkLabel(key)} ${labelSuffix}`, weight]);
 }
 
-const qualityBenchmarkRows = (
-  benchmarkRows: Readonly<{
-    baseline: readonly ModelAtlasColumnTooltipRow[];
-    frontier: readonly ModelAtlasColumnTooltipRow[];
-    indexes: readonly ModelAtlasColumnTooltipRow[];
-  }>,
-  capability: BenchmarkCapability,
-) =>
-  [
+function qualityBenchmarkRows(capability: BenchmarkCapability) {
+  const intelligence = capability === "intelligence";
+  const keys = intelligence ? SELECTED_INTELLIGENCE_BENCHMARKS : SELECTED_AGENTIC_BENCHMARKS;
+  const benchmarks = keys.filter((key) => !isAggregateIndex(key));
+  const frontier = benchmarks.filter((key) => benchmarkPortfolioEntry(key)?.group === "frontier");
+  const baseline = benchmarks.filter((key) => benchmarkPortfolioEntry(key)?.group === "baseline");
+  const total = frontier.reduce((sum, key) => sum + benchmarkAllocation(key, capability), 0);
+  const mean = intelligence
+    ? "frontier benchmark mean with a 20% shared-benchmark comparison"
+    : "token-adjusted frontier benchmark mean";
+  return [
     [
       "Effective weight",
-      capability === "intelligence"
-        ? "Intelligence allocation of each frontier benchmark"
-        : "Agentic allocation of each frontier benchmark",
+      `${intelligence ? "Intelligence" : "Agentic"} allocation of each frontier benchmark`,
     ],
     [
       "Aggregation",
-      capability === "intelligence"
-        ? "frontier benchmark mean with a 20% shared-benchmark comparison, blended with indexes read off the frontier scale; the full frontier portfolio sets the benchmark weight"
-        : "available frontier results set the benchmark mean; the full frontier portfolio sets its weight against indexes",
+      `${mean}, blended with indexes read off the frontier scale; the full frontier portfolio sets the benchmark weight`,
     ],
     [
       "Imputed values",
@@ -199,50 +177,29 @@ const qualityBenchmarkRows = (
     {
       title: "Frontier benchmarks",
       weight: "100% of benchmark component",
-      rows: benchmarkRows.frontier,
+      rows: frontier.map(
+        (key) =>
+          [
+            benchmarkLabel(key),
+            percent(benchmarkAllocation(key, capability) / total, intelligence ? 2 : 1),
+          ] as const,
+      ),
     },
     {
       title: "Baseline benchmarks",
       weight: "display only",
-      rows: benchmarkRows.baseline,
+      rows: baseline.map((key) => [benchmarkLabel(key), "display only"] as const),
     },
     {
       title: "Aggregate indexes",
       weight: "overlap-adjusted share",
-      rows: benchmarkRows.indexes,
+      rows: keys.filter(isAggregateIndex).map((key) => [benchmarkLabel(key), ""] as const),
     },
   ] as const;
+}
 
-const benchmarkRowsByGroup = (keys: readonly BenchmarkKey[], capability: BenchmarkCapability) => ({
-  baseline: keys
-    .filter((key) => benchmarkPortfolioEntry(key)?.group === "baseline" && !isAggregateIndex(key))
-    .map(
-      (key) =>
-        [
-          BENCHMARK_CATALOG[key].presentation.scoringLabel,
-          benchmarkContributionPercent(keys, key, capability),
-        ] as const,
-    ),
-  frontier: keys
-    .filter((key) => benchmarkPortfolioEntry(key)?.group === "frontier")
-    .map(
-      (key) =>
-        [
-          BENCHMARK_CATALOG[key].presentation.scoringLabel,
-          benchmarkContributionPercent(keys, key, capability),
-        ] as const,
-    ),
-  indexes: keys
-    .filter((key) => isAggregateIndex(key))
-    .map((key) => [BENCHMARK_CATALOG[key].presentation.scoringLabel, ""] as const),
-});
-
-const INTELLIGENCE_BENCHMARK_ROWS = benchmarkRowsByGroup(
-  SELECTED_INTELLIGENCE_BENCHMARKS,
-  "intelligence",
-);
-
-const AGENTIC_BENCHMARK_ROWS = benchmarkRowsByGroup(SELECTED_AGENTIC_BENCHMARKS, "agentic");
+const INTELLIGENCE_BENCHMARK_ROWS = qualityBenchmarkRows("intelligence");
+const AGENTIC_BENCHMARK_ROWS = qualityBenchmarkRows("agentic");
 
 const speedInputRows = (components: ActiveResourceComponents) => {
   const resourceKeys = resourceBenchmarkKeys(components);
@@ -298,7 +255,7 @@ export function columnTooltipsForActiveComponents(
   return {
     intelligence: {
       title: "Intelligence Score",
-      body: "Knowledge, perception, understanding, reasoning, and judgment on selected difficult benchmarks. Frontier benchmarks supply the benchmark score; baseline results remain visible without directly contributing to either capability. Every quality benchmark uses the same linear scaling within its observed range in Intelligence and Agentic. Aggregate indexes count at the frontier score of models with the same standing on them. Low supported benchmark weight discounts the entire score.",
+      body: `Knowledge, perception, understanding, reasoning, and judgment on selected difficult benchmarks. Frontier benchmarks supply the benchmark score; baseline results remain visible without directly contributing to either capability. Every quality benchmark uses the same linear scaling within its observed range in Intelligence and Agentic. ${INDEX_SCALING} Low supported benchmark weight discounts the entire score.`,
       rows: [
         ["Benchmark weights", "Intelligence allocation of each frontier benchmark"],
         ["Benchmark normalization", "100 × observed-range position in both capabilities"],
@@ -311,13 +268,13 @@ export function columnTooltipsForActiveComponents(
         {
           title: "Score blend",
           hideTitle: true,
-          rows: qualityBenchmarkRows(INTELLIGENCE_BENCHMARK_ROWS, "intelligence"),
+          rows: INTELLIGENCE_BENCHMARK_ROWS,
         },
       ],
     },
     agentic: {
       title: "Agentic Score",
-      body: "How reliably the model turns goals into working results through coding, instruction following, tool use, verification, and recovery. Every quality benchmark uses the same linear scaling within its observed range as Intelligence. Frontier benchmark contributions are weighted by their Agentic allocation; baseline results remain visible without direct score weight. Direct token use can adjust a contribution before it is remapped to 0-100, using independent models at similar benchmark quality as the comparison.",
+      body: `How reliably the model turns goals into working results through coding, instruction following, tool use, verification, and recovery. Every quality benchmark uses the same linear scaling within its observed range as Intelligence. Frontier benchmark contributions are weighted by their Agentic allocation; baseline results remain visible without direct score weight. Direct token use can adjust a contribution before it is remapped to 0-100, using independent models at similar benchmark quality as the comparison. ${INDEX_SCALING}`,
       rows: [
         ["Observed benchmark weight", "Agentic allocation"],
         [
@@ -335,18 +292,18 @@ export function columnTooltipsForActiveComponents(
         ],
         [
           "Weak or missing token evidence",
-          "multiplier approaches 1; estimated tokens and inherited index tokens are excluded",
+          "multiplier approaches 1; estimated tokens never serve as peers",
         ],
         [
           "Final score",
-          "token-adjusted frontier mean blended with assigned indexes, then discounted for thin evidence",
+          "token-adjusted frontier mean blended with frontier-scaled indexes, then coverage retention once",
         ],
       ],
       sections: [
         {
           title: "Score blend",
           hideTitle: true,
-          rows: qualityBenchmarkRows(AGENTIC_BENCHMARK_ROWS, "agentic"),
+          rows: AGENTIC_BENCHMARK_ROWS,
         },
       ],
     },

@@ -1,6 +1,7 @@
-/** Per-model score assembly: Intelligence and Agentic component scores with their evidence support and retention. */
+/** Build each variant's evidence and benchmark means, then blend Intelligence and Agentic across the population before resource scoring and admission. */
 
-import type { BenchmarkCapability } from "../../benchmarks/factory";
+import { modelCalibrationWeights } from "../../benchmarks/calibration-population";
+import type { BenchmarkCapability, BenchmarkGroup } from "../../benchmarks/factory";
 import {
   isAggregateIndex,
   qualityIndexBreadths,
@@ -9,10 +10,19 @@ import {
 } from "../../benchmarks/index-policy";
 import { benchmarkAllocation, benchmarkKeyNamed, benchmarkValue } from "../../benchmarks/registry";
 import { countsTowardIntelligence, type ScoringConfig } from "../../config/stage";
-import { clamp01, weightedMeanOfFinite } from "../../math-utils";
-import { asRecord, type JsonObject } from "../../runtime";
-import type { ModelAtlasCandidateComponentScores, ModelAtlasEvidenceSupport } from "../model-types";
-import { evidenceRetentionFactor } from "./normalization";
+import { canonicalModelKey } from "../../identity/normalization";
+import {
+  clamp01,
+  meanOfFinite,
+  weightedMeanOfFinite,
+  weightedQuantileFunction,
+  weightedQuantileRanker,
+  type WeightedValue,
+} from "../../math-utils";
+import { asRecord, groupBy } from "../../runtime";
+import type { ModelAtlasCandidate, ModelAtlasEvidenceSupport } from "../model-types";
+import { clampScore, evidenceRetentionFactor } from "./normalization";
+import { fitPairwiseQualityScores } from "./pairwise-quality";
 import {
   effortQualityKey,
   normalizedQualityBenchmarkValue,
@@ -28,8 +38,8 @@ type BenchmarkScoreInput = {
   index: { reportedCount: number | null; namedComponents: (string | null)[] } | null;
 };
 
-/** Keep task-group and index contributions separate until the population can fit pairwise comparisons and place index results on the frontier scale. */
-export type IntelligenceScoreParts = {
+/** Indexes are calibrated against the frontier mean before the pairwise blend, separately for each capability. Agentic selects no baseline benchmarks, so its `baseline` is always null. */
+export type QualityScoreParts = {
   frontier: number | null;
   baseline: number | null;
   taskWeight: number;
@@ -37,45 +47,75 @@ export type IntelligenceScoreParts = {
   retention: number;
 };
 
-type ComponentScoreResult = {
-  componentScores: ModelAtlasCandidateComponentScores | null;
+type PreparedQualityScores = {
+  candidate: ModelAtlasCandidate;
+  scoreParts: Record<BenchmarkCapability, QualityScoreParts>;
   evidenceSupport: ModelAtlasEvidenceSupport;
-  intelligenceScoreParts: IntelligenceScoreParts | null;
 };
 
-export function buildComponentScoreResult(
-  model: JsonObject,
-  scoringConfig: ScoringConfig,
-  qualityContext: QualityScoringContext,
-  imputedFactorsByKey: ReadonlyMap<string, number> = new Map(),
-  benchmarkWeightMultipliersByKey: ReadonlyMap<string, number> = new Map(),
-): ComponentScoreResult {
-  const score = (capability: BenchmarkCapability) => {
-    const inputs = benchmarkScoreInputs(
-      model,
-      capability,
-      qualityContext,
-      scoringConfig,
-      imputedFactorsByKey,
-      benchmarkWeightMultipliersByKey,
-    );
-    return qualityScore(inputs, capability, scoringConfig);
+export type BenchmarkAdjustments = {
+  imputedFactors?: ReadonlyMap<string, number>;
+  weightMultipliers?: ReadonlyMap<string, number>;
+};
+
+export function prepareQualityScores(
+  candidate: ModelAtlasCandidate,
+  config: ScoringConfig,
+  context: QualityScoringContext,
+  adjustments: BenchmarkAdjustments = {},
+): PreparedQualityScores {
+  const capabilityParts = (capability: BenchmarkCapability) => {
+    const inputs = benchmarkScoreInputs(candidate, capability, config, context, adjustments);
+    return qualityScoreParts(inputs, config);
   };
-  const intelligence = score("intelligence");
-  const agentic = score("agentic");
+  const intelligence = capabilityParts("intelligence");
+  const agentic = capabilityParts("agentic");
   return {
-    componentScores:
-      intelligence.score == null && agentic.score == null
-        ? null
-        : { intelligence_score: intelligence.score, agentic_score: agentic.score },
+    candidate,
+    scoreParts: { intelligence: intelligence.parts, agentic: agentic.parts },
     evidenceSupport: {
       intelligence: intelligence.evidenceSupport,
       agentic: agentic.evidenceSupport,
       speed: null,
       value: null,
     },
-    intelligenceScoreParts: intelligence.parts,
   };
+}
+
+/** Intelligence requires every positively weighted group. Agentic can use a calibrated index even without a frontier mean of its own. */
+export function blendQualityScores(
+  variants: readonly PreparedQualityScores[],
+  config: ScoringConfig,
+) {
+  const frontier = pairwiseGroupMeans(variants, "frontier", config);
+  const baseline = pairwiseGroupMeans(variants, "baseline", config);
+  const intelligenceIndexes = frontierScaledIndexes(variants, "intelligence");
+  const agenticIndexes = frontierScaledIndexes(variants, "agentic");
+  const weights = config.intelligenceGroupWeights;
+  return variants.map(({ candidate, scoreParts, evidenceSupport }, index) => {
+    const frontierMean = frontier[index];
+    const baselineMean = baseline[index];
+    const intelligenceMean =
+      (weights.frontier > 0 && frontierMean == null) ||
+      (weights.baseline > 0 && baselineMean == null)
+        ? null
+        : weights.frontier * (frontierMean ?? 0) + weights.baseline * (baselineMean ?? 0);
+    return {
+      ...candidate,
+      component_scores: {
+        intelligence_score:
+          intelligenceMean == null
+            ? null
+            : retainedScore(scoreParts.intelligence, intelligenceMean, intelligenceIndexes[index]!),
+        agentic_score: retainedScore(
+          scoreParts.agentic,
+          scoreParts.agentic.frontier,
+          agenticIndexes[index]!,
+        ),
+      },
+      confidence: evidenceSupport,
+    };
+  });
 }
 
 /** Count observed benchmarks without allowing imputed values to satisfy admission. */
@@ -85,12 +125,11 @@ export function observedBenchmarkCount(model: unknown, keys: readonly string[]):
 }
 
 function benchmarkScoreInputs(
-  model: JsonObject,
+  model: ModelAtlasCandidate,
   capability: BenchmarkCapability,
-  context: QualityScoringContext,
   config: ScoringConfig,
-  imputedFactors: ReadonlyMap<string, number>,
-  weightMultipliers: ReadonlyMap<string, number>,
+  context: QualityScoringContext,
+  { imputedFactors, weightMultipliers }: BenchmarkAdjustments,
 ): BenchmarkScoreInput[] {
   const keys =
     capability === "intelligence" ? config.intelligenceBenchmarkKeys : config.agenticBenchmarkKeys;
@@ -100,7 +139,7 @@ function benchmarkScoreInputs(
     if (capability === "intelligence" && !countsTowardIntelligence(key, config)) continue;
     const weight =
       benchmarkAllocation(key, capability, config.benchmarkPortfolio) *
-      (weightMultipliers.get(key) ?? 1);
+      (weightMultipliers?.get(key) ?? 1);
     if (!(weight > 0)) continue;
 
     const observed = benchmarkValue(model, key);
@@ -110,7 +149,7 @@ function benchmarkScoreInputs(
         observed == null
           ? (estimates?.get(key) ?? null)
           : normalizedQualityBenchmarkValue(model, key, observed, capability, context),
-      evidenceFactor: observed != null ? 1 : (imputedFactors.get(key) ?? 0),
+      evidenceFactor: observed != null ? 1 : (imputedFactors?.get(key) ?? 0),
       observed: observed != null,
       weight,
       index: isAggregateIndex(key)
@@ -124,12 +163,8 @@ function benchmarkScoreInputs(
   return inputs;
 }
 
-function qualityScore(
-  inputs: BenchmarkScoreInput[],
-  capability: BenchmarkCapability,
-  config: ScoringConfig,
-) {
-  const tasks = inputs.filter(({ key }) => !isAggregateIndex(key));
+function qualityScoreParts(inputs: BenchmarkScoreInput[], config: ScoringConfig) {
+  const tasks = inputs.filter(({ index }) => index == null);
   const scoredTasks = tasks.filter(({ value }) => value != null);
   const observedIndexes = inputs.flatMap(({ key, value, observed, weight, index }) =>
     index != null && observed && value != null ? [{ key, value, weight, ...index }] : [],
@@ -147,32 +182,19 @@ function qualityScore(
   const taskWeight =
     tasks.reduce((sum, task) => sum + task.weight, 0) * config.directBenchmarkWeightMultiplier;
   const { evidenceSupport, retention } = qualityEvidence(inputs, breadths, config);
-
-  if (capability === "agentic") {
-    const taskMean = weightedMeanOfFinite(scoredTasks);
-    const mean =
-      indexes.length === 0
-        ? taskMean
-        : weightedMeanOfFinite([{ value: taskMean, weight: taskWeight }, ...indexes]);
-    return { score: mean == null ? null : mean * retention, evidenceSupport, parts: null };
-  }
-
-  // Intelligence blends indexes only in the population step, after reading each result off the frontier scale; until then the score is task-only.
-  const groupMean = (group: "frontier" | "baseline") =>
+  const groupMean = (group: BenchmarkGroup) =>
     weightedMeanOfFinite(
       scoredTasks.filter(({ key }) => config.benchmarkPortfolio[key]?.group === group),
     );
-  const frontier = groupMean("frontier");
-  const baseline = groupMean("baseline");
-  const weights = config.intelligenceGroupWeights;
-  const taskScore =
-    (weights.frontier > 0 && frontier == null) || (weights.baseline > 0 && baseline == null)
-      ? null
-      : weights.frontier * (frontier ?? 0) + weights.baseline * (baseline ?? 0);
   return {
-    score: taskScore == null ? null : retention * taskScore,
     evidenceSupport,
-    parts: { frontier, baseline, taskWeight, indexes, retention },
+    parts: {
+      frontier: groupMean("frontier"),
+      baseline: groupMean("baseline"),
+      taskWeight,
+      indexes,
+      retention,
+    },
   };
 }
 
@@ -185,12 +207,11 @@ function qualityEvidence(
   let totalWeight = 0;
   let supportedWeight = 0;
   let retentionWeight = 0;
-  for (const { key, weight, evidenceFactor } of inputs) {
+  for (const { key, weight, evidenceFactor, index } of inputs) {
     totalWeight += weight;
     supportedWeight += weight * evidenceFactor;
-    const multiplier = isAggregateIndex(key)
-      ? (breadths.get(key) ?? 0)
-      : config.directBenchmarkWeightMultiplier;
+    const multiplier =
+      index != null ? (breadths.get(key) ?? 0) : config.directBenchmarkWeightMultiplier;
     retentionWeight += weight * multiplier * evidenceFactor;
   }
   const minimum = config.qualityCoverageMinimumRetention;
@@ -205,4 +226,109 @@ function qualityEvidence(
           config.qualityRetention.full,
         ),
   };
+}
+
+/** Variants outside the comparison graph keep their own means. */
+function pairwiseGroupMeans(
+  variants: readonly PreparedQualityScores[],
+  group: BenchmarkGroup,
+  config: ScoringConfig,
+) {
+  const means = variants.map(({ scoreParts }) => scoreParts.intelligence[group]);
+  const weight = config.pairwiseIntelligenceWeight;
+  if (weight === 0 || config.intelligenceGroupWeights[group] === 0) return means;
+
+  const { scoresByVariant } = fitPairwiseQualityScores(
+    variants.map(({ candidate }) => candidate),
+    config,
+    group,
+  );
+  const compared = variants.flatMap(({ candidate }, index) => {
+    const mean = means[index];
+    const percentile = scoresByVariant.get(effortQualityKey(candidate, "intelligence"));
+    return mean == null || percentile == null ? [] : [{ candidate, index, mean, percentile }];
+  });
+  const weights = modelCalibrationWeights(
+    compared.map(({ candidate }) => canonicalModelKey(candidate)),
+  );
+  const meanAt = weightedQuantileFunction(
+    compared.map(({ mean }, index) => ({ value: mean, weight: weights[index]! })),
+  );
+  for (const { index, mean, percentile } of compared) {
+    means[index] = (1 - weight) * mean + weight * meanAt(percentile / 100)!;
+  }
+  return means;
+}
+
+/**
+ * Only variants with both an index result and a frontier mean set that index's scale; an index with no such peers contributes nothing.
+ * An effort that lacks an index its model's other efforts have takes their mean offset from the frontier mean, at their mean weight, without gaining evidence.
+ */
+function frontierScaledIndexes(
+  variants: readonly PreparedQualityScores[],
+  capability: BenchmarkCapability,
+): WeightedValue[][] {
+  const parts = variants.map(({ candidate, scoreParts }) => {
+    const { frontier, indexes } = scoreParts[capability];
+    return { modelKey: canonicalModelKey(candidate), frontier, indexes };
+  });
+  const peers = parts.flatMap(({ modelKey, frontier, indexes }) =>
+    frontier == null ? [] : indexes.map(({ key, value }) => ({ key, modelKey, value, frontier })),
+  );
+  const scales = new Map(
+    [...groupBy(peers, (peer) => peer.key)].map(([key, results]) => [key, frontierScale(results)]),
+  );
+  const scaled = parts.map(({ modelKey, frontier, indexes }) => ({
+    modelKey,
+    frontier,
+    indexes: indexes.flatMap(({ key, value, weight }) => {
+      const scale = scales.get(key);
+      return scale ? [{ key, value: scale(value), weight }] : [];
+    }),
+  }));
+
+  const offsetsByModel = groupBy(
+    scaled.flatMap(({ modelKey, frontier, indexes }) =>
+      frontier == null
+        ? []
+        : indexes.map(({ key, value, weight }) => ({
+            key,
+            modelKey,
+            offset: value - frontier,
+            weight,
+          })),
+    ),
+    ({ modelKey }) => modelKey,
+  );
+  return scaled.map(({ modelKey, frontier, indexes }) => {
+    if (frontier == null) return indexes;
+    const ownKeys = new Set(indexes.map(({ key }) => key));
+    const missing = (offsetsByModel.get(modelKey) ?? []).filter(({ key }) => !ownKeys.has(key));
+    const carried = [...groupBy(missing, ({ key }) => key).values()].map((results) => ({
+      value: clampScore(frontier + meanOfFinite(results.map(({ offset }) => offset))!),
+      weight: meanOfFinite(results.map(({ weight }) => weight))!,
+    }));
+    return [...indexes, ...carried];
+  });
+}
+
+/** Read an index's model-balanced percentile off the same variants' frontier means. */
+function frontierScale(peers: readonly { modelKey: string; value: number; frontier: number }[]) {
+  const weights = modelCalibrationWeights(peers.map(({ modelKey }) => modelKey));
+  const standing = weightedQuantileRanker(
+    peers.map(({ value }, index) => ({ value, weight: weights[index]! })),
+  );
+  const frontierAt = weightedQuantileFunction(
+    peers.map(({ frontier }, index) => ({ value: frontier, weight: weights[index]! })),
+  );
+  return (value: number) => frontierAt(standing(value)! / 100)!;
+}
+
+function retainedScore(
+  { taskWeight, retention }: QualityScoreParts,
+  benchmarkMean: number | null,
+  indexes: readonly WeightedValue[],
+) {
+  const mean = weightedMeanOfFinite([{ value: benchmarkMean, weight: taskWeight }, ...indexes]);
+  return mean == null ? null : retention * mean;
 }

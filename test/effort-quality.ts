@@ -6,11 +6,14 @@ import { STAGE_CONFIG } from "../src/model-atlas/config/stage";
 import { canonicalVariantKey } from "../src/model-atlas/identity/normalization";
 import type { ModelAtlasCandidate } from "../src/model-atlas/pipeline/model-types";
 import {
+  buildQualityScoringContext,
+  prepareQualityScores,
+} from "../src/model-atlas/pipeline/scores";
+import {
   prepareEffortQualityScoringContext,
   publishedEffortResults,
 } from "../src/model-atlas/pipeline/scores/imputation/effort-quality";
-import { buildQualityScoringContext } from "../src/model-atlas/pipeline/scores/quality-context";
-import { buildComponentScoreResult } from "../src/model-atlas/pipeline/scores/score-builders";
+
 function modelCandidate({ id, name = id }: { id: string; name?: string }): ModelAtlasCandidate {
   return {
     id,
@@ -82,22 +85,20 @@ const partial = {
 const population = [...references, broad, partial];
 const base = buildQualityScoringContext(population, config);
 const context = prepareEffortQualityScoringContext(population, config, base);
-const score = (model: typeof broad, ctx = context) => buildComponentScoreResult(model, config, ctx);
+const score = (model: typeof broad, ctx = context) => prepareQualityScores(model, config, ctx);
+const baselineMean = (model: typeof broad, ctx = context) =>
+  score(model, ctx).scoreParts.intelligence.baseline;
 const close = (a: number | null | undefined, b: number) =>
   assert.ok(a != null && Math.abs(a - b) < 1e-9, `${a} != ${b}`);
-// The inferred hard-task zero keeps its configured unit weight in the baseline group; the raw AA level stays out of per-model Intelligence.
-const expectedPartialScore = 0.8 * 80 + (0.2 * (7 * 80)) / 8;
-close(score(partial).componentScores?.intelligence_score, expectedPartialScore);
-close(
-  score(broad).componentScores?.intelligence_score,
-  score(broad, base).componentScores!.intelligence_score!,
-);
+// The inferred hard-task zero keeps its configured unit weight in the baseline group.
+const expectedPartialMean = (7 * 80) / 8;
+close(baselineMean(partial), expectedPartialMean);
+close(baselineMean(broad), baselineMean(broad, base)!);
 assert.deepEqual(score(partial).evidenceSupport, score(partial, base).evidenceSupport);
 assert.equal(partial.benchmarks.task_8, undefined);
 // Newly observed evidence takes precedence even if an estimate was already prepared.
 const observed = { ...partial, benchmarks: { ...partial.benchmarks, task_8: 50 } };
-const expectedObservedTaskScore = 0.8 * 80 + (0.2 * (7 * 80 + 50)) / 8;
-close(score(observed).componentScores?.intelligence_score, expectedObservedTaskScore);
+close(baselineMean(observed), (7 * 80 + 50) / 8);
 const sparse = {
   ...partial,
   reasoning_effort: "low",
@@ -108,7 +109,7 @@ const sparseContext = prepareEffortQualityScoringContext(
   config,
   base,
 );
-close(score(sparse, sparseContext).componentScores?.intelligence_score, expectedPartialScore);
+close(baselineMean(sparse, sparseContext), expectedPartialMean);
 assert.deepEqual(score(sparse, sparseContext).evidenceSupport, score(sparse, base).evidenceSupport);
 // Two shared tasks cannot create an estimate, and estimates cannot serve as observations on a second pass.
 const insufficient = {
@@ -128,10 +129,7 @@ const repeat = prepareEffortQualityScoringContext(
 );
 assert.deepEqual([...repeat.effortQualityEstimates!], [...sparseContext.effortQualityEstimates!]);
 const reversed = prepareEffortQualityScoringContext([...population].reverse(), config, base);
-close(
-  score(partial, reversed).componentScores?.intelligence_score,
-  score(partial).componentScores!.intelligence_score!,
-);
+close(baselineMean(partial, reversed), baselineMean(partial)!);
 
 // Published results need held-out predictions for eight base models within five points, and come back in the benchmark's own units.
 const frontierConfig = {

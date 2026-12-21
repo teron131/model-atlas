@@ -237,19 +237,21 @@ $$
 S_{m,d}=\frac{W^{\text{bench}}_d\,\bar z'_{m,d}+\sum_k\omega_{k,d}\,n_{m,k,d}\,z_{m,k,d}}{W^{\text{bench}}_d+\sum_k\omega_{k,d}\,n_{m,k,d}}.
 $$
 
-Here $z_{m,k,d}$ is the index result as each capability reads it, described next. With no index, the combined score equals the benchmark side. :score[Intelligence] requires at least one frontier benchmark contribution. :score[Agentic] can also be formed from indexes alone: with no benchmark result the benchmark side drops out, and the score is the breadth-weighted mean of the index results.
+Here $z_{m,k,d}$ is the index result after the conversion described next. With no index, the combined score equals the benchmark side. :score[Intelligence] requires at least one frontier benchmark contribution. :score[Agentic] can also be formed from indexes alone: with no benchmark result the benchmark side drops out, and the score is the breadth-weighted mean of the converted index results.
 
 ### Index Results on the Benchmark-Mean Scale
 
-Each index normalizes over its own observed population, which usually reaches back to much older models than the frontier benchmarks do, so a model's normalized index result tends to sit above its benchmark mean. :score[Intelligence] therefore converts each index result before using it, while :score[Agentic] uses normalized index results directly, with their own token adjustment where supported.
+Each index normalizes over its own observed population, which usually reaches back to much older models than the frontier benchmarks do, so a model's normalized index result tends to sit above its benchmark mean. Used directly, it would raise the scores of variants that have index results over those that do not, so both capabilities convert each index result first.
 
-For :score[Intelligence], an index result counts as the benchmark mean held by variants with the same standing on that index. The standing is the [weightedQuantileRank](operations.md#weighted-ranks) of the result among variants that have both the index and a benchmark mean, using their reference weights; [weightedQuantile](operations.md#weighted-median-and-quantiles) then reads the same fraction off those variants' benchmark means. An index that orders models as the benchmarks do therefore returns each variant's own benchmark mean, however high its own scale reads, and moves a score mainly where its order disagrees.
+An index result counts as the benchmark mean held by variants with the same standing on that index. The standing is the [weightedQuantileRank](operations.md#weighted-ranks) of the result among variants that have both the index and a benchmark mean, using their reference weights; [weightedQuantile](operations.md#weighted-median-and-quantiles) then reads the same fraction off those variants' benchmark means. An index that orders models as the benchmarks do therefore returns each variant's own benchmark mean, however high its own scale reads, and moves a score mainly where its order disagrees.
+
+For :score[Agentic], both sides of the conversion include [token efficiency](#agentic-token-efficiency): the benchmark means are token-adjusted, and an index that reports token counts orders variants by its own token-adjusted result.
 
 ### Indexes Across Reasoning Efforts
 
-A result reported for one reasoning effort counts on that variant, and a result reported for the model as a whole counts on its [source-default variant](sources.md#the-source-default-variant). Indexes often report only one effort of a model. For :score[Intelligence], the model's other efforts then share the index's effect without copying the observation. Each reporting effort has an offset: its converted index result minus its own benchmark mean. Every other effort adds the mean of those offsets to its own benchmark mean, clamps the result to 0–100, and counts it at the mean of the reporting efforts' index weights. These carried values count in the combination but not in [evidence support or score retention](#evidence-support-and-score-retention). :score[Agentic] uses only the indexes a variant itself reports.
+A result reported for one reasoning effort counts on that variant, and a result reported for the model as a whole counts on its [source-default variant](sources.md#the-source-default-variant). Indexes often report only one effort of a model. The model's other efforts then share the index's effect without copying the observation. Each reporting effort has an offset: its converted index result minus its own benchmark mean. Every other effort adds the mean of those offsets to its own benchmark mean, clamps the result to 0–100, and counts it at the mean of the reporting efforts' index weights. These carried values count in the combination but not in [evidence support or score retention](#evidence-support-and-score-retention).
 
-The order of a model's efforts is not guaranteed: observed offsets, clamping, shared-benchmark comparisons, and retention can differ between them.
+The order of a model's efforts is not guaranteed: observed offsets, clamping, shared-benchmark comparisons, token efficiency, and retention can differ between them.
 
 ### Represented Breadth and Overlap
 

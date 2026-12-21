@@ -7,8 +7,7 @@ import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
 
 import { ARTIFICIAL_ANALYSIS_INDEX_COMPONENTS } from "../src/model-atlas/benchmarks/index-policy";
-import { buildComponentScoreResult } from "../src/model-atlas/pipeline/scores";
-import { buildQualityScoringContext } from "../src/model-atlas/pipeline/scores/quality-context";
+import { buildQualityScoringContext } from "../src/model-atlas/pipeline/scores";
 import { processAa3dRows } from "../src/model-atlas/sources/artificial-analysis/aa-3d";
 import {
   ARTIFICIAL_ANALYSIS_LEADERBOARD_COLUMNS,
@@ -23,6 +22,7 @@ import {
   getArtificialAnalysisEvaluationModels,
   getArtificialAnalysisPage,
 } from "../src/model-atlas/sources/artificial-analysis/page-data";
+import { scoreAlone } from "./model-atlas-fixtures";
 
 function assertDeepEqual(actual: unknown, expected: unknown): void {
   const actualJson = stableJson(actual);
@@ -356,17 +356,17 @@ const scoringConfig = {
   intelligenceGroupWeights: { frontier: 0.8, baseline: 0.2 },
 } as const;
 const qualityScoringContext = buildQualityScoringContext(scoringRows, scoringConfig);
-const componentScoresWithMissingApex = buildComponentScoreResult(
+const componentScoresWithMissingApex = scoreAlone(
   scoringRows[3] ?? {},
   scoringConfig,
   qualityScoringContext,
 ).componentScores;
 assert.ok(
-  componentScoresWithMissingApex?.agentic_score != null &&
+  componentScoresWithMissingApex.agentic_score != null &&
     componentScoresWithMissingApex.agentic_score > 70 &&
     componentScoresWithMissingApex.agentic_score < 75,
 );
-assert.equal(componentScoresWithMissingApex?.intelligence_score, null);
+assert.equal(componentScoresWithMissingApex.intelligence_score, null);
 
 // The leaderboard preview omits index resources, so the model page's complete dataset must supply them.
 const richModels = [

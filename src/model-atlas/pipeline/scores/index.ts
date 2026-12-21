@@ -19,11 +19,16 @@ export {
 } from "./imputation";
 export { attachFinalScores } from "./final-scoring";
 export {
+  type BenchmarkAdjustments,
+  blendQualityScores,
+  prepareQualityScores,
+  type QualityScoreParts,
+} from "./score-builders";
+export {
   type BlendPrices,
   blendedPrices,
   listedBlendPrices,
   logBlendedPrice,
 } from "./blended-price";
-export { buildComponentScoreResult } from "./score-builders";
 export { buildQualityScoringContext } from "./quality-context";
 export type { QualityScoringContext } from "./quality-context";

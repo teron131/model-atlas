@@ -30,7 +30,6 @@ import {
   blendedPrices,
   buildBenchmarkImputationByModel,
   buildBenchmarkImputationDiagnosticsByKey,
-  buildComponentScoreResult,
   imputedTaskResource,
   listedBlendPrices,
   logBlendedPrice,
@@ -56,6 +55,7 @@ import {
 import { benchmarkTaskMetrics } from "../src/model-atlas/pipeline/scores/resource-metrics";
 import { buildCurrentModelAtlasMetadata } from "../src/model-atlas/stats/payload/metadata";
 import type { BenchmarkPortfolio, ModelAtlasCandidate } from "../src/model-atlas/stats/types";
+import { scoreAlone } from "./model-atlas-fixtures";
 
 function assertEqual(actual: unknown, expected: unknown): void {
   if (actual !== expected) {
@@ -542,20 +542,19 @@ const fractionalBenchmarkModels = [
     benchmarks: { baseline_metric: 0, frontier_metric: 100 },
   },
 ];
-const fractionalBenchmarkComponentScores = buildComponentScoreResult(
+const fractionalBenchmarkComponentScores = scoreAlone(
   fractionalBenchmarkModels[2] ?? {},
   fractionalBenchmarkConfig,
   buildQualityScoringContext(fractionalBenchmarkModels, fractionalBenchmarkConfig),
 ).componentScores;
-assertClose(fractionalBenchmarkComponentScores?.intelligence_score, 80);
-const priorityWeightedComponentScores = buildComponentScoreResult(
+assertClose(fractionalBenchmarkComponentScores.intelligence_score, 80);
+const priorityWeightedComponentScores = scoreAlone(
   fractionalBenchmarkModels[2] ?? {},
   fractionalBenchmarkConfig,
   buildQualityScoringContext(fractionalBenchmarkModels, fractionalBenchmarkConfig),
-  new Map(),
-  new Map([["frontier_metric", 2]]),
+  { weightMultipliers: new Map([["frontier_metric", 2]]) },
 ).componentScores;
-assertClose(priorityWeightedComponentScores?.intelligence_score, 80);
+assertClose(priorityWeightedComponentScores.intelligence_score, 80);
 
 const unequalWeightConfig = {
   ...fractionalBenchmarkConfig,
@@ -574,14 +573,14 @@ const unequalWeightContext = buildQualityScoringContext(
   fractionalBenchmarkModels,
   unequalWeightConfig,
 );
-const unequalWeightScores = buildComponentScoreResult(
+const unequalWeightScores = scoreAlone(
   fractionalBenchmarkModels[2] ?? {},
   unequalWeightConfig,
   unequalWeightContext,
 ).componentScores;
-assertClose(unequalWeightScores?.intelligence_score, 80);
+assertClose(unequalWeightScores.intelligence_score, 80);
 
-const groupFlippedScores = buildComponentScoreResult(
+const groupFlippedScores = scoreAlone(
   fractionalBenchmarkModels[2] ?? {},
   {
     ...unequalWeightConfig,
@@ -598,14 +597,14 @@ const groupFlippedScores = buildComponentScoreResult(
   },
   unequalWeightContext,
 ).componentScores;
-assertClose(groupFlippedScores?.intelligence_score, 20);
+assertClose(groupFlippedScores.intelligence_score, 20);
 
-const fractionalEvidenceComponentScores = buildComponentScoreResult(
+const fractionalEvidenceComponentScores = scoreAlone(
   { id: "fractional-sparse", benchmarks: { frontier_metric: 100 } },
   fractionalBenchmarkConfig,
   buildQualityScoringContext(fractionalBenchmarkModels, fractionalBenchmarkConfig),
 ).componentScores;
-assertEqual(fractionalEvidenceComponentScores?.intelligence_score ?? null, null);
+assertEqual(fractionalEvidenceComponentScores.intelligence_score, null);
 
 const frontierOnlyScoringConfig = {
   ...fractionalBenchmarkConfig,
@@ -616,24 +615,24 @@ const frontierOnlyContext = buildQualityScoringContext(
   fractionalBenchmarkModels,
   frontierOnlyScoringConfig,
 );
-const frontierOnlyObserved = buildComponentScoreResult(
+const frontierOnlyObserved = scoreAlone(
   fractionalBenchmarkModels[2]!,
   frontierOnlyScoringConfig,
   frontierOnlyContext,
 );
-const frontierOnlyBaselineChanged = buildComponentScoreResult(
+const frontierOnlyBaselineChanged = scoreAlone(
   { id: "fractional-target", benchmarks: { baseline_metric: 100, frontier_metric: 100 } },
   frontierOnlyScoringConfig,
   frontierOnlyContext,
 );
-const frontierOnlyMissingBaseline = buildComponentScoreResult(
+const frontierOnlyMissingBaseline = scoreAlone(
   { id: "fractional-target", benchmarks: { frontier_metric: 100 } },
   frontierOnlyScoringConfig,
   frontierOnlyContext,
 );
-assertClose(frontierOnlyObserved.componentScores?.intelligence_score, 100);
-assertClose(frontierOnlyBaselineChanged.componentScores?.intelligence_score, 100);
-assertClose(frontierOnlyMissingBaseline.componentScores?.intelligence_score, 100);
+assertClose(frontierOnlyObserved.componentScores.intelligence_score, 100);
+assertClose(frontierOnlyBaselineChanged.componentScores.intelligence_score, 100);
+assertClose(frontierOnlyMissingBaseline.componentScores.intelligence_score, 100);
 assertEqual(
   frontierOnlyMissingBaseline.evidenceSupport.intelligence,
   frontierOnlyObserved.evidenceSupport.intelligence,
@@ -647,13 +646,13 @@ const imputationEvidenceSupportConfig = {
     agentic: { floor: 0, full: 0.1 },
   },
 } as const;
-const imputationEvidenceSupportResult = buildComponentScoreResult(
+const imputationEvidenceSupportResult = scoreAlone(
   { id: "imputation-evidence-support", benchmarks: { baseline_metric: 100 } },
   imputationEvidenceSupportConfig,
   unequalWeightContext,
-  new Map([["frontier_metric", 0.2]]),
+  { imputedFactors: new Map([["frontier_metric", 0.2]]) },
 );
-assertEqual(imputationEvidenceSupportResult.componentScores?.intelligence_score ?? null, null);
+assertEqual(imputationEvidenceSupportResult.componentScores.intelligence_score, null);
 assertClose(imputationEvidenceSupportResult.evidenceSupport.intelligence, 0.4);
 
 const sparseBenchmarkKeys = Array.from({ length: 12 }, (_, index) => `quality_${index}`);
@@ -698,23 +697,22 @@ const sparseEvidenceModels = [
     benchmarks: { quality_0: 100, quality_1: 100 },
   },
 ];
-const sparseEvidenceResult = buildComponentScoreResult(
+const sparseEvidenceResult = scoreAlone(
   sparseEvidenceModels[2] ?? {},
   sparseEvidenceConfig,
   buildQualityScoringContext(sparseEvidenceModels, sparseEvidenceConfig),
 );
-const sparseEvidenceComponentScores = sparseEvidenceResult.componentScores;
 assertClose(
-  sparseEvidenceComponentScores?.intelligence_score,
+  sparseEvidenceResult.componentScores.intelligence_score,
   100 * (0.85 + 0.15 * evidenceRetentionFactor(3, 1.5, 12)),
 );
 assertClose(sparseEvidenceResult.evidenceSupport.intelligence, 2 / 12);
-const sparseLowEvidenceResult = buildComponentScoreResult(
+const sparseLowEvidenceResult = scoreAlone(
   { id: "sparse-low", benchmarks: { quality_0: 0, quality_1: 0 } },
   sparseEvidenceConfig,
   buildQualityScoringContext(sparseEvidenceModels, sparseEvidenceConfig),
 );
-assertClose(sparseLowEvidenceResult.componentScores?.intelligence_score, 0);
+assertClose(sparseLowEvidenceResult.componentScores.intelligence_score, 0);
 
 const directResourceScoredModels = attachFinalScores(
   [
@@ -1284,18 +1282,18 @@ const agenticFrontierContext = buildQualityScoringContext(
   STAGE_CONFIG.scoring,
 );
 const agenticFrontierResult = (baseline: number | null) =>
-  buildComponentScoreResult(
+  scoreAlone(
     { benchmarks: { automation_bench: 0.8, vibe_code: baseline } },
     STAGE_CONFIG.scoring,
     agenticFrontierContext,
   );
 const agenticWithoutBaseline = agenticFrontierResult(null);
-assert.ok(agenticWithoutBaseline.componentScores?.agentic_score != null);
+assert.ok(agenticWithoutBaseline.componentScores.agentic_score != null);
 for (const baseline of [0, 1]) {
   const withBaseline = agenticFrontierResult(baseline);
   assert.equal(
-    withBaseline.componentScores?.agentic_score,
-    agenticWithoutBaseline.componentScores?.agentic_score,
+    withBaseline.componentScores.agentic_score,
+    agenticWithoutBaseline.componentScores.agentic_score,
   );
   assert.equal(
     withBaseline.evidenceSupport.agentic,
@@ -1751,25 +1749,27 @@ const imputationEvidenceConfig = {
   ...contextualImputationConfig,
   qualityRetention: { floor: 0, full: 3.75 },
 } as const;
-const untrustedImputationScores = buildComponentScoreResult(
+const untrustedImputationScores = scoreAlone(
   imputationEvidenceTarget,
   imputationEvidenceConfig,
   imputationEvidenceContext,
 ).componentScores;
-const validatedImputationScores = buildComponentScoreResult(
+const validatedImputationScores = scoreAlone(
   imputationEvidenceTarget,
   imputationEvidenceConfig,
   imputationEvidenceContext,
-  new Map([
-    ["target", 0.5],
-    ["c2", 0.5],
-  ]),
+  {
+    imputedFactors: new Map([
+      ["target", 0.5],
+      ["c2", 0.5],
+    ]),
+  },
 ).componentScores;
 const untrustedCoverageRetention =
   STAGE_CONFIG.scoring.qualityCoverageMinimumRetention +
   (1 - STAGE_CONFIG.scoring.qualityCoverageMinimumRetention) * evidenceRetentionFactor(3, 0, 3.75);
-assertClose(untrustedImputationScores?.intelligence_score, 100 * untrustedCoverageRetention);
-assertClose(validatedImputationScores?.intelligence_score, 100);
+assertClose(untrustedImputationScores.intelligence_score, 100 * untrustedCoverageRetention);
+assertClose(validatedImputationScores.intelligence_score, 100);
 
 function modelCandidate(options: {
   id: string;
@@ -1905,7 +1905,7 @@ const siblingContext = prepareEffortQualityScoringContext(
   buildQualityScoringContext(siblingCalibrationModels, siblingCalibrationConfig),
 );
 const siblingScore = (model: (typeof siblingCalibrationModels)[number], context = siblingContext) =>
-  buildComponentScoreResult(
+  scoreAlone(
     model,
     {
       ...siblingCalibrationConfig,
@@ -1914,9 +1914,9 @@ const siblingScore = (model: (typeof siblingCalibrationModels)[number], context 
     },
     context,
   );
-assertClose(siblingScore(siblingCalibrationModels[0]!).componentScores?.intelligence_score, 50);
-assertClose(siblingScore(siblingCalibrationModels[1]!).componentScores?.intelligence_score, 40);
-assertClose(siblingScore(siblingCalibrationModels[2]!).componentScores?.intelligence_score, 60);
+assertClose(siblingScore(siblingCalibrationModels[0]!).componentScores.intelligence_score, 50);
+assertClose(siblingScore(siblingCalibrationModels[1]!).componentScores.intelligence_score, 40);
+assertClose(siblingScore(siblingCalibrationModels[2]!).componentScores.intelligence_score, 60);
 assertClose(siblingScore(siblingCalibrationModels[1]!).evidenceSupport.intelligence, 0.75);
 assertClose(siblingScore(siblingCalibrationModels[2]!).evidenceSupport.intelligence, 0.75);
 assert.equal("b4" in siblingCalibrationModels[1]!.benchmarks, false);
@@ -1995,29 +1995,20 @@ const coveredModel = {
 };
 const undercoveredModels = [...undercoveredReferences, undercoveredModel, coveredModel];
 const undercoveredContext = buildQualityScoringContext(undercoveredModels, undercoveredConfig);
-const undercoveredScore = buildComponentScoreResult(
-  undercoveredModel,
-  undercoveredConfig,
-  undercoveredContext,
-).componentScores?.intelligence_score;
-// Per-model Intelligence leaves raw index levels out, however high AA and Vals report; only the population step adds indexes, read off the frontier scale.
+const undercoveredScore = scoreAlone(undercoveredModel, undercoveredConfig, undercoveredContext)
+  .componentScores.intelligence_score;
+// Raw index levels never enter Intelligence, however high AA and Vals report; an index counts only as read off the frontier scale.
 assertClose(undercoveredScore, 80);
-const coveredScore = buildComponentScoreResult(
-  coveredModel,
-  undercoveredConfig,
-  undercoveredContext,
-).componentScores?.intelligence_score;
+const coveredScore = scoreAlone(coveredModel, undercoveredConfig, undercoveredContext)
+  .componentScores.intelligence_score;
 assertClose(coveredScore, 60);
 
 const nearlyCoveredModel = {
   ...coveredModel,
   benchmarks: { ...coveredModel.benchmarks, b8: null },
 };
-const nearlyCoveredScore = buildComponentScoreResult(
-  nearlyCoveredModel,
-  undercoveredConfig,
-  undercoveredContext,
-).componentScores?.intelligence_score;
+const nearlyCoveredScore = scoreAlone(nearlyCoveredModel, undercoveredConfig, undercoveredContext)
+  .componentScores.intelligence_score;
 assertClose(nearlyCoveredScore, coveredScore!);
 const weightedCoverageConfig: ScoringConfig = {
   ...undercoveredConfig,
@@ -2029,16 +2020,10 @@ const weightedCoverageConfig: ScoringConfig = {
     },
   },
 };
-const beforeLastTask = buildComponentScoreResult(
-  nearlyCoveredModel,
-  weightedCoverageConfig,
-  undercoveredContext,
-).componentScores?.intelligence_score;
-const afterLastTask = buildComponentScoreResult(
-  coveredModel,
-  weightedCoverageConfig,
-  undercoveredContext,
-).componentScores?.intelligence_score;
+const beforeLastTask = scoreAlone(nearlyCoveredModel, weightedCoverageConfig, undercoveredContext)
+  .componentScores.intelligence_score;
+const afterLastTask = scoreAlone(coveredModel, weightedCoverageConfig, undercoveredContext)
+  .componentScores.intelligence_score;
 assert.ok(
   Math.abs(beforeLastTask! - afterLastTask!) < 2,
   "a nearly weightless direct benchmark must remain nearly weightless",
@@ -2049,26 +2034,21 @@ const fourTaskModel = {
   benchmarks: { vals_index: 100, b1: 60, b2: 60, b3: 60, b4: 60 },
 };
 assertClose(
-  buildComponentScoreResult(fourTaskModel, undercoveredConfig, undercoveredContext).componentScores
-    ?.intelligence_score,
+  scoreAlone(fourTaskModel, undercoveredConfig, undercoveredContext).componentScores
+    .intelligence_score,
   coveredScore!,
 );
 const noTaskModel = { ...coveredModel, benchmarks: { vals_index: 100 } };
 assertEqual(
-  buildComponentScoreResult(noTaskModel, undercoveredConfig, undercoveredContext).componentScores
-    ?.intelligence_score ?? null,
+  scoreAlone(noTaskModel, undercoveredConfig, undercoveredContext).componentScores
+    .intelligence_score,
   null,
 );
-const fakeTaskEstimates = new Map(
-  undercoveredBenchmarkKeys.filter((k) => k !== "b1" && k !== "b2").map((k) => [k, 100]),
-);
+const missingTasks = undercoveredBenchmarkKeys.filter((key) => key !== "b1" && key !== "b2");
 assertClose(
-  buildComponentScoreResult(
-    undercoveredModel,
-    undercoveredConfig,
-    undercoveredContext,
-    new Map([...fakeTaskEstimates.keys()].map((k) => [k, 1])),
-  ).componentScores?.intelligence_score,
+  scoreAlone(undercoveredModel, undercoveredConfig, undercoveredContext, {
+    imputedFactors: new Map(missingTasks.map((key) => [key, 1])),
+  }).componentScores.intelligence_score,
   undercoveredScore!,
 );
 const extendedConfig = {
@@ -2080,8 +2060,7 @@ const extendedConfig = {
   },
 };
 assertClose(
-  buildComponentScoreResult(coveredModel, extendedConfig, undercoveredContext).componentScores
-    ?.intelligence_score,
+  scoreAlone(coveredModel, extendedConfig, undercoveredContext).componentScores.intelligence_score,
   coveredScore!,
 );
 
@@ -2243,16 +2222,15 @@ const tokenRawContext = buildQualityScoringContext(tokenModels, tokenConfig);
 const tokenEvidenceBefore = JSON.stringify(tokenModels);
 const tokenContext = buildAgenticTokenScoringContext(tokenModels, tokenConfig, tokenRawContext);
 for (const model of tokenModels) {
-  const original = buildComponentScoreResult({ ...model }, tokenConfig, tokenRawContext);
-  const adjusted = buildComponentScoreResult({ ...model }, tokenConfig, tokenContext);
+  const original = scoreAlone(model, tokenConfig, tokenRawContext);
+  const adjusted = scoreAlone(model, tokenConfig, tokenContext);
   assert.equal(
-    adjusted.componentScores?.intelligence_score,
-    original.componentScores?.intelligence_score,
+    adjusted.componentScores.intelligence_score,
+    original.componentScores.intelligence_score,
   );
   assert.deepEqual(adjusted.evidenceSupport, original.evidenceSupport);
   assert(
-    adjusted.componentScores!.agentic_score! >= 0 &&
-      adjusted.componentScores!.agentic_score! <= 100,
+    adjusted.componentScores.agentic_score! >= 0 && adjusted.componentScores.agentic_score! <= 100,
   );
 }
 assert.equal(JSON.stringify(tokenModels), tokenEvidenceBefore);
@@ -2260,10 +2238,7 @@ assert.equal(JSON.stringify(tokenModels), tokenEvidenceBefore);
 function tokenAgenticScores(models: ModelAtlasCandidate[], config = tokenConfig) {
   const rawContext = buildQualityScoringContext(models, config);
   const context = buildAgenticTokenScoringContext(models, config, rawContext);
-  return models.map(
-    (model) =>
-      buildComponentScoreResult({ ...model }, config, context).componentScores?.agentic_score,
-  );
+  return models.map((model) => scoreAlone(model, config, context).componentScores.agentic_score);
 }
 
 const adjustedTokenScores = tokenAgenticScores(tokenModels);
@@ -2389,8 +2364,7 @@ const estimatedTokenContext = (evidenceFactor: number) =>
     ]),
   });
 const tokenEstimateScore = (context: ReturnType<typeof estimatedTokenContext>) =>
-  buildComponentScoreResult(tokenEstimateTarget, tokenConfig, context).componentScores!
-    .agentic_score!;
+  scoreAlone(tokenEstimateTarget, tokenConfig, context).componentScores.agentic_score!;
 const noTokenEstimate = buildAgenticTokenScoringContext(
   tokenEstimatePopulation,
   tokenConfig,
@@ -2405,11 +2379,11 @@ assertClose(
 );
 for (const m of tokenModels)
   assert.equal(
-    buildComponentScoreResult(m, tokenConfig, fullTokenEstimate).componentScores!.agentic_score,
-    buildComponentScoreResult(m, tokenConfig, noTokenEstimate).componentScores!.agentic_score,
+    scoreAlone(m, tokenConfig, fullTokenEstimate).componentScores.agentic_score,
+    scoreAlone(m, tokenConfig, noTokenEstimate).componentScores.agentic_score,
   );
 assert.deepEqual(
-  buildComponentScoreResult(tokenEstimateTarget, tokenConfig, fullTokenEstimate).evidenceSupport,
-  buildComponentScoreResult(tokenEstimateTarget, tokenConfig, noTokenEstimate).evidenceSupport,
+  scoreAlone(tokenEstimateTarget, tokenConfig, fullTokenEstimate).evidenceSupport,
+  scoreAlone(tokenEstimateTarget, tokenConfig, noTokenEstimate).evidenceSupport,
 );
 assert.equal(tokenEstimateTarget.task_metrics, null);

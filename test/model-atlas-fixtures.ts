@@ -5,6 +5,14 @@ import { createHash } from "node:crypto";
 import { INDEX_BENCHMARK_KEYS, indexPolicy } from "../src/model-atlas/benchmarks/index-policy";
 import type { BenchmarkObservationsByKey } from "../src/model-atlas/benchmarks/observation";
 import { BENCHMARK_CATALOG } from "../src/model-atlas/benchmarks/registry";
+import type { ScoringConfig } from "../src/model-atlas/config/stage";
+import type { ModelAtlasCandidate } from "../src/model-atlas/pipeline/model-types";
+import {
+  type BenchmarkAdjustments,
+  blendQualityScores,
+  prepareQualityScores,
+  type QualityScoringContext,
+} from "../src/model-atlas/pipeline/scores";
 import type { DatabaseStatement, DatabaseWriter, SqlValue } from "../src/model-atlas/sqlite-utils";
 import { SNAPSHOT_PRESERVATION_VERSION } from "../src/model-atlas/stats/payload/snapshot-preservation";
 import type { ModelAtlasModel, ModelAtlasPayload } from "../src/model-atlas/stats/types";
@@ -146,6 +154,28 @@ export function minimalModelAtlasModel({
       speed_score: 0,
       value_score: null,
     },
+  };
+}
+
+/** With one variant, every calibrated index reads as its own frontier mean. */
+export function scoreAlone(
+  model: Partial<ModelAtlasCandidate>,
+  config: ScoringConfig,
+  context: QualityScoringContext,
+  adjustments?: BenchmarkAdjustments,
+) {
+  const candidate = {
+    ...minimalModelAtlasModel({ id: "", name: "" }),
+    ...model,
+    component_scores: null,
+    scores: null,
+  };
+  const prepared = prepareQualityScores(candidate, config, context, adjustments);
+  const scored = blendQualityScores([prepared], config)[0]!;
+  return {
+    scoreParts: prepared.scoreParts,
+    evidenceSupport: scored.confidence,
+    componentScores: scored.component_scores,
   };
 }
 

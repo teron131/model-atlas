@@ -1,30 +1,20 @@
-/** Pairwise quality fits normalized benchmark margins through a model-balanced, matrix-free weighted graph Laplacian, then finishes Intelligence with index results placed on the frontier scale. */
+/** Fit normalized differences on shared benchmarks with a model-balanced, matrix-free graph Laplacian, for the comparison that only Intelligence blends into its score. */
 
-import { modelCalibrationWeights } from "../../benchmarks/calibration-population";
-import type { BenchmarkCapability, BenchmarkGroup } from "../../benchmarks/factory";
+import {
+  distinctModelCount,
+  modelCalibrationWeights,
+} from "../../benchmarks/calibration-population";
+import type { BenchmarkGroup } from "../../benchmarks/factory";
 import { isAggregateIndex } from "../../benchmarks/index-policy";
 import {
   benchmarkAllocation,
   type BenchmarkMetricModel,
   benchmarkResultPosition,
 } from "../../benchmarks/registry";
-import {
-  countsTowardIntelligence,
-  type ScoringConfig,
-  selectedBenchmarkKeys,
-} from "../../config/stage";
+import { countsTowardIntelligence, type ScoringConfig } from "../../config/stage";
 import { canonicalModelKey } from "../../identity/normalization";
-import {
-  linearScore,
-  type MinMaxRange,
-  weightedMeanOfFinite,
-  weightedQuantileFunction,
-  weightedQuantileRanker,
-} from "../../math-utils";
-import type { ModelAtlasCandidate } from "../model-types";
-import { clampScore } from "./normalization";
+import { linearScore, type MinMaxRange, weightedQuantileRanker } from "../../math-utils";
 import { effortQualityKey, observedRangesByBenchmark } from "./quality-context";
-import type { IntelligenceScoreParts } from "./score-builders";
 
 type PairwiseQualityModel = BenchmarkMetricModel & {
   id?: unknown;
@@ -52,40 +42,37 @@ type PairwiseQualityResult = {
   modelCount: number;
   benchmarkCount: number;
   comparisonCount: number;
-  weightedRootMeanSquaredError: number | null;
 };
 
 /**
  * Fit observed cross-model benchmark differences for the largest connected component of exact variants.
  * Aggregate indexes and estimated observations are excluded; benchmark ranges come only from observed values.
  * Returns latent ratings and 0–100 percentile scores, with variants outside the component omitted.
- * The capability selects benchmark weights only; this fit does not apply Agentic token adjustments.
  */
 export function fitPairwiseQualityScores(
   models: readonly PairwiseQualityModel[],
-  capability: BenchmarkCapability,
   scoringConfig: ScoringConfig,
   group?: BenchmarkGroup,
 ): PairwiseQualityResult {
-  const ranges = observedRangesByBenchmark(models, selectedBenchmarkKeys(scoringConfig));
-  const edges: PairwiseEdge[] = [];
-  let benchmarkCount = 0;
-  const keys = (
-    capability === "intelligence"
-      ? scoringConfig.intelligenceBenchmarkKeys
-      : scoringConfig.agenticBenchmarkKeys
-  ).filter(
+  const keys = scoringConfig.intelligenceBenchmarkKeys.filter(
     (key) =>
       !isAggregateIndex(key) &&
-      (capability !== "intelligence" || countsTowardIntelligence(key, scoringConfig)) &&
+      countsTowardIntelligence(key, scoringConfig) &&
       (group == null || scoringConfig.benchmarkPortfolio[key]?.group === group),
   );
 
+  const ranges = observedRangesByBenchmark(models, keys);
+  const edges: PairwiseEdge[] = [];
+  let benchmarkCount = 0;
   for (const key of keys) {
-    const benchmarkWeight = benchmarkAllocation(key, capability, scoringConfig.benchmarkPortfolio);
+    const benchmarkWeight = benchmarkAllocation(
+      key,
+      "intelligence",
+      scoringConfig.benchmarkPortfolio,
+    );
     if (!(benchmarkWeight > 0)) continue;
     const observations = pairwiseObservationsForKey(models, key, ranges.get(key) ?? null);
-    const baseModelCount = new Set(observations.map(({ modelKey }) => modelKey)).size;
+    const baseModelCount = distinctModelCount(observations);
     if (baseModelCount < 2) continue;
     benchmarkCount += 1;
     for (let leftIndex = 0; leftIndex < observations.length; leftIndex++) {
@@ -109,16 +96,19 @@ export function fitPairwiseQualityScores(
     (edge) => component.has(edge.left) && component.has(edge.right),
   );
   const ratings = fitGraphRatings(models.length, componentEdges);
-  const referenceWeights = referenceWeightsForIndexes(models, [...component]);
-  const ratingDistribution = [...component].map((modelIndex) => ({
+  const members = [...component];
+  const weights = modelCalibrationWeights(
+    members.map((index) => canonicalModelKey(models[index]!)),
+  );
+  const ratingDistribution = members.map((modelIndex, position) => ({
     value: ratings[modelIndex]!,
-    weight: referenceWeights.get(modelIndex)!,
+    weight: weights[position]!,
   }));
   const ratingRank = weightedQuantileRanker(ratingDistribution);
   const scoresByVariant = new Map<string, number>();
   const ratingsByVariant = new Map<string, number>();
   for (const modelIndex of component) {
-    const key = effortQualityKey(models[modelIndex]!, capability);
+    const key = effortQualityKey(models[modelIndex]!, "intelligence");
     ratingsByVariant.set(key, ratings[modelIndex]!);
     const score = ratingRank(ratings[modelIndex]!);
     if (score != null) {
@@ -131,170 +121,7 @@ export function fitPairwiseQualityScores(
     modelCount: component.size,
     benchmarkCount,
     comparisonCount: componentEdges.length,
-    weightedRootMeanSquaredError: weightedRootMeanSquaredError(ratings, componentEdges),
   };
-}
-
-/**
- * Map each group's pairwise percentile through that group's ordinary score distribution, then blend in index results placed on the frontier scale.
- * The fixed task-group budget applies after pairwise blending; evidence retention applies once at the end.
- * Variants outside a group's comparison graph keep that group's ordinary score.
- */
-export function blendPairwiseQualityScores(
-  models: ModelAtlasCandidate[],
-  scoringConfig: ScoringConfig,
-  intelligenceParts: readonly (IntelligenceScoreParts | null)[],
-): ModelAtlasCandidate[] {
-  const pairwise = scoringConfig.pairwiseIntelligenceWeight > 0;
-  const frontier =
-    pairwise && scoringConfig.intelligenceGroupWeights.frontier > 0
-      ? blendGroupPairwiseScores(models, scoringConfig, intelligenceParts, "frontier")
-      : new Map<number, number>();
-  const baseline =
-    pairwise && scoringConfig.intelligenceGroupWeights.baseline > 0
-      ? blendGroupPairwiseScores(models, scoringConfig, intelligenceParts, "baseline")
-      : new Map<number, number>();
-  const scaledIndexes = frontierScaledIndexes(models, intelligenceParts);
-  return models.map((model, modelIndex) => {
-    const parts = intelligenceParts[modelIndex];
-    if (
-      model.component_scores == null ||
-      parts == null ||
-      (scoringConfig.intelligenceGroupWeights.frontier > 0 && parts.frontier == null) ||
-      (scoringConfig.intelligenceGroupWeights.baseline > 0 && parts.baseline == null)
-    ) {
-      return model;
-    }
-    const taskScore =
-      scoringConfig.intelligenceGroupWeights.frontier *
-        (frontier.get(modelIndex) ?? parts.frontier ?? 0) +
-      scoringConfig.intelligenceGroupWeights.baseline *
-        (baseline.get(modelIndex) ?? parts.baseline ?? 0);
-    const mean = weightedMeanOfFinite([
-      { value: taskScore, weight: parts.taskWeight },
-      ...(scaledIndexes.get(modelIndex) ?? []),
-    ]);
-    return {
-      ...model,
-      component_scores: {
-        ...model.component_scores,
-        intelligence_score: mean == null ? null : parts.retention * mean,
-      },
-    };
-  });
-}
-
-function blendGroupPairwiseScores(
-  models: readonly ModelAtlasCandidate[],
-  scoringConfig: ScoringConfig,
-  intelligenceParts: readonly (IntelligenceScoreParts | null)[],
-  group: BenchmarkGroup,
-): Map<number, number> {
-  const pairwise = fitPairwiseQualityScores(models, "intelligence", scoringConfig, group);
-  const entries = models.flatMap((model, modelIndex) => {
-    const ordinary = intelligenceParts[modelIndex]?.[group] ?? null;
-    const percentile = pairwise.scoresByVariant.get(effortQualityKey(model, "intelligence"));
-    return ordinary == null || percentile == null ? [] : [{ modelIndex, ordinary, percentile }];
-  });
-  const weights = referenceWeightsForIndexes(
-    models,
-    entries.map(({ modelIndex }) => modelIndex),
-  );
-  const distribution = entries.map(({ modelIndex, ordinary }) => ({
-    value: ordinary,
-    weight: weights.get(modelIndex)!,
-  }));
-  const quantile = weightedQuantileFunction(distribution);
-  const blended = new Map<number, number>();
-  for (const { modelIndex, ordinary, percentile } of entries) {
-    const mapped = quantile(percentile / 100);
-    if (mapped == null) continue;
-    blended.set(
-      modelIndex,
-      (1 - scoringConfig.pairwiseIntelligenceWeight) * ordinary +
-        scoringConfig.pairwiseIntelligenceWeight * mapped,
-    );
-  }
-  return blended;
-}
-
-/**
- * Read each index result off the frontier scale: its model-balanced standing among variants with both that index and a frontier mean selects their frontier mean at the same standing, as imputation from other benchmarks does.
- * Efforts without that index share their model's measured offset and index weight without gaining observed evidence.
- */
-function frontierScaledIndexes(
-  models: readonly ModelAtlasCandidate[],
-  intelligenceParts: readonly (IntelligenceScoreParts | null)[],
-): Map<number, { value: number; weight: number }[]> {
-  const peersByKey = new Map<
-    string,
-    { modelIndex: number; value: number; weight: number; frontier: number }[]
-  >();
-  intelligenceParts.forEach((parts, modelIndex) => {
-    if (parts?.frontier == null) return;
-    for (const { key, value, weight } of parts.indexes) {
-      const peers = peersByKey.get(key) ?? [];
-      peers.push({ modelIndex, value, weight, frontier: parts.frontier });
-      peersByKey.set(key, peers);
-    }
-  });
-  type Offset = { modelIndex: number; offset: number; weight: number };
-  const offsetsByModel = new Map<string, Map<string, Offset[]>>();
-  for (const [key, peers] of peersByKey) {
-    const referenceWeights = referenceWeightsForIndexes(
-      models,
-      peers.map(({ modelIndex }) => modelIndex),
-    );
-    const standings = peers.map(({ modelIndex, value }) => ({
-      value,
-      weight: referenceWeights.get(modelIndex)!,
-    }));
-    const frontierMeans = peers.map(({ modelIndex, frontier }) => ({
-      value: frontier,
-      weight: referenceWeights.get(modelIndex)!,
-    }));
-    const indexRank = weightedQuantileRanker(standings);
-    const frontierQuantile = weightedQuantileFunction(frontierMeans);
-    for (const { modelIndex, value, weight, frontier } of peers) {
-      const rank = indexRank(value);
-      const mapped = rank == null ? null : frontierQuantile(rank / 100);
-      if (mapped == null) continue;
-      const modelKey = canonicalModelKey(models[modelIndex]!);
-      const offsets = offsetsByModel.get(modelKey) ?? new Map<string, Offset[]>();
-      offsets.set(key, [
-        ...(offsets.get(key) ?? []),
-        { modelIndex, offset: mapped - frontier, weight },
-      ]);
-      offsetsByModel.set(modelKey, offsets);
-    }
-  }
-  const scaled = new Map<number, { value: number; weight: number }[]>();
-  intelligenceParts.forEach((parts, modelIndex) => {
-    const frontier = parts?.frontier;
-    const offsets = offsetsByModel.get(canonicalModelKey(models[modelIndex]!));
-    if (frontier == null || offsets == null) return;
-    scaled.set(
-      modelIndex,
-      [...offsets.values()].map((measured) => {
-        const { offset, weight } = measured.find((entry) => entry.modelIndex === modelIndex) ?? {
-          offset: measured.reduce((sum, entry) => sum + entry.offset, 0) / measured.length,
-          weight: measured.reduce((sum, entry) => sum + entry.weight, 0) / measured.length,
-        };
-        return { value: clampScore(frontier + offset), weight };
-      }),
-    );
-  });
-  return scaled;
-}
-
-function referenceWeightsForIndexes(
-  models: readonly PairwiseQualityModel[],
-  indexes: readonly number[],
-): Map<number, number> {
-  const weights = modelCalibrationWeights(
-    indexes.map((index) => canonicalModelKey(models[index]!)),
-  );
-  return new Map(indexes.map((index, position) => [index, weights[position]!]));
 }
 
 /** Preserve proportional observed score gaps; each base model shares one unit of reference mass across its measured efforts. */
@@ -309,15 +136,10 @@ function pairwiseObservationsForKey(
       ? []
       : [{ modelIndex, modelKey: canonicalModelKey(model), position }];
   });
-  const weights = referenceWeightsForIndexes(
-    models,
-    values.map(({ modelIndex }) => modelIndex),
-  );
-  return values.flatMap(({ modelIndex, modelKey, position }) => {
+  const weights = modelCalibrationWeights(values.map(({ modelKey }) => modelKey));
+  return values.flatMap(({ modelIndex, modelKey, position }, index) => {
     const score = linearScore(range, position);
-    return score == null
-      ? []
-      : [{ modelIndex, modelKey, score, referenceWeight: weights.get(modelIndex)! }];
+    return score == null ? [] : [{ modelIndex, modelKey, score, referenceWeight: weights[index]! }];
   });
 }
 
@@ -395,19 +217,6 @@ function fitGraphRatings(modelCount: number, edges: readonly PairwiseEdge[]): nu
     squaredResidual = nextSquaredResidual;
   }
   return ratings;
-}
-
-function weightedRootMeanSquaredError(
-  ratings: readonly number[],
-  edges: readonly PairwiseEdge[],
-): number | null {
-  const totalWeight = edges.reduce((sum, edge) => sum + edge.weight, 0);
-  if (!(totalWeight > 0)) return null;
-  const squaredError = edges.reduce((sum, edge) => {
-    const residual = ratings[edge.left]! - ratings[edge.right]! - edge.difference;
-    return sum + edge.weight * residual ** 2;
-  }, 0);
-  return Math.sqrt(squaredError / totalWeight);
 }
 
 function dot(left: readonly number[], right: readonly number[]): number {

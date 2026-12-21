@@ -146,12 +146,13 @@ const seed: CapabilityState = {
   },
 };
 const initial = advanceCapabilityState(seed, models, capturedAt, {});
-const relativeRows = models.map((m) => ({
+const relativeRows = models.map((m, i) => ({
   id: m.id!.replaceAll(" ", "-"),
   name: m.name,
   logo: m.logo,
   intelligence: m.intelligence,
-  benchmarks: m.benchmarks,
+  // Agentic reads index results on the scale of its own benchmarks, so the rows need one.
+  benchmarks: { ...m.benchmarks, terminal_bench: 0.2 + i * 0.07 },
   modalities: { output: ["text"] },
 }));
 const versioning = {

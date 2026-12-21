@@ -3,10 +3,9 @@
 import type { FinalStageConfig, ScoringConfig } from "../../config/stage";
 import { canonicalVariantKey } from "../../identity/normalization";
 import { cacheModelLogos } from "../../logos/cache";
-import { asRecord } from "../../runtime";
 import type { ModelAtlasCandidate, ModelAtlasModel, ModelRow } from "../model-types";
 import { type OpenRouterModelData, prepareOpenRouterModelData } from "../openrouter-data";
-import { attachFinalScores } from "../scores";
+import { attachFinalScores, blendQualityScores, prepareQualityScores } from "../scores";
 import {
   benchmarkImputationFactors,
   type BenchmarkScoringPreparation,
@@ -20,13 +19,11 @@ import {
   prepareEffortQualityScoringContext,
   publishedEffortResults,
 } from "../scores/imputation/effort-quality";
-import { blendPairwiseQualityScores } from "../scores/pairwise-quality";
 import {
   buildAgenticTokenScoringContext,
   buildQualityScoringContext,
 } from "../scores/quality-context";
 import { applyResourceEvidenceRequirements } from "../scores/resource-metrics";
-import { buildComponentScoreResult } from "../scores/score-builders";
 import { buildModelCandidate, enrichModelResources } from "./candidate";
 import { type ObservationUpdateOptions, stampObservationUpdates } from "./observation-updates";
 import {
@@ -98,31 +95,15 @@ export function prepareModelSelection(
     scoringConfig,
     qualityContext,
   );
-  const scored = candidatesWithRows.map(({ row, candidate }) => {
-    const result = buildComponentScoreResult(
-      asRecord(candidate),
-      scoringConfig,
-      qualityContext,
-      benchmarkImputationFactors(scoringPreparation, row),
-      versionReplacementBenchmarkWeights(row, scoringConfig),
-    );
-    return {
-      candidate: {
-        ...candidate,
-        component_scores: result.componentScores,
-        confidence: result.evidenceSupport,
-      },
-      intelligenceParts: result.intelligenceScoreParts,
-    };
-  });
-  const qualityScoredCandidates = blendPairwiseQualityScores(
-    scored.map(({ candidate }) => candidate),
-    scoringConfig,
-    scored.map(({ intelligenceParts }) => intelligenceParts),
+  const preparedScores = candidatesWithRows.map(({ row, candidate }) =>
+    prepareQualityScores(candidate, scoringConfig, qualityContext, {
+      imputedFactors: benchmarkImputationFactors(scoringPreparation, row),
+      weightMultipliers: versionReplacementBenchmarkWeights(row, scoringConfig),
+    }),
   );
   return {
     modelRows,
-    candidates: qualityScoredCandidates,
+    candidates: blendQualityScores(preparedScores, scoringConfig),
     scoringPreparation,
     tokenImputation,
     benchmarkEstimates,
