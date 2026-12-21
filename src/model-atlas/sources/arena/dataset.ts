@@ -1,5 +1,5 @@
 /**
- * Arena leaderboard fallback snapshots from Arena's official Hugging Face dataset.
+ * Arena publications from its official Hugging Face dataset: Arena Agent's only source and Arena WebDev's fallback.
  *
  * Dataset source: https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset
  */
@@ -20,7 +20,7 @@ export const ARENA_WEBDEV_DATASET_URL = `${DATASET_URL}/viewer/webdev/latest`;
 
 type PublicationRow = { source_url: string; observed_at: string | null };
 
-/** A successful fallback download must not downgrade a newer publication or replace the same day's website evidence. */
+/** A successful download must not downgrade a newer publication, and the dataset must not replace the same day's website evidence. */
 export function arenaRefreshIsCurrent(
   cachedRows: readonly PublicationRow[],
   fetchedRows: readonly PublicationRow[],
@@ -45,7 +45,7 @@ function isDatasetUrl(url: string): boolean {
   return url === ARENA_AGENT_DATASET_URL || url === ARENA_WEBDEV_DATASET_URL;
 }
 
-/** Require complete, untruncated pages and a single explicit publication date before using the fallback. */
+/** Require complete, untruncated pages and a single explicit publication date. */
 export async function fetchArenaDataset(config: "agent" | "webdev") {
   const rows: Record<string, unknown>[] = [];
   let total: number | null = null;

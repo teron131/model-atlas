@@ -271,6 +271,7 @@ test("WebDev website wins, with explicitly dated HF fallback only after unusable
   assert.equal(fallback.data[0]?.source_url, ARENA_WEBDEV_DATASET_URL);
   assert.equal(fallback.data[0]?.observed_at, "2026-10-18");
   assert.equal(fallback.data[0]?.metadata.harness, null);
+  assert.ok(Math.abs(Number(fallback.data[0]?.metadata.score_standard_error) - 5.194) < 0.001);
   assert.equal(requests, 3);
   const duplicates = processArenaWebDevDatasetRows([dataset, dataset]);
   assert.equal(duplicates.length, 2);

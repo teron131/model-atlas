@@ -1,4 +1,4 @@
-/** Release labels distinguish evaluated snapshots from generic model launch metadata for both current and retained identities. */
+/** Release labels distinguish evaluated snapshots from generic model launch metadata for both current and retained identities, and a family's first release answers to its name with or without `1.0`. */
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export const MONTH_YEAR_LABEL =
@@ -38,4 +38,12 @@ export function normalizeDateLabel(name: string): string {
     const short = MONTHS.find((m) => m.toLowerCase() === month.slice(0, 3).toLowerCase())!;
     return `${short} ${year.length === 2 ? `20${year}` : year}`;
   });
+}
+
+/**
+ * Drops the `-1-0` that only some sources write after these families' first release, keeping an effort or tier that follows it: `"meta/muse-wonder-1-0-high"` → `"meta/muse-wonder-high"`.
+ * Families are listed because catalogs keep the `1.0` of others, such as Beam 1.0.
+ */
+export function withoutFirstVersion(token: string): string {
+  return token.replace(/(^|[/-])(muse-wonder|muse-ember|ergo)-1-0(?=-|$)/, "$1$2");
 }

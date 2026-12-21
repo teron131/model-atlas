@@ -67,6 +67,21 @@ assert.equal(
 assert.notEqual(modelNameIdentityKey("Muse Wonder 1.0"), modelNameIdentityKey("Muse Wonder Full"));
 assert.notEqual(modelNameIdentityKey("Muse Wonder 1.1"), modelNameIdentityKey("Muse Wonder"));
 assert.equal(
+  modelNameIdentityKey("Muse Ember 1.0 (max)"),
+  modelNameIdentityKey("Muse Ember (max)"),
+);
+assert.notEqual(modelNameIdentityKey("Muse Ember 1.1"), modelNameIdentityKey("Muse Ember"));
+assert.notEqual(modelNameIdentityKey("Beam 1.0"), modelNameIdentityKey("Beam"));
+assert.equal(
+  modelNameIdentityKey("DeepSeek-V4.1-Flash-20261214 (max)"),
+  modelNameIdentityKey("deepseek/deepseek-v4.1-flash-1214 (max)"),
+  "DeepSeek's dated releases are the same with or without the year",
+);
+assert.notEqual(
+  modelNameIdentityKey("DeepSeek-V4.1-Flash-20261214"),
+  modelNameIdentityKey("deepseek/deepseek-v4.1-flash-1017"),
+);
+assert.equal(
   modelNameIdentityKey("Gemini Neon (high)"),
   modelNameIdentityKey("google/gemini-4-neon (high)"),
 );
@@ -97,8 +112,10 @@ const providerPrefixMatches = buildMatchDiagnostics({
   artificialAnalysisRows: [
     { model_id: "tencent/tencent-hy4", name: "Tencent Hy4" },
     { model_id: "deepseek/deepseek-v3", name: "DeepSeek V3" },
+    { model_id: "aws/amazon-ergo", name: "Amazon Ergo" },
   ],
   modelsDevModels: [
+    model("openrouter", "amazon/ergo-1.0", "Ergo 1.0"),
     model("openrouter", "tencent/hy4", "Hy4"),
     model("vercel", "tencent/hy4-preview", "Tencent Hy4 Preview"),
     model("openrouter", "deepseek/deepseek-v3", "DeepSeek V3"),
@@ -107,7 +124,7 @@ const providerPrefixMatches = buildMatchDiagnostics({
 });
 assert.deepEqual(
   providerPrefixMatches.models.map((row) => row.best_match?.model_id ?? null),
-  ["tencent/hy4", "deepseek/deepseek-v3"],
+  ["tencent/hy4", "deepseek/deepseek-v3", "amazon/ergo-1.0"],
   "a source name led by its own provider's name matches the catalog's plain name ahead of a preview whose name alone carries the provider, while a provider word the catalog id also carries stays part of the name",
 );
 

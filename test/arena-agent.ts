@@ -1,118 +1,20 @@
-/** Protect website contender identity, quality refresh, retired task costs, and failed-fetch cache preservation. */
+/** Protect Arena Agent's dataset identities, task resources, refresh order, and failed-fetch cache preservation. */
 
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { loadSchemaSql } from "../src/model-atlas/database/schema";
-import {
-  getArenaAgentStats,
-  processArenaAgentDatasetRows,
-  processArenaAgentPageHtml,
-} from "../src/model-atlas/sources/arena/agent";
+import { processArenaAgentDatasetRows } from "../src/model-atlas/sources/arena/agent";
 import {
   arenaAgentRuntime,
   readArenaAgentRawCache,
 } from "../src/model-atlas/sources/arena/agent-runtime";
 import {
-  ARENA_AGENT_DATASET_URL,
+  ARENA_WEBDEV_DATASET_URL,
   arenaRefreshIsCurrent,
   fetchArenaDataset,
 } from "../src/model-atlas/sources/arena/dataset";
-
-const sourceRow = {
-  rank: 1,
-  contenderName: "contenders/example-high-agent",
-  model: "Example Model (high)",
-  modelOrganization: "Test",
-  avgScore: { value: 0.14 },
-};
-const payload = {
-  arena: { slug: "agent" },
-  snapshot: { rows: [sourceRow], lastUpdated: "2026-10-19T09:00:00.000Z" },
-  costStats: {
-    entries: [{ contenderName: sourceRow.contenderName, medianUsd: 6.19, pricedSampleCount: 100 }],
-  },
-};
-const pageHtml = (value: unknown) =>
-  `<script>self.__next_f.push([1,${JSON.stringify(JSON.stringify(value))}])</script>`;
-const rows = processArenaAgentPageHtml(pageHtml(payload));
-
-test("Agent website parser preserves contender identity and ignores retired task-cost telemetry", () => {
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0]?.contender_name, sourceRow.contenderName);
-  assert.equal(rows[0]?.reasoning_effort, "high");
-  assert.equal(rows[0]?.score, 0.14);
-  assert.equal(rows[0]?.cost_per_task_usd, null);
-  assert.deepEqual(processArenaAgentPageHtml("<title>Just a moment...</title>"), []);
-});
-
-test("website cache retains quality while clearing old task costs and rejecting substituted source identities", async () => {
-  const db = new DatabaseSync(":memory:");
-  try {
-    db.exec(await loadSchemaSql());
-    arenaAgentRuntime.write(db, {
-      arena_agent: {
-        rows,
-        sourceStatus: {
-          source: "arena_agent",
-          fetchedAt: 1000,
-          sourceInputCount: rows.length,
-          sourceRowStates: [],
-        },
-      },
-    });
-    assert.deepEqual(readArenaAgentRawCache(db), { rows, fetchedAt: 1000 });
-    db.exec("UPDATE arena_agent_raw_rows SET cost_per_task_usd = 6.19");
-    assert.deepEqual(readArenaAgentRawCache(db), { rows, fetchedAt: 1000 });
-    db.exec("UPDATE arena_agent_raw_rows SET url = 'https://example.com/alternate-data'");
-    assert.equal(readArenaAgentRawCache(db), null);
-  } finally {
-    db.close();
-  }
-});
-
-test("fresh website scores and ranks replace cached values, but a challenge preserves evidence and its timestamp", async (t) => {
-  let response = new Response(
-    pageHtml({
-      ...payload,
-      snapshot: {
-        ...payload.snapshot,
-        rows: [{ ...sourceRow, rank: 2, avgScore: { value: 0.19 } }],
-      },
-    }),
-  );
-  t.mock.method(globalThis, "fetch", async () => response);
-  const status = {
-    last_fetch_epoch_seconds: 1000,
-    source_input_count: 1,
-    cache_hit: false,
-    refreshed: false,
-  };
-  const refreshed = await arenaAgentRuntime.snapshot(
-    { rows, fetchedAt: 1000 },
-    status,
-    {},
-    new Map(),
-    2000,
-  );
-  assert.equal(refreshed.rows[0]?.score, 0.19);
-  assert.equal(refreshed.rows[0]?.rank, 2);
-  assert.equal(refreshed.rows[0]?.cost_per_task_usd, null);
-  response = new Response("<title>Just a moment...</title>", {
-    status: 403,
-    headers: { "cf-mitigated": "challenge" },
-  });
-  const failed = await arenaAgentRuntime.snapshot(
-    { rows, fetchedAt: 1000 },
-    status,
-    {},
-    new Map(),
-    2000,
-  );
-  assert.deepEqual(failed.rows, rows);
-  assert.equal(failed.sourceStatus.fetchedAt, 1000);
-});
 
 const datasetRow = {
   model_name: "Example Model (High)",
@@ -121,14 +23,17 @@ const datasetRow = {
   rank: 1,
   category: "overall",
   leaderboard_publish_date: "2026-10-16",
+  cost_per_task_p50: 6.19,
+  output_tokens_per_task_p50: 36_379,
 };
+const rows = processArenaAgentDatasetRows([datasetRow]);
 const datasetPage = (values: unknown[], offset = 0, total = values.length) => ({
   rows: values.map((row, index) => ({ row_idx: offset + index, row, truncated_cells: [] })),
   num_rows_total: total,
   partial: false,
 });
 
-test("Agent fallback preserves precision variants and rejects opaque qualifiers", () => {
+test("Agent identities preserve precision variants and reject opaque qualifiers", () => {
   const baseModel = "NVIDIA-Nemotron-3.5-Super-VL-120B-A12B";
   const ordinary = { ...datasetRow, model_name: baseModel, organization: "NVIDIA", rank: 2 };
   const quantized = { ...ordinary, model_name: `${baseModel} (NVFP4)`, rank: 3 };
@@ -148,57 +53,56 @@ test("Agent fallback preserves precision variants and rejects opaque qualifiers"
   );
 });
 
-test("Agent tries the website first and labels fallback data with its own publication and source", async (t) => {
-  const requested: string[] = [];
-  let websiteWorks = true;
-  let published = "2026-10-16";
-  t.mock.method(globalThis, "fetch", async (url: string | URL) => {
-    requested.push(String(url));
-    if (String(url).startsWith("https://arena.ai/"))
-      return websiteWorks
-        ? new Response(pageHtml(payload))
-        : new Response("challenge", { status: 403 });
-    return new Response(
-      JSON.stringify(datasetPage([{ ...datasetRow, leaderboard_publish_date: published }])),
+test("Agent reads task cost and output tokens, keeps unpublished amounts empty, and rejects a missing column", () => {
+  assert.equal(rows[0]?.cost_per_task_usd, 6.19);
+  assert.equal(rows[0]?.output_tokens_per_task, 36_379);
+  const [unpriced] = processArenaAgentDatasetRows([{ ...datasetRow, cost_per_task_p50: null }]);
+  assert.equal(unpriced?.cost_per_task_usd, null);
+  assert.equal(unpriced?.output_tokens_per_task, 36_379);
+  const { cost_per_task_p50: _cost, ...renamedColumn } = datasetRow;
+  assert.throws(
+    () => processArenaAgentDatasetRows([renamedColumn]),
+    /Invalid Arena Agent dataset row/,
+  );
+});
+
+test("a newer or same-day publication replaces cached rows, while an older or failed one keeps them and their timestamp", async (t) => {
+  let respond = () => new Response("unavailable", { status: 403 });
+  const publish = (values: object) => () =>
+    new Response(JSON.stringify(datasetPage([{ ...datasetRow, ...values }])));
+  t.mock.method(globalThis, "fetch", async () => respond());
+  const refresh = () =>
+    arenaAgentRuntime.snapshot(
+      { rows, fetchedAt: 1000 },
+      { last_fetch_epoch_seconds: 1000, source_input_count: 1, cache_hit: false, refreshed: false },
+      {},
+      new Map(),
+      2000,
     );
-  });
-  const site = await getArenaAgentStats();
-  assert.equal(site.data[0]?.source_url, "https://arena.ai/leaderboard/agent");
-  assert.equal(site.data[0]?.observed_at, "2026-10-19");
-  assert.equal(requested.length, 1);
-  websiteWorks = false;
-  const fallback = await getArenaAgentStats();
-  assert.equal(fallback.data[0]?.source_url, ARENA_AGENT_DATASET_URL);
-  assert.equal(fallback.data[0]?.observed_at, "2026-10-16");
-  assert.equal(fallback.data[0]?.cost_per_task_usd, null);
-  assert.equal(requested.length, 3);
-  const cached = { rows, fetchedAt: 1000 };
-  const result = await arenaAgentRuntime.snapshot(
-    cached,
-    { last_fetch_epoch_seconds: 1000, source_input_count: 1, cache_hit: false, refreshed: false },
-    {},
-    new Map(),
-    2000,
-  );
-  assert.deepEqual(result.rows, rows);
-  assert.equal(result.sourceStatus.fetchedAt, 1000);
-  published = "2026-10-20";
-  const newer = await arenaAgentRuntime.snapshot(
-    cached,
-    { last_fetch_epoch_seconds: 1000, source_input_count: 1, cache_hit: false, refreshed: false },
-    {},
-    new Map(),
-    2000,
-  );
-  assert.equal(newer.rows.length, 1);
-  assert.equal(newer.rows[0]?.source_url, ARENA_AGENT_DATASET_URL);
-  assert.equal(newer.rows[0]?.observed_at, "2026-10-20");
-  assert.notEqual(newer.sourceStatus.fetchedAt, 1000);
+  const failed = await refresh();
+  assert.deepEqual(failed.rows, rows);
+  assert.equal(failed.sourceStatus.fetchedAt, 1000);
+  respond = publish({ leaderboard_publish_date: "2026-10-15", score: 0.19 });
+  const older = await refresh();
+  assert.deepEqual(older.rows, rows);
+  assert.equal(older.sourceStatus.fetchedAt, 1000);
+  for (const published of ["2026-10-16", "2026-10-20"]) {
+    respond = publish({ leaderboard_publish_date: published, score: 0.19, cost_per_task_p50: 5 });
+    const accepted = await refresh();
+    assert.equal(accepted.rows.length, 1);
+    assert.equal(accepted.rows[0]?.score, 0.19);
+    assert.equal(accepted.rows[0]?.cost_per_task_usd, 5);
+    assert.equal(accepted.rows[0]?.observed_at, published);
+    assert.notEqual(accepted.sourceStatus.fetchedAt, 1000);
+  }
 });
 
 test("publication guard prevents date downgrades and prefers the website within one day", () => {
-  const site = { source_url: "https://arena.ai/leaderboard/agent", observed_at: "2026-10-19" };
-  const fallback = { source_url: ARENA_AGENT_DATASET_URL, observed_at: "2026-10-19" };
+  const site = {
+    source_url: "https://arena.ai/leaderboard/code/webdev",
+    observed_at: "2026-10-19",
+  };
+  const fallback = { source_url: ARENA_WEBDEV_DATASET_URL, observed_at: "2026-10-19" };
   assert.equal(arenaRefreshIsCurrent([site], [fallback]), false);
   assert.equal(arenaRefreshIsCurrent([fallback], [site]), true);
   assert.equal(arenaRefreshIsCurrent([fallback], [fallback]), true);
@@ -207,7 +111,7 @@ test("publication guard prevents date downgrades and prefers the website within 
   assert.equal(arenaRefreshIsCurrent([site], [{ ...fallback, observed_at: "2026-10-20" }]), true);
 });
 
-test("fallback pagination rejects partial and inconsistent pages", async (t) => {
+test("dataset pagination rejects partial and inconsistent pages", async (t) => {
   let pages: unknown[] = [
     datasetPage(
       Array.from({ length: 100 }, () => datasetRow),
@@ -231,23 +135,24 @@ test("fallback pagination rejects partial and inconsistent pages", async (t) => 
   await assert.rejects(fetchArenaDataset("agent"), /Incomplete/);
 });
 
-test("Agent SQLite roundtrip preserves fallback publication and actual URL", async () => {
+test("Agent SQLite roundtrip preserves publication and resources, and a cache from another source is refused", async () => {
   const db = new DatabaseSync(":memory:");
   try {
     db.exec(await loadSchemaSql());
-    const fallbackRows = processArenaAgentDatasetRows([datasetRow]);
     arenaAgentRuntime.write(db, {
       arena_agent: {
-        rows: fallbackRows,
+        rows,
         sourceStatus: {
           source: "arena_agent",
           fetchedAt: 2000,
-          sourceInputCount: fallbackRows.length,
+          sourceInputCount: rows.length,
           sourceRowStates: [],
         },
       },
     });
-    assert.deepEqual(readArenaAgentRawCache(db), { rows: fallbackRows, fetchedAt: 2000 });
+    assert.deepEqual(readArenaAgentRawCache(db), { rows, fetchedAt: 2000 });
+    db.exec("UPDATE arena_agent_raw_rows SET url = 'https://example.com/alternate-data'");
+    assert.equal(readArenaAgentRawCache(db), null);
   } finally {
     db.close();
   }

@@ -7,7 +7,11 @@ import {
   type GlobalModelFilters,
 } from "../app/dashboard/shared/model-filters";
 import { filterSearchDocuments, hasSearchQuery } from "../app/dashboard/shared/search";
-import { dashboardMetricColumns, tableColumnRuns } from "../app/dashboard/table/column-registry";
+import {
+  benchmarkColumnKeys,
+  dashboardMetricColumns,
+  tableColumnRuns,
+} from "../app/dashboard/table/column-registry";
 import {
   ALWAYS_VISIBLE_TABLE_COLUMN_KEYS,
   searchedLabels,
@@ -19,6 +23,7 @@ import {
 import { dashboardMetricValue } from "../app/dashboard/table/leaderboard-rows";
 import { DEFAULT_GLOBAL_MODEL_FILTERS } from "../app/dashboard/url-state";
 import { benchmarkDomainShares } from "../src/model-atlas/benchmarks/catalog";
+import { BENCHMARK_KEYS } from "../src/model-atlas/benchmarks/registry";
 import { minimalModelAtlasModel } from "./model-atlas-fixtures";
 
 const documents = [
@@ -137,6 +142,20 @@ assert.equal(
 assert.deepEqual(tableColumnRuns(["tmbIndex", "slopIndex"]), [
   { group: "indexes", first: 0, benchmarks: 2 },
 ]);
+// Every benchmark's columns run score, cost, time, tokens, even where a source reports only some of them.
+const measureOrder = ["score", "cost", "seconds", "tokens"];
+for (const benchmark of BENCHMARK_KEYS) {
+  const measures = benchmarkColumnKeys(benchmark).map((key) => {
+    const column = dashboardMetricColumns.find((candidate) => candidate.key === key)!;
+    return column.group === "tasks" ? column.metric.replace("output_", "") : "score";
+  });
+  const ranks = measures.map((measure) => measureOrder.indexOf(measure));
+  assert.deepEqual(
+    ranks,
+    [...ranks].sort((left, right) => left - right),
+    `${benchmark} columns run ${measures.join(", ")}`,
+  );
+}
 const slopColumn = dashboardMetricColumns.find((column) => column.key === "slopIndex")!;
 const unrankedModel = minimalModelAtlasModel({ id: "test/model", name: "Test model" });
 assert.equal(slopColumn.direction, "ascending");

@@ -35,6 +35,12 @@ export function nonnegativeFiniteNumber(value: unknown): number | null {
   return Number.isFinite(number) && number >= 0 ? number : null;
 }
 
+/** A source's 95% interval as one standard error, `(1922.9, 1961.8)` → `9.92`; null unless both bounds are numbers. */
+export function standardErrorFrom95Interval(lower: unknown, upper: unknown): number | null {
+  const [low, high] = [finiteNumber(lower), finiteNumber(upper)];
+  return low == null || high == null ? null : (high - low) / (2 * 1.96);
+}
+
 export function meanOfFinite(values: Array<number | null>): number | null {
   const finite = finiteValues(values);
   if (finite.length === 0) {

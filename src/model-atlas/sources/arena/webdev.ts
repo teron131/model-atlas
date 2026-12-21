@@ -17,6 +17,7 @@ import {
   parseSlugEffort,
 } from "../../identity/normalization";
 import { providerIdentityKey } from "../../identity/provider";
+import { standardErrorFrom95Interval } from "../../math-utils";
 import { asFiniteNumber, asNonEmptyString, asRecord, nowEpochSeconds } from "../../runtime";
 import { extractNextFlightCorpus, flightObjects } from "../parsing";
 import { fetchSourceText } from "../request-scheduler";
@@ -138,6 +139,7 @@ function webDevRow(
       votes,
       rating_lower: asFiniteNumber(entry.ratingLower),
       rating_upper: asFiniteNumber(entry.ratingUpper),
+      score_standard_error: standardErrorFrom95Interval(entry.ratingLower, entry.ratingUpper),
       rank_lower: asFiniteNumber(entry.rankLower),
       rank_upper: asFiniteNumber(entry.rankUpper),
       release_type: asNonEmptyString(entry.releaseType),
@@ -198,6 +200,7 @@ export function processArenaWebDevDatasetRows(
         votes,
         rating_lower: asFiniteNumber(value.rating_lower),
         rating_upper: asFiniteNumber(value.rating_upper),
+        score_standard_error: standardErrorFrom95Interval(value.rating_lower, value.rating_upper),
         dataset: "lmarena-ai/leaderboard-dataset",
         dataset_split: "latest",
         leaderboard_publish_date: observedAt,

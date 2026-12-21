@@ -244,46 +244,78 @@ assertDeepEqual(parseArtificialAnalysisReasoningEffort("Example (No reasoning)")
 assertDeepEqual(parseArtificialAnalysisReasoningEffort("Qwen3.8 Max"), null);
 assertDeepEqual(parseArtificialAnalysisReasoningEffort("Gemini 3.5 Flash (minimal)"), "minimal");
 const aa3dUrl = "https://artificialanalysis.ai/evaluations/aa-3d";
+const aa3dModels = [
+  {
+    slug: "gpt-6-astra",
+    shortName: "GPT-6 Astra (max)",
+    score: 1164.1,
+    lower95ci: 1115,
+    upper95ci: 1213,
+    evalCost: { total: 102 },
+    evalTimePerTask: 1800,
+    tokenCounts: { inputTokens: 5100, answerTokens: 510, reasoningTokens: 1020 },
+  },
+  {
+    slug: "claude-opus-5-5",
+    shortName: "Claude Opus 5.5 (max with fallback)",
+    score: 1196.4,
+  },
+];
+// Totals divide by version 2's 51 task runs, while the time already is per task.
+assertDeepEqual(processAa3dRows(aa3dModels, "2", aa3dUrl), [
+  {
+    benchmark_key: "aa_3d",
+    source_url: aa3dUrl,
+    model_id: "claude-opus-5-5",
+    model: "Claude Opus 5.5",
+    base_model: "Claude Opus 5.5",
+    reasoning_effort: "max",
+    model_creator: null,
+    rank: 1,
+    canonical_value: 1196.4,
+    cost: null,
+    tokens_per_task: null,
+    observed_at: null,
+    metadata: {
+      benchmark_version: "2",
+      score_standard_error: null,
+      seconds_per_task: null,
+      input_tokens_per_task: null,
+      output_tokens_per_task: null,
+    },
+  },
+  {
+    benchmark_key: "aa_3d",
+    source_url: aa3dUrl,
+    model_id: "gpt-6-astra",
+    model: "GPT-6 Astra (max)",
+    base_model: "GPT-6 Astra",
+    reasoning_effort: "max",
+    model_creator: null,
+    rank: 2,
+    canonical_value: 1164.1,
+    cost: 2,
+    tokens_per_task: 130,
+    observed_at: null,
+    metadata: {
+      benchmark_version: "2",
+      score_standard_error: 25,
+      seconds_per_task: 1800,
+      input_tokens_per_task: 100,
+      output_tokens_per_task: 30,
+    },
+  },
+]);
+// The run count belongs to one version, so another version keeps its ratings without resources.
 assertDeepEqual(
-  processAa3dRows(
-    [
-      { slug: "gpt-6-astra", shortName: "GPT-6 Astra (max)", score: 1164.1 },
-      {
-        slug: "claude-opus-5-5",
-        shortName: "Claude Opus 5.5 (max with fallback)",
-        score: 1196.4,
-      },
-    ],
-    "2",
-    aa3dUrl,
-  ),
+  processAa3dRows(aa3dModels, "3", aa3dUrl).map((row) => [
+    row.canonical_value,
+    row.cost ?? null,
+    row.metadata.seconds_per_task ?? null,
+  ]),
   [
-    {
-      benchmark_key: "aa_3d",
-      source_url: aa3dUrl,
-      model_id: "claude-opus-5-5",
-      model: "Claude Opus 5.5",
-      base_model: "Claude Opus 5.5",
-      reasoning_effort: "max",
-      model_creator: null,
-      rank: 1,
-      canonical_value: 1196.4,
-      observed_at: null,
-      metadata: { benchmark_version: "2" },
-    },
-    {
-      benchmark_key: "aa_3d",
-      source_url: aa3dUrl,
-      model_id: "gpt-6-astra",
-      model: "GPT-6 Astra (max)",
-      base_model: "GPT-6 Astra",
-      reasoning_effort: "max",
-      model_creator: null,
-      rank: 2,
-      canonical_value: 1164.1,
-      observed_at: null,
-      metadata: { benchmark_version: "2" },
-    },
+    [1196.4, null, null],
+    [1164.1, null, null],
   ],
 );
 

@@ -109,7 +109,7 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
     environment:
       "harness with bash, web search, file writes, and subagents; many steps, averaging about 16.5 tool calls per session; orchestrator model randomized per session.",
     gradedBy:
-      "in-the-wild signals estimated by causal comparison across randomized orchestrators: user-confirmed success, praise versus complaints, accepted corrections, bash error recovery, and calls to nonexistent tools.",
+      "in-the-wild signals estimated by causal comparison across randomized orchestrators: user-confirmed success, praise versus complaints, accepted corrections, bash reliability, and calls to nonexistent tools.",
     sources: ["https://arena.ai/blog/agent-arena-methodology/"],
   },
   arena_webdev: {

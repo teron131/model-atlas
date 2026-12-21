@@ -190,6 +190,7 @@ CREATE TABLE IF NOT EXISTS arena_agent_raw_rows (
 	organization TEXT NOT NULL,
 	score REAL NOT NULL,
 	cost_per_task_usd REAL,
+	output_tokens_per_task REAL,
 	PRIMARY KEY (row_index)
 );
 

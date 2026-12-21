@@ -31,7 +31,7 @@ import type { TerminalBenchModelHarnessRow } from "../src/model-atlas/sources/te
 import { buildValsIndexMap } from "../src/model-atlas/sources/vals/index-benchmark";
 
 const arenaAgentRow: ArenaAgentModelScoreRow = {
-  source_url: "https://arena.ai/leaderboard/agent",
+  source_url: "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/viewer/agent/latest",
   observed_at: null,
   rank: 1,
   contender_name: "contenders/example-model-agent",
@@ -41,6 +41,7 @@ const arenaAgentRow: ArenaAgentModelScoreRow = {
   organization: "Test",
   score: 0.14,
   cost_per_task_usd: 1.57,
+  output_tokens_per_task: 36_000,
 };
 const aleStatistics = (mean: number) => ({
   all: { mean, median: mean - 1, min: mean - 2, max: mean + 2, stdev: 1 },
@@ -377,6 +378,7 @@ const arenaHighDefault = buildDefaultVariantBenchmarks(
 );
 assert.deepEqual(buildTaskMetrics(null, arenaHighDefault.scoringSources)?.arena_agent, {
   cost: 1.57,
+  output_tokens: 36_000,
 });
 assert.equal(
   buildDefaultVariantBenchmarks(
@@ -508,6 +510,7 @@ assert.equal(
 assert.deepEqual(buildTaskMetrics(null, defaultVariantAssignment.scoringSources), {
   arena_agent: {
     cost: 1.57,
+    output_tokens: 36_000,
   },
   ale_bench: {
     cost: 0.3,

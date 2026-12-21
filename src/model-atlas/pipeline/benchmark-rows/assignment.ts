@@ -314,11 +314,11 @@ const STANDALONE_BENCHMARK_ADAPTERS = {
       if (row != null) {
         assignedBenchmarks.benchmarks.arena_agent = row.score;
         const resourceRow = resolveSourceRow(lookups.arenaAgent.rowsByModelName);
-        // Model-level quality fallback does not make another effort's task cost an observation.
+        // Model-level quality fallback does not make another effort's task resources an observation.
         assignedBenchmarks.scoringSources.arena_agent =
           resourceRow?.contender_name === row.contender_name
             ? row
-            : { ...row, cost_per_task_usd: null };
+            : { ...row, cost_per_task_usd: null, output_tokens_per_task: null };
       }
     },
     observation: ({ assignedBenchmarks, lookups, resolveSourceRow }) => {

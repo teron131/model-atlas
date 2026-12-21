@@ -67,6 +67,14 @@ type CatalogTaskMetricColumn =
     type: "number";
   };
 
+/** Every benchmark's columns run score, cost, time, tokens, in the table and in Bars' tabs alike; two sources of one measure keep the catalog's order. */
+const TASK_METRIC_ORDER: Record<CatalogTaskMetricColumn["metric"], number> = {
+  cost: 0,
+  seconds: 1,
+  tokens: 2,
+  output_tokens: 2,
+};
+
 const benchmarkTaskMetricColumns = BENCHMARK_DISPLAY_ORDER.flatMap<CatalogTaskMetricColumn>(
   (benchmark) => [
     ...defineTaskMetricColumns(
@@ -74,21 +82,7 @@ const benchmarkTaskMetricColumns = BENCHMARK_DISPLAY_ORDER.flatMap<CatalogTaskMe
       BENCHMARK_TASK_METRIC_COLUMNS[benchmark as keyof typeof BENCHMARK_TASK_METRIC_COLUMNS] ?? [],
     ),
   ],
-).sort((left, right) =>
-  compareBenchmarkTableColumns(left.benchmarkGroup, right.benchmarkGroup, left.label, right.label),
-);
-
-/** Keep the catalog's display groups while sorting short table headers within each group. */
-function compareBenchmarkTableColumns(
-  left: BenchmarkKey,
-  right: BenchmarkKey,
-  leftLabel: string,
-  rightLabel: string,
-): number {
-  if (benchmarkDisplayGroup(left) !== benchmarkDisplayGroup(right))
-    return compareBenchmarkDisplayKeys(left, right);
-  return leftLabel.localeCompare(rightLabel, "en", { sensitivity: "base" });
-}
+).sort((left, right) => TASK_METRIC_ORDER[left.metric] - TASK_METRIC_ORDER[right.metric]);
 
 export const taskMetricColumns = [
   ...artificialAnalysisTaskMetricColumns,
@@ -199,6 +193,7 @@ export const speedMetricColumns = [
 
 export const resourceMetricColumns = [...costMetricColumns, ...speedMetricColumns];
 
+/** Benchmarks keep the catalog's display groups and sort by their short table header within each. */
 export const benchmarkMetricColumns = BENCHMARK_DISPLAY_ORDER.map((benchmark) => {
   const column = BENCHMARK_COLUMNS[benchmark];
   return {
@@ -212,7 +207,9 @@ export const benchmarkMetricColumns = BENCHMARK_DISPLAY_ORDER.map((benchmark) =>
     format: column.format,
   };
 }).sort((left, right) =>
-  compareBenchmarkTableColumns(left.benchmark, right.benchmark, left.label, right.label),
+  benchmarkDisplayGroup(left.benchmark) === benchmarkDisplayGroup(right.benchmark)
+    ? left.label.localeCompare(right.label, "en", { sensitivity: "base" })
+    : compareBenchmarkDisplayKeys(left.benchmark, right.benchmark),
 );
 
 export type TaskMetricColumn = (typeof taskMetricColumns)[number] & BenchmarkTaskMetricColumnFacet;

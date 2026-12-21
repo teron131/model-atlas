@@ -86,7 +86,7 @@ const MISSING = " has no result";
 const AXIS_LABEL = 44;
 // A panel's caption over its rows, about its title, description, and weights, and the tabs a benchmark's panel adds, for packing panels before they lay out.
 const CAPTION = { height: 100, tabs: 32 };
-// A benchmark panel's tabs in the order they sit, each named for what it reads.
+// A benchmark panel's tabs, each named for what it reads.
 const MEASURES: Record<NonNullable<BarColumn["of"]>["measure"], string> = {
   score: "Score",
   cost: "Cost",
@@ -502,7 +502,6 @@ function panelStacks(
     if (benchmark != null && last?.[0]!.column.of?.benchmark === benchmark) last.push(panel);
     else stacks.push([panel]);
   }
-  for (const stack of stacks) stack.sort((a, b) => measureRank(a) - measureRank(b));
   return stacks.map((stack) => {
     const { column } = stack[0]!;
     const tabs = stack.map((panel) => ({
@@ -528,11 +527,6 @@ function panelStacks(
       }),
     };
   });
-}
-
-/** A panel's place among its benchmark's tabs; a panel of its own reads no benchmark measure. */
-function measureRank({ column }: BarPanelData) {
-  return column.of == null ? 0 : Object.keys(MEASURES).indexOf(column.of.measure);
 }
 
 type PanelStack = ReturnType<typeof panelStacks>[number];

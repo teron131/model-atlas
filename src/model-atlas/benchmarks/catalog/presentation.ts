@@ -626,6 +626,27 @@ export const BENCHMARK_DISPLAY_ORDER: readonly BenchmarkKey[] = BENCHMARK_DISPLA
 );
 
 export const BENCHMARK_TASK_METRIC_COLUMNS = {
+  aa_3d: [
+    {
+      key: "aa3dCost",
+      metric: "cost",
+      direction: "ascending",
+      label: "AA-3D$",
+    },
+    {
+      key: "aa3dSeconds",
+      metric: "seconds",
+      direction: "ascending",
+      label: "AA-3D T",
+      format: "duration",
+    },
+    {
+      key: "aa3dTokens",
+      metric: "tokens",
+      direction: "ascending",
+      label: "AA-3D Tok",
+    },
+  ],
   agents_last_exam: [
     {
       key: "agentsLastExamCost",
@@ -722,6 +743,20 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
           ["Metric", "cost per environment"],
         ],
       },
+    },
+  ],
+  arena_agent: [
+    {
+      key: "arenaAgentCost",
+      metric: "cost",
+      direction: "ascending",
+      label: "Agent$",
+    },
+    {
+      key: "arenaAgentTokens",
+      metric: "output_tokens",
+      direction: "ascending",
+      label: "Agent Tok",
     },
   ],
   automation_bench: [
@@ -1089,6 +1124,22 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       },
     },
     {
+      key: "terminalBenchOfficialSeconds",
+      metric: "seconds",
+      metricSource: "terminal_bench__source_a",
+      direction: "ascending",
+      label: "TB T Off",
+      format: "duration",
+      tooltip: {
+        title: "Terminal-Bench time ↓",
+        body: "Runtime per task attempt; lower is better.",
+        details: [
+          ["Source", "Official"],
+          ["Metric", "time per task attempt"],
+        ],
+      },
+    },
+    {
       key: "terminalBenchOfficialTokens",
       metric: "tokens",
       metricSource: "terminal_bench__source_a",
@@ -1115,22 +1166,6 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
         details: [
           ["Source", "Artificial Analysis"],
           ["Metric", "total tokens per task attempt"],
-        ],
-      },
-    },
-    {
-      key: "terminalBenchOfficialSeconds",
-      metric: "seconds",
-      metricSource: "terminal_bench__source_a",
-      direction: "ascending",
-      label: "TB T Off",
-      format: "duration",
-      tooltip: {
-        title: "Terminal-Bench time ↓",
-        body: "Runtime per task attempt; lower is better.",
-        details: [
-          ["Source", "Official"],
-          ["Metric", "time per task attempt"],
         ],
       },
     },
@@ -1182,32 +1217,18 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       },
     },
     {
-      key: "terminalBenchScienceOfficialTokens",
-      metric: "tokens",
-      metricSource: "terminal_bench_science__source_a",
+      key: "terminalBenchScienceValsSeconds",
+      metric: "seconds",
+      metricSource: "terminal_bench_science__source_b",
       direction: "ascending",
-      label: "TBS Tok Off",
+      label: "TBS T Vals",
+      format: "duration",
       tooltip: {
-        title: "Terminal-Bench-Science total tokens ↓",
-        body: "Total tokens per task attempt; lower is better.",
+        title: "Terminal-Bench-Science time ↓",
+        body: "Runtime per task attempt; lower is better.",
         details: [
-          ["Source", "Official"],
-          ["Metric", "total tokens per task attempt"],
-        ],
-      },
-    },
-    {
-      key: "terminalBenchScienceArtificialAnalysisTokens",
-      metric: "tokens",
-      metricSource: "terminal_bench_science__source_c",
-      direction: "ascending",
-      label: "TBS Tok AA",
-      tooltip: {
-        title: "Terminal-Bench-Science total tokens ↓",
-        body: "Total tokens per task attempt; lower is better.",
-        details: [
-          ["Source", "Artificial Analysis"],
-          ["Metric", "total tokens per task attempt"],
+          ["Source", "Vals"],
+          ["Metric", "time per task attempt"],
         ],
       },
     },
@@ -1227,18 +1248,17 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
       },
     },
     {
-      key: "terminalBenchScienceValsSeconds",
-      metric: "seconds",
-      metricSource: "terminal_bench_science__source_b",
+      key: "terminalBenchScienceOfficialTokens",
+      metric: "tokens",
+      metricSource: "terminal_bench_science__source_a",
       direction: "ascending",
-      label: "TBS T Vals",
-      format: "duration",
+      label: "TBS Tok Off",
       tooltip: {
-        title: "Terminal-Bench-Science time ↓",
-        body: "Runtime per task attempt; lower is better.",
+        title: "Terminal-Bench-Science total tokens ↓",
+        body: "Total tokens per task attempt; lower is better.",
         details: [
-          ["Source", "Vals"],
-          ["Metric", "time per task attempt"],
+          ["Source", "Official"],
+          ["Metric", "total tokens per task attempt"],
         ],
       },
     },
@@ -1253,6 +1273,21 @@ export const BENCHMARK_TASK_METRIC_COLUMNS = {
         body: "Total tokens per task attempt; lower is better.",
         details: [
           ["Source", "Vals"],
+          ["Metric", "total tokens per task attempt"],
+        ],
+      },
+    },
+    {
+      key: "terminalBenchScienceArtificialAnalysisTokens",
+      metric: "tokens",
+      metricSource: "terminal_bench_science__source_c",
+      direction: "ascending",
+      label: "TBS Tok AA",
+      tooltip: {
+        title: "Terminal-Bench-Science total tokens ↓",
+        body: "Total tokens per task attempt; lower is better.",
+        details: [
+          ["Source", "Artificial Analysis"],
           ["Metric", "total tokens per task attempt"],
         ],
       },

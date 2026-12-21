@@ -16,6 +16,7 @@ import {
   asFiniteNumber,
   asNonEmptyString,
   asRecord,
+  type JsonObject,
   mapWithConcurrency,
   nowEpochSeconds,
 } from "../../runtime";
@@ -340,25 +341,7 @@ function resourceRow(
     canonicalReasoningEffort(asRecord(row.effort).slug) ??
     parseArtificialAnalysisReasoningEffort(sourceModelName, fullModelName) ??
     reasoningEffortFromSlug(modelSlug, model);
-  const tokenCounts = asRecord(row.tokenCounts);
   const score = asFiniteNumber(row[page.score_field ?? "score"]);
-  const inputTokensPerTask = perTask(asFiniteNumber(tokenCounts.inputTokens), page.task_run_count);
-  const answerTokensPerTask = perTask(
-    asFiniteNumber(tokenCounts.answerTokens),
-    page.task_run_count,
-  );
-  const reasoningTokensPerTask = perTask(
-    asFiniteNumber(tokenCounts.reasoningTokens),
-    page.task_run_count,
-  );
-  const effectiveOutputTokensPerTask =
-    answerTokensPerTask == null && reasoningTokensPerTask == null
-      ? null
-      : (answerTokensPerTask ?? 0) + (reasoningTokensPerTask ?? 0);
-  const tokensPerTask =
-    inputTokensPerTask == null || effectiveOutputTokensPerTask == null
-      ? null
-      : inputTokensPerTask + effectiveOutputTokensPerTask;
   if (
     modelSlug == null ||
     creatorName == null ||
@@ -379,13 +362,29 @@ function resourceRow(
     reasoning_effort: reasoningEffort,
     score,
     task_run_count: page.task_run_count,
-    cost_per_task_usd: perTask(asFiniteNumber(asRecord(row.evalCost).total), page.task_run_count),
+    ...perTaskResources(row, page.task_run_count),
+  };
+}
+
+/** One evaluation record's amounts per task run: its cost and token totals over `taskRunCount`, and the time that Artificial Analysis already gives per task. */
+export function perTaskResources(row: JsonObject, taskRunCount: number) {
+  const tokenCounts = asRecord(row.tokenCounts);
+  const inputTokens = perTask(asFiniteNumber(tokenCounts.inputTokens), taskRunCount);
+  const answerTokens = perTask(asFiniteNumber(tokenCounts.answerTokens), taskRunCount);
+  const reasoningTokens = perTask(asFiniteNumber(tokenCounts.reasoningTokens), taskRunCount);
+  const outputTokens =
+    answerTokens == null && reasoningTokens == null
+      ? null
+      : (answerTokens ?? 0) + (reasoningTokens ?? 0);
+  return {
+    cost_per_task_usd: perTask(asFiniteNumber(asRecord(row.evalCost).total), taskRunCount),
     seconds_per_task: asFiniteNumber(row.evalTimePerTask),
-    tokens_per_task: tokensPerTask,
-    input_tokens_per_task: inputTokensPerTask,
-    output_tokens_per_task: effectiveOutputTokensPerTask,
-    answer_tokens_per_task: answerTokensPerTask,
-    reasoning_tokens_per_task: reasoningTokensPerTask,
+    tokens_per_task:
+      inputTokens == null || outputTokens == null ? null : inputTokens + outputTokens,
+    input_tokens_per_task: inputTokens,
+    output_tokens_per_task: outputTokens,
+    answer_tokens_per_task: answerTokens,
+    reasoning_tokens_per_task: reasoningTokens,
   };
 }
 

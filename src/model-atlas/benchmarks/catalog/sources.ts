@@ -14,6 +14,7 @@ export const BENCHMARK_STANDARD_SOURCES = {
   aa_3d: {
     group: "artificial_analysis",
     id: "artificial_analysis",
+    roles: ["observation", "resource"],
     loader: {
       kind: "artificial_analysis_3d",
       sourceUrl: "https://artificialanalysis.ai/evaluations/aa-3d",
@@ -558,7 +559,7 @@ export const BENCHMARK_EXTENDED_SOURCES = {
       {
         group: "standalone",
         id: "arena_agent",
-        roles: ["observation"],
+        roles: ["observation", "resource"],
         runtime: { key: "arena_agent", publicRows: true },
       },
     ],

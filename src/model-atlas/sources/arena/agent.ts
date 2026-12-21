@@ -1,25 +1,19 @@
 /**
- * Arena Agent leaderboard results from Arena.
+ * Arena Agent results from Arena's official dataset.
+ * The leaderboard page is not read: it ranks by an index on another scale, so its scores cannot mix with the dataset's Net Improvement.
  *
- * Page source: https://arena.ai/leaderboard/agent
  * Dataset source: https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/viewer/agent/latest
  */
 
-import { normalizeModelToken, parseModelEffort } from "../../identity/normalization";
+import { normalizeModelToken } from "../../identity/normalization";
 import { providerIdentityKey } from "../../identity/provider";
-import { asFiniteNumber, asNonEmptyString, asRecord, nowEpochSeconds } from "../../runtime";
-import { extractNextFlightCorpus, flightObjects } from "../parsing";
-import { fetchSourceText } from "../request-scheduler";
+import { asFiniteNumber, asNonEmptyString, nowEpochSeconds } from "../../runtime";
 import {
   ARENA_AGENT_DATASET_URL,
   arenaBoardNames,
   arenaDatasetIdentity,
   fetchArenaDataset,
 } from "./dataset";
-
-export const ARENA_AGENT_LEADERBOARD_URL = "https://arena.ai/leaderboard/agent";
-
-const ARENA_AGENT_OBJECT_MARKER = '{"arena":{"slug":"agent"';
 
 export type ArenaAgentModelScoreRow = {
   source_url: string;
@@ -31,7 +25,9 @@ export type ArenaAgentModelScoreRow = {
   reasoning_effort: string | null;
   organization: string;
   score: number;
+  /** Median over tasks, like the output tokens; null where Arena publishes none. */
   cost_per_task_usd: number | null;
+  output_tokens_per_task: number | null;
 };
 
 type ArenaAgentPayload = {
@@ -39,85 +35,12 @@ type ArenaAgentPayload = {
   data: ArenaAgentModelScoreRow[];
 };
 
-/** Prefer the live website; fallback rows retain their separate publication date and source URL. */
 export async function getArenaAgentStats(): Promise<ArenaAgentPayload> {
-  try {
-    const data = processArenaAgentPageHtml(await fetchSourceText(ARENA_AGENT_LEADERBOARD_URL));
-    if (data.length === 0) throw new Error("Arena Agent website has no usable rows");
-    return {
-      fetched_at_epoch_seconds: nowEpochSeconds(),
-      data,
-    };
-  } catch {
-    const data = processArenaAgentDatasetRows(await fetchArenaDataset("agent"));
-    return { fetched_at_epoch_seconds: data.length > 0 ? nowEpochSeconds() : null, data };
-  }
+  const data = processArenaAgentDatasetRows(await fetchArenaDataset("agent"));
+  return { fetched_at_epoch_seconds: data.length > 0 ? nowEpochSeconds() : null, data };
 }
 
-/** Rows come from the first agent-board flight object that yields any; task costs stay null because Atlas does not use them. */
-export function processArenaAgentPageHtml(pageHtml: string): ArenaAgentModelScoreRow[] {
-  const corpus = extractNextFlightCorpus(pageHtml);
-  for (const payload of flightObjects(corpus, ARENA_AGENT_OBJECT_MARKER)) {
-    const snapshot = asRecord(payload.snapshot);
-    const rows = Array.isArray(snapshot.rows) ? snapshot.rows : [];
-    const lastUpdated = asNonEmptyString(snapshot.lastUpdated);
-    // The publication date is the date part of an ISO timestamp: 2026-10-03T12:30:00.000Z → 2026-10-03.
-    const observedAt =
-      lastUpdated && /^\d{4}-\d{2}-\d{2}T/.test(lastUpdated) ? lastUpdated.slice(0, 10) : null;
-    const parsedRows = rows.flatMap((row) => {
-      const parsed = arenaAgentRow(row, observedAt);
-      return parsed == null ? [] : [parsed];
-    });
-    if (parsedRows.length > 0) {
-      return parsedRows;
-    }
-  }
-  return [];
-}
-
-function arenaAgentRow(value: unknown, observedAt: string | null): ArenaAgentModelScoreRow | null {
-  const row = asRecord(value);
-  const avgScore = asRecord(row.avgScore);
-  const rank = integerValue(row.rank);
-  const contenderName = asNonEmptyString(row.contenderName);
-  const model = asNonEmptyString(row.model);
-  const organization = asNonEmptyString(row.modelOrganization);
-  const score = asFiniteNumber(avgScore.value);
-  if (
-    rank == null ||
-    contenderName == null ||
-    model == null ||
-    organization == null ||
-    score == null
-  ) {
-    return null;
-  }
-  const { baseModel, reasoningEffort } = parseModelEffort(model);
-  return {
-    source_url: ARENA_AGENT_LEADERBOARD_URL,
-    observed_at: observedAt,
-    rank,
-    contender_name: contenderName,
-    model,
-    base_model: baseModel,
-    reasoning_effort: reasoningEffort,
-    organization,
-    score,
-    cost_per_task_usd: null,
-  };
-}
-
-function integerValue(value: unknown): number | null {
-  const number = nonNegativeNumber(value);
-  return number != null && Number.isInteger(number) ? number : null;
-}
-
-function nonNegativeNumber(value: unknown): number | null {
-  const number = asFiniteNumber(value);
-  return number != null && number >= 0 ? number : null;
-}
-
-/** Dataset labels are explicit fallback identities, never reconstructed website contender IDs. */
+/** A row that lacks a resource column altogether rejects the refresh, so a renamed column cannot quietly drop every cost. */
 export function processArenaAgentDatasetRows(
   values: Record<string, unknown>[],
 ): ArenaAgentModelScoreRow[] {
@@ -129,14 +52,17 @@ export function processArenaAgentDatasetRows(
     const model = asNonEmptyString(value.model_name);
     const organization = asNonEmptyString(value.organization);
     const score = asFiniteNumber(value.score);
-    const rank = integerValue(value.rank);
+    const rank = asFiniteNumber(value.rank);
     const observedAt = asNonEmptyString(value.leaderboard_publish_date);
     if (
       model == null ||
       organization == null ||
       score == null ||
       rank == null ||
+      !Number.isInteger(rank) ||
       rank < 1 ||
+      value.cost_per_task_p50 === undefined ||
+      value.output_tokens_per_task_p50 === undefined ||
       !/^\d{4}-\d{2}-\d{2}$/.test(observedAt ?? "")
     )
       throw new Error("Invalid Arena Agent dataset row");
@@ -155,7 +81,8 @@ export function processArenaAgentDatasetRows(
       reasoning_effort: identity.reasoningEffort,
       organization,
       score,
-      cost_per_task_usd: null,
+      cost_per_task_usd: asFiniteNumber(value.cost_per_task_p50),
+      output_tokens_per_task: asFiniteNumber(value.output_tokens_per_task_p50),
     });
   }
   return rows;

@@ -265,21 +265,27 @@ export type TaskBenchmarkKey = Exclude<BenchmarkKey, (typeof INDEX_BENCHMARK_KEY
 
 type BenchmarkResourceProfile = {
   taskRunCount: number;
+  /** The one benchmark version the count was established for; another version's totals stay undivided and unread. */
+  version?: string;
 };
 
 /** Task runs in one complete suite run: source readers accept resource totals only over exactly this many runs, and per-task resources divide by it. */
 export const BENCHMARK_RESOURCE_PROFILES = {
+  // Artificial Analysis publishes no count: every cost per task its page charts for this version is the published total over 51.
+  aa_3d: { taskRunCount: 51, version: "2" },
   arc_agi_3: { taskRunCount: 55 },
   terminal_bench: { taskRunCount: 330 },
   terminal_bench_science: { taskRunCount: 210 },
 } as const satisfies Partial<Record<BenchmarkKey, BenchmarkResourceProfile>>;
 
 export const BENCHMARK_RESOURCE_POLICIES = {
+  aa_3d: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,
   agents_last_exam: BENCHMARK_PER_TASK_RESOURCE,
   ale_bench: BENCHMARK_PER_TASK_RESOURCE,
   analyst_agent: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,
   arc_agi_2: BENCHMARK_PER_TASK_RESOURCE,
   arc_agi_3: BENCHMARK_PER_TASK_RESOURCE,
+  arena_agent: BENCHMARK_OUTPUT_PER_TASK_RESOURCE,
   automation_bench: BENCHMARK_PER_TASK_RESOURCE,
   biomysterybench: BENCHMARK_PER_TASK_RESOURCE,
   briefcase: ARTIFICIAL_ANALYSIS_OUTPUT_PER_TASK_RESOURCE,
