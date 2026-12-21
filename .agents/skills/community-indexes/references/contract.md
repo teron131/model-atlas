@@ -12,12 +12,12 @@ Research produces qualitative comparisons, never numerical ratings, distances, c
 ## Candidates
 
 `GET /api/community/candidates` returns `{ "as_of": "YYYY-MM-DD", "models": [{ "model_id", "name", "release_date" }], "catalog": [{ "model_id", "name", "release_date" }] }`.
-Candidates are the unadjusted Intelligence top 15 of the current benchmark snapshot, using the highest-scored effort per model and the normal display exclusions, then only releases from the 90 days ending at `as_of` (today, UTC), with no backfill.
+Candidates are the unadjusted Intelligence top 15 of the current benchmark snapshot, using the highest-scored effort per model and the normal display exclusions, limited to models with a known release date no later than `as_of` (today, UTC), with no backfill.
 `catalog` supplies the full snapshot's distinct model identities, including models outside the candidate pool and null release dates when unknown; it contains no scores or ranking history.
-[The research standard](research.md) owns the latest-version decision and its recorded reasons; catalog entries outside `models` provide identity context and never expand eligibility.
-The endpoint and submission writer enforce the top-15 and release-date filters; they do not infer model succession from names.
+[The research standard](research.md) owns the latest-version decision, how much release age counts, and the recorded reasons; catalog entries outside `models` provide identity context and never expand eligibility.
+The endpoint and submission writer enforce only the top 15 and a known, past release date; they infer neither succession from names nor obsolescence from age.
 The research source window remains 60 days.
-A submission is checked against the candidates current when it arrives; if a benchmark refresh or the moving window changed them, the error names the model that no longer qualifies.
+A submission is checked against the candidates current when it arrives; if a benchmark refresh changed them, the error names the model that no longer qualifies.
 Fetch the candidates again just before submitting.
 Remove only the relationships and nickname of a placed model that no longer qualifies and record them in the run log as withdrawn findings; account for a newly qualifying model as omitted because it entered after research.
 Recheck the latest-version decisions against the refreshed catalog and withdraw a placed version if a newly released successor supersedes it.

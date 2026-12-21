@@ -2,7 +2,7 @@
 
 Complete one shared research run and return two judgments expressed as separate graphs of compatible inequalities, plus the structured ranking defined in [the contract](contract.md).
 TMB judges overall practical capability, including design; Slop judges the quality of delivered websites, interfaces, and code-generated 2D or 3D visual work.
-Subagents run the searches, source reading, and stage summaries as the skill assigns; a subagent running one search unit follows the evidence rules here and stops at its summary.
+Search units find and read the sources as the skill assigns; a unit follows the source rules here, reports what people said, and stops at its notes.
 The main researcher owns the draft, both final judgments, and the final check; do not delegate a second opinion, combine separately generated rankings, or leave the judgment to another editor.
 Start from the candidate response returned by `GET /api/community/candidates`, fetching it unless the run supplies one.
 Update the published baseline described below; do not read Atlas scores, unpublished drafts or reports, or an expected answer.
@@ -14,8 +14,10 @@ Before comparative research, retain only the latest released version within each
 Use the response's full `catalog` to check for successors even outside `models`; an outside model can supersede a candidate but cannot become a candidate, and omitted versions are not backfilled.
 Resolve succession from model identity and release evidence, keeping distinct capability tiers, parameter sizes, and product variants separate.
 Renamed models require evidence that one replaces the other; different codenames and later release dates alone do not establish succession.
-Only a successor released by `as_of` can exclude a candidate; verify ambiguous identities or record an unresolved omission.
-Record every excluded candidate, its successor, and the reason in the report and ranking log; a superseded version is omitted from both indexes.
+Only a successor released by `as_of` can supersede a candidate; verify ambiguous identities or record an unresolved omission.
+Release age is guidance, not a limit: most models older than about 90 days have been replaced, so check those for a successor with extra care.
+Keep an older model that is still the latest in its tier while people still weigh it against current models, and exclude it as outdated only when they no longer do.
+Record every excluded candidate, its successor if it has one, and the reason in the report and ranking log; an excluded model is omitted from both indexes.
 The evidence requirements below apply to every retained candidate.
 
 ## Update the baseline
@@ -23,7 +25,7 @@ The evidence requirements below apply to every retained candidate.
 The baseline is the published ranking from `GET /api/community/rankings/current`: its two graphs and the reasons its log gives for each relationship.
 It is the standing judgment, so this run extends and corrects it rather than rebuilding the field; with no baseline, every retained candidate is new.
 
-- Remove every model that is not a retained candidate, whether superseded, out of the pool, or past the release window; a successor starts unplaced and never inherits its predecessor's relationships.
+- Remove every model that is not a retained candidate, whether superseded, outdated, or out of the pool; a successor starts unplaced and never inherits its predecessor's relationships.
 - Reopen comparisons that the baseline implied only through a removed model, such as A versus C after B leaves `A > B > C`.
 - A retained candidate with no relationship left in an index's baseline graph, whether it was never placed or every edge ran through a removed model, is new to that index and receives full research.
 - A retained baseline relationship stands unless sources published after the baseline's `ranked_at` contradict it; revise it only with that newer evidence.
@@ -82,35 +84,66 @@ Do not claim to have visually inspected an output from its transcript alone.
 
 Use YouTube, Reddit, and X only: video passages and creators' experiences on YouTube, posts, comments, and replies on Reddit, and posts on X; YouTube comment sections are not read.
 Web search may discover these sources, but other pages are not evidence, because many merely restate benchmark results such as Artificial Analysis; benchmark or leaderboard rankings are not evidence either, and a leaderboard conclusion repeated in a video or post remains a leaderboard conclusion.
-On X, posts that restate benchmarks, announce launches, or list prompts and resources are excluded for the same reason.
+Posts that restate benchmarks, announce launches, or list prompts and resources are excluded for the same reason.
 Retain only sources published in the 60 days ending at the supplied `as_of` date; verify and record original publication dates, and exclude older parent threads and videos together with their newer replies.
 
 Give deliberate attention to these verified channels, inspecting their uploads through the source window and their later follow-ups as well as launch reviews:
 
 - Theo – t3.gg: `@theo`, channel `UCbRP3c757lWg9M-U7TyEkXA`.
 - Arena: `@ArenaAIOfficial`, channel `UCKHVXTuahhhZFhhu_SfTyWA`; its discussions are eligible, its leaderboard scores are not, and the unrelated `@AI-ARENA-YT` is not this source.
+- AI Search: `@theAIsearch`, channel `UCIgnGlGkVRhd4qNFcEwLL4A`; each of its reviews covers one new model and repeats many of the same tests, so the comparison comes from reading several of them.
+
+For a channel that reviews one model at a time, read its review of each model being compared and set the same test side by side, reporting what the creator said about each result.
+Its older review of a model still in the field may serve as the other side, even from before the source window.
+Weigh such a comparison below one made within a single video, since the prompts, settings, and the creator's standards can change between reviews, and never read a test that only one review ran as a win or a tie.
 
 Deprioritize Bijan Bowen and superficial launch-demo coverage.
 These are soft attention preferences, not an exclusive list, weights, or an instruction to agree with a creator; detailed firsthand Reddit experiences can outweigh a polished review.
 Repeated posts, videos, quotes, or agreement about the same person's experience are not independent support.
 
-Search Reddit and X and read Reddit threads with [the scrape script](../scripts/scrape.mjs), run from the repository root in any harness.
-It reads `SCRAPECREATORS_API_KEY`, which is exported only in `~/.zshrc` and so missing from non-interactive shells; load it in the same command, without printing it:
+Read Reddit through Codex on GPT-6.1 Terra, which finds and opens threads with its web search:
 
 ```bash
-eval "$(grep -E '^export SCRAPECREATORS_API_KEY=' ~/.zshrc)"
-node --use-env-proxy .agents/skills/community-indexes/scripts/scrape.mjs reddit-search "<query>" --since <first day of the window> > <output>.json
-node --use-env-proxy .agents/skills/community-indexes/scripts/scrape.mjs reddit-thread <thread-url> > <output>.json
-node --use-env-proxy .agents/skills/community-indexes/scripts/scrape.mjs x-search "<model> vs <model>" --since <first day of the window> > <output>.json
+codex exec -m gpt-6.1-terra -c 'model_reasoning_effort="medium"' -c 'web_search="live"' -s read-only --skip-git-repo-check -C <unit's source folder> --color never -o <notes file> - < <brief file>
 ```
 
-`reddit-search` returns dated posts inside the window with their text, score, and comment count, and `reddit-thread` returns the post with its comments and replies flattened, each with its depth, author, date, and score.
-`x-search` returns dated posts with their full text, likes, reply count, and any quoted post, but never reply text.
-Search X only with comparisons such as `<model> vs <model>`: topic searches such as `<model> frontend` return mostly resource lists and launch posts.
-Each request costs one Scrape Creators credit and returns in seconds, with no rate limit to pace around; `--pages` bounds a call's cost, `requests` in each output records it, and `more` in a thread's output says comments remain beyond the pages read.
-Keep each output file as the source's access record.
+Run it outside a command sandbox, with absolute paths and at most three at once; a run takes about four minutes and writes its notes to the `-o` file.
+Codex sees only its prompt, so fill in this one and save it as the brief file:
+
+```markdown
+Read Reddit with your web search and report what people say about the models below.
+Edit no file and read nothing in this repository.
+Reddit pages often fail to open: try www.reddit.com, then old.reddit.com, then the thread's link with `.json` added, then the search result's text.
+
+<the rules and example from Notes in SKILL.md>
+
+Models: <each name with its release date and shorthand>
+Dates: <first day> to <as_of>, except <models or pairs with another first day>
+Leave out benchmark and leaderboard results, launch news, resource lists, arguments about price, speed, or usage limits, and claims that a model was nerfed.
+
+Read these threads: <[title](full link), one per line, or none>
+Then search for: <comparisons and kinds of work, one per line>
+
+Stop when new threads only repeat what you have, after about ten minutes.
+```
+
+Access varies between runs on the same links, so run a brief once more when its notes say that threads it needed stayed closed.
 For YouTube, use the `youtube` toolkit CLI: `youtube search` finds videos, `youtube channel` lists a channel's uploads, and `youtube video <id> --transcript --timestamps` fetches captions.
 It archives each request in its working directory, so run it from the unit's source folder, and pass `youtube video` the full watch URL, since a bare id starting with `-` parses as an option.
+Never filter or sort by date (`--days`, `--uploaded-after`, `--uploaded-before`, `--sort recency`): the toolkit then looks up every result, and YouTube refuses the machine for hours.
+Fetch one video at a time and check its date on the transcript's `Published:` line.
+
+Find X posts with your own web search limited to `x.com`, by a domain filter or `site:x.com`, and not through Codex.
+Search by comparison, such as `<model> vs <model>`, adding a kind of work where the results are thin: topic searches return mostly launch posts and resource lists.
+The search cuts long posts short, so open every post you use through FxTwitter, a free copy of public posts, with the number at the end of its link:
+
+```bash
+curl -sS --fail --max-time 20 https://api.fxtwitter.com/status/<post id>
+```
+
+`tweet.text` holds the whole post, `tweet.created_at` its date, and `tweet.quote` any post it quotes; replies are only counted.
+FxTwitter cannot be searched, but `https://api.fxtwitter.com/2/profile/<username>/statuses` lists an author's recent posts, for what they said later.
+If it stops working, use only posts that the search shows whole, and say so in the notes.
 
 ## Searching
 
@@ -130,7 +163,7 @@ Open promising discussions rather than stopping at search excerpts, and read sub
 Preserve the difference between a general judgment and an account of one unusual task, and the reported exposure: a few chats, repeated tasks in one project, and sustained use across projects are different kinds of experience.
 Preserve the scope of each claim: comparable results, sufficient capability for someone's work, better value, and greater overall capability are different assessments.
 A remark about a model the source did not test or show in that comparison is recollection, not a direct comparison; weigh it as that person's general impression.
-Mark each passage as a direct comparison, an account of one model, or an impression; for a comparison, record its tasks and whether the prompts were the same and the grading blind.
+In judging, separate direct comparisons from accounts of one model and from impressions; for a comparison, weigh its tasks and whether the prompts were the same and the grading blind.
 Treat several posts or videos from one person as an evolving view when the versions, question, and context are comparable, and keep both scopes when they are not; recency alone does not let a narrow assessment replace a broader one or one person's opinion supersede others'.
 Record relevant effort, harness, help supplied, and corrections without inventing explanations for inconvenient outcomes, and label private outcomes as reported.
 Prefer assessments grounded in meaningful use, including research, analysis, technical documents, and difficult work beyond coding, and state when coverage is developer-heavy or concentrated in a few people's projects.
@@ -198,7 +231,7 @@ If access prevents a supportable result, report the missing evidence rather than
 Write the ranking JSON from [the contract](contract.md) with the actual UTC completion `ranked_at` to the second, ending in `Z`.
 Put the TMB chains in `indexes.tmb` and the Slop chains in `indexes.slop`; both arrays share the same `ranked_at`.
 Give every placed model a nickname under `nicknames`, following the contract's naming rule.
-Keep in the log the baseline's `ranked_at`, the shared candidate list and `as_of`, the `prompt_version`, the queries and discovery paths, the Scrape Creators credits spent as the sum of the outputs' `requests`, and the dated passages behind consequential claims.
+Keep in the log the baseline's `ranked_at`, the shared candidate list and `as_of`, the `prompt_version`, the queries and discovery paths, and the dated passages behind consequential claims.
 For each index separately, record each relationship's reasons and sources marked as direct comparison or synthesis, consequential unresolved comparisons, reasons for omitted candidates, and material disagreements.
 When one index has no supported relationship, return an empty array with the evidence gap; when both are unsupported, report the gap without publication.
 In a rehearsal, save the report and JSON locally and stop; a configured publishing run follows the skill's Publish stage and verifies the read-back.

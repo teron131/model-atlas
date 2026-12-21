@@ -61,12 +61,12 @@ function chain(entries: [relation: string | null, id: string][]) {
   })) as CommunityRanking["indexes"]["tmb"][number];
 }
 
-// Top fifteen by Intelligence, then releases in the 90 days ending 2026-10-19 (after 2026-07-21), sorted by id.
+// Top fifteen by Intelligence whatever their age, sorted by id; "j" is over four months old.
 const field = [
   model("k", 99, "2026-10-01"),
   model("j", 98, "2026-06-01"),
   ...["a", "b", "c", "d", "e", "f", "g", "h", "i", "l", "m", "n", "o"].map((id, index) =>
-    model(id, 90 - index, index === 3 ? "2026-07-21" : "2026-09-15"),
+    model(id, 90 - index, "2026-09-15"),
   ),
   model("late", 50, "2026-10-10"),
 ];
@@ -74,7 +74,7 @@ assert.deepEqual(
   communityCandidates(minimalModelAtlasPayload({ fetchedAt: 1, models: field }), "2026-10-19").map(
     (entry) => entry.model_id,
   ),
-  ["a", "b", "c", "e", "f", "g", "h", "i", "k", "l", "m", "n", "o"],
+  ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o"],
 );
 
 const versionNames = [
@@ -722,7 +722,7 @@ try {
     ...dualPayload,
     models: dualPayload.models.map((entry) => ({
       ...entry,
-      release_date: entry.id === "unranked" ? "2020-01-01" : submitted.ranked_at.slice(0, 10),
+      release_date: entry.id === "unranked" ? null : submitted.ranked_at.slice(0, 10),
     })),
   };
   const compressed = gzipSync(JSON.stringify(payload));
@@ -794,7 +794,7 @@ try {
       candidateBody.catalog.map((entry: { model_id: string }) => entry.model_id),
       ["a", "b", "c", "unranked"],
     );
-    assert.equal(candidateBody.catalog[3].release_date, "2020-01-01");
+    assert.equal(candidateBody.catalog[3].release_date, null);
     for (const entry of candidateBody.catalog) {
       assert.deepEqual(Object.keys(entry).sort(), ["model_id", "name", "release_date"]);
     }

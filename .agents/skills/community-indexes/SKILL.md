@@ -1,6 +1,6 @@
 ---
 name: community-indexes
-description: "Run or integrate the shared TMB and Slop Index research for Model Atlas: fetch candidates and the last published graphs, research Reddit, YouTube, and X through subagents in staged passes tracked on a coverage grid, update the judgments of overall practical capability and visual output quality, and publish both graphs with a verified receipt."
+description: "Run or integrate the shared TMB and Slop Index research for Model Atlas: fetch candidates and the last published graphs, research Reddit through Codex and YouTube and X through subagents in staged passes tracked on a coverage grid, update the judgments of overall practical capability and visual output quality, and publish both graphs with a verified receipt."
 ---
 
 # Community Indexes
@@ -14,42 +14,55 @@ The run is complete when every cell of its coverage grid has a verdict, not when
 ## Setup
 
 Any agent harness can run the research.
-Reddit and X come through [the scrape script](scripts/scrape.mjs), which calls the Scrape Creators API, and YouTube through the YouTube toolkit, as [the research standard](references/research.md) describes.
-The main researcher runs the searching through subagents, as [Subagents](#subagents) assigns, and keeps the scope, the draft, the final judgment, and the coverage verdicts, so raw search output never fills its context and its reasoning remains inspectable.
+Reddit is read through Codex on GPT-6.1 Terra, YouTube through the YouTube toolkit, and X through web search and FxTwitter, as [the research standard](references/research.md) describes.
+The main researcher hands the searching to units, as [Search units](#search-units) assigns, and keeps the scope, the draft, the final judgment, and the coverage verdicts, so raw search output never fills its context and its reasoning remains inspectable.
 
 Read [the research standard](references/research.md) before searching, since its evidence and judgment rules define what each stage looks for, and [the contract](references/contract.md) before writing or submitting the ranking.
-Keep the run's files in `.cache/community-research/<as_of>/`, verified Git-ignored: the candidate response, source archives and scrape script outputs, the stage summaries, the coverage grid, the report, and the ranking JSON.
+Keep the run's files in `.cache/community-research/<as_of>/`, verified Git-ignored: the candidate response, source archives, the units' notes, the coverage grid, the report, and the ranking JSON.
 Record `prompt_version` in the run log as `community-research-` followed by one SHA-256 over this file and the research standard, concatenated in that order.
 
 ## Stages
 
 1. **Scope:** fetch `GET /api/community/candidates` and the baseline from `GET /api/community/rankings/current`, resolve latest versions, and update the baseline by the research standard's rules: remove models that are no longer retained candidates, reopen comparisons that ran only through them, and mark which models are new to each index. This opens the grid's rows.
-2. **Field search:** split the retained models into three groups of equal workload, counting a model new to either index as 2 and any other as 1, and mix providers within each group. For each group, a Reddit and a YouTube subagent search its models against the whole field: general use, visual work, and the comparisons people make with other candidates, so every cross-group pair is searched from both sides and no search runs per pair; one X subagent searches all the models, only by comparison and each pair once. In an index where a model holds baseline relationships, search only sources since the baseline's `ranked_at`, which mainly check those relationships, except a comparison the baseline left open, which is searched directly in the full window.
-3. **Draft:** judge both graphs from the stage 2 summaries, starting from the retained baseline relationships.
+2. **Field search:** split the retained models into three groups of equal workload, counting a model new to either index as 2 and any other as 1, and mix providers within each group. For each group, a Reddit and a YouTube unit search its models against the whole field: general use, visual work, and the comparisons people make with other candidates, so every cross-group pair is searched from both sides and no search runs per pair; one X unit searches all the models, only by comparison and each pair once. In an index where a model holds baseline relationships, search only sources since the baseline's `ranked_at`, which mainly check those relationships, except a comparison the baseline left open, which is searched directly in the full window.
+3. **Draft:** judge both graphs from the stage 2 notes, starting from the retained baseline relationships.
 4. **Targeted pairs:** list the open comparisons that matter, namely each new model against its neighbors in the draft, comparisons reopened in Scope, and any relationship the draft would revise; a comparison the baseline left open joins them only when stage 2 found new evidence on it, and otherwise closes on stage 2's searches. One unit per lane searches the list directly, including the models' common shorthand; split a list too long for one unit into up to three groups.
-5. **Judge and report:** settle both graphs on top of every stage summary, opening the underlying sources only where summaries disagree or a consequential relationship rests on one source, then write the report and ranking JSON by the research standard and the contract.
+5. **Judge and report:** settle both graphs from every unit's notes, opening the source itself where a consequential relationship rests on it alone, then write the report and ranking JSON by the research standard and the contract.
 6. **Publish:** a configured publishing run fetches the candidates again, submits with `pnpm community:submit`, and verifies the read-back as [the contract](references/contract.md) describes; a rehearsal stops after the local report and ranking and never turns a trial into a published ranking.
 
-## Stage summaries
+## Notes
 
-Every search unit in stages 2 and 4 ends with a written summary, so the judgment rests on complete conclusions rather than on whatever a long session still holds in context.
-A summary covers its unit's own sources:
+Every search unit in stages 2 and 4 ends with written notes of what people said, and nothing about what it adds up to.
+The main researcher does all the judging, and a unit that ranks or labels its sources hides the wording that judgment needs.
 
-- for each comparison the unit found, per index: the lean (`A > B`, `A ≥ B`, `A = B`, a split by type of work, or no evidence) with the one or two strongest passages on each side, their sources, and the use behind them, leading with direct comparisons (the same work run on both models) and marking impressions as such;
-- for each model it covered, the recurring impressions in a few sentences;
-- what it searched for without finding, and what it could not reach.
+For each thread, video, or post, give its link, title, and date, then what each person said about the models:
 
-Keep a summary within about 1,500 words, so the judgment can read every summary whole.
-A summary's lean weighs only its own sources, so it is a lead for the judgment, not a placement; the judgment reconciles leans across summaries by the research standard.
+- Keep their own words closely, with which models they ran, on what work, at what settings, which result they preferred, and how strongly they put it.
+- Name the author and date, with a comment link or video timestamp, and include everyone who says how a model did for them, however briefly, above all those who disagree.
+- Clean lightly: fix typos and caption errors, cut filler and anything not about the models, and spell out a model's name where shorthand could confuse.
+- Never change a claim, how strongly it is put, or a number.
+- Add no winner, lean, category, or remark on the evidence, and do not list what a person left out.
+- Leave out what the research standard excludes, such as benchmark restatements and arguments about price, speed, or limits.
 
-## Subagents
+```markdown
+### [TITLE](LINK) · r/SUBREDDIT · DATE
 
-Each search unit is one subagent in one lane: in stage 2, Reddit and YouTube take one per group and X takes one, so the stage runs seven, and in stage 4 each lane takes one unless its list is split.
-X takes one because its search returns posts without replies, so units searching the same pairs mostly repeat each other.
-YouTube searches run at once compete for the toolkit's lookup slots, so search the whole field once before the units need it: during Scope, run one `youtube search` from `sources/youtube/`, where its output stays, with the field's names and comparisons as separate query arguments and `--uploaded-after` at the earliest date the stage may use.
+- AUTHOR (DATE, [comment](LINK)): Gave MODEL A and MODEL B the same game brief at medium effort. "B made a fairly good first pass. A was considerably worse overall, though more accurate in some mechanical details."
+- AUTHOR (DATE): Disagrees: "..."
+```
+
+End with the searches run and anything that could not be opened.
+Keep the notes within about 2,500 words, so the judgment can read all of them whole.
+
+## Search units
+
+Each search unit covers one lane: in stage 2, Reddit and YouTube take one per group and X takes one, so the stage runs seven, and in stage 4 each lane takes one unless its list is split.
+A Reddit unit is one Codex run on GPT-6.1 Terra, and a YouTube or X unit is one subagent, all run as [the research standard](references/research.md#sources-and-window) describes.
+YouTube searches run at once compete for the toolkit's lookup slots, so search the whole field once before the units need it: during Scope, run one `youtube search` from `sources/youtube/`, where its output stays, with the field's names and comparisons as separate query arguments.
 A YouTube unit takes the list's entries that name its models, one naming models of several groups going to the lowest-numbered group and one naming none to group 1, and runs further searches, one at a time, for what the list misses.
-Each unit writes its summary to `stage-<n>/<lane>-<group>.md` in the run folder and keeps its outputs in `sources/<lane>-<group>/`, both without the group where a lane has one unit, leaves nothing else in the run folder, and returns only its summary path and leans, never raw search output.
-Brief each with its lane, its models or comparisons, the candidate list with `as_of`, the source window, the baseline relationships its models bear on, the summary format above, and an expected size of about ten minutes, and have it read [the research standard](references/research.md) before searching.
+Each unit's notes go to `stage-<n>/<lane>-<group>.md` in the run folder and its other outputs to `sources/<lane>-<group>/`, both without the group where a lane has one unit; it leaves nothing else in the run folder and returns only its notes' path.
+Brief each with its lane, its models or comparisons, the candidate list with `as_of`, the source window for each, the notes format above, and an expected size of about ten minutes.
+Have a YouTube or X unit read [the research standard](references/research.md) before searching, and fill in the prompt there for a Reddit unit.
 Launch a stage's units together: the slowest one sets the stage's length, so their expected size, not a source quota, keeps the run near half an hour.
 
 ## Coverage
@@ -61,7 +74,7 @@ Keep the grid in `coverage.md` in the run folder as two tables:
 
 Close every cell as one of:
 
-- **Covered:** the stage summaries' conclusion for that cell.
+- **Covered:** what the notes show for that cell.
 - **Thin:** too little found after searching the ordinary names, their shorthand, and a direct comparison, with the queries tried.
 - **Placed:** the model's relationships in that index, each marked as kept from the baseline, new, or revised with the newer evidence.
 - **Omitted:** why no comparative placement is supportable after the targeted search.
@@ -85,4 +98,3 @@ Stop when every cell is closed; do not set source quotas or repeat exhausted sea
 
 - [The research standard](references/research.md) owns latest-version and baseline rules, the source window and preferences, evidence standards, both judgments, and the report and log.
 - [The contract](references/contract.md) owns the candidate and ranking APIs, the numerical boundary, submission and publication, and server configuration.
-- [The scrape script](scripts/scrape.mjs) owns Reddit and X search and Reddit thread reading.

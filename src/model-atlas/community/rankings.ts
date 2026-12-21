@@ -19,7 +19,6 @@ import {
 
 const CHAIN_RELATIONS = ["=", "≥", ">", "≫"] as const;
 const CANDIDATE_POOL_SIZE = 15;
-const CANDIDATE_RELEASE_DAYS = 90;
 const PULL = 0.5;
 const MAX_MOVE_POINTS = 5;
 const NICKNAME_MAX_LENGTH = 12;
@@ -43,21 +42,15 @@ export function isValidRankedAt(value: string): boolean {
   return RANKED_AT_PATTERN.test(value) && !Number.isNaN(Date.parse(value));
 }
 
-/** Sorted by id so the list does not reveal benchmark order. */
+/** Sorted by id so the list does not reveal benchmark order. Release age is left to the research standard, since a leading model can outlast any fixed window. */
 export function communityCandidates(
   payload: ModelAtlasPayload,
   asOf: string,
 ): CommunityCandidate[] {
-  const releaseCutoff = shiftDays(asOf, -CANDIDATE_RELEASE_DAYS);
   return [...defaultRows(payload).values()]
     .sort((left, right) => right.scores.intelligence_score - left.scores.intelligence_score)
     .slice(0, CANDIDATE_POOL_SIZE)
-    .filter(
-      (model) =>
-        model.release_date != null &&
-        model.release_date > releaseCutoff &&
-        model.release_date <= asOf,
-    )
+    .filter((model) => model.release_date != null && model.release_date <= asOf)
     .map((model) => ({
       model_id: model.id!,
       name: model.name ?? model.id!,
@@ -401,7 +394,7 @@ function indexTooltip(
       ["Source", "Reddit, YouTube, and X users' experiences"],
       [
         "Candidates",
-        `Intelligence top ${CANDIDATE_POOL_SIZE}, released within ${CANDIDATE_RELEASE_DAYS} days; research omits superseded versions`,
+        `Intelligence top ${CANDIDATE_POOL_SIZE}; research omits superseded and outdated models`,
       ],
       [
         "Intelligence",
@@ -428,10 +421,4 @@ function indexTooltip(
       ),
     },
   };
-}
-
-function shiftDays(isoDate: string, days: number) {
-  const date = new Date(`${isoDate}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
 }
