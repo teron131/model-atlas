@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { easeOut } from "../../../../src/model-atlas/math-utils";
 import { type TimelinePoint, timelineScoreDomain } from "./chart-data";
 
 // The reveal crosses the window in this long, holding briefly on each new record, then the camera settles back to the window.
@@ -216,10 +217,6 @@ export function useReplay() {
 /** How far a model reached `age` ago has settled into its mark, from 0 to 1. */
 export function arrival(age: number | null) {
   return age == null ? 1 : easeOut(age / ARRIVAL_MS);
-}
-
-export function easeOut(progress: number) {
-  return 1 - (1 - Math.min(1, Math.max(0, progress))) ** 3;
 }
 
 function easeInOut(progress: number) {

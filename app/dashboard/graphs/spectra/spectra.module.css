@@ -15,9 +15,11 @@
   font: 500 10.5px var(--font-sans);
 }
 
+/* A phone's plot scrolls from the page's right gutter, while the overview over it ends with the panel's text. */
 .overview {
   display: flex;
   align-items: center;
+  margin-right: var(--plot-overhang, 0px);
 }
 
 .domainRange {
@@ -165,10 +167,8 @@
 }
 
 .support {
-  width: min(100%, var(--chart-max-width, 1120px));
-  margin: 6px auto 0;
-  color: var(--muted);
-  font: 500 var(--type-caption-size) / 1.5 var(--font-mono);
+  width: 100%;
+  margin: 6px 0 0;
 }
 
 :global(html[data-model-atlas-theme="light"]) .trace {

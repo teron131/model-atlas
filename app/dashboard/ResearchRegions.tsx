@@ -17,6 +17,8 @@ import { clamp01 } from "../../src/model-atlas/math-utils";
 import { CaptureButton } from "./capture/CaptureButton";
 import { ARTIFACT_WIDTH } from "./capture/png";
 import { CopyDashboardLink } from "./CopyDashboardLink";
+import { SectionReading } from "./graphs/ChartReadout";
+import { crossfade } from "./graphs/GraphToggle";
 import { redrawPlotsForCapture } from "./graphs/use-chart-layout";
 import {
   isStackedRegion,
@@ -51,7 +53,7 @@ const JOURNEY_INSET = 13;
 export function ResearchRail({ children }: { children: ReactNode }) {
   const railRef = useRef<HTMLElement>(null);
   const indexRef = useRef<HTMLElement>(null);
-  const [currentRegion, placeAgain] = useCurrentResearchRegion(indexRef);
+  const [currentRegion, placeAgain] = useCurrentResearchRegion(railRef, indexRef);
 
   useLayoutEffect(() => {
     const rail = railRef.current;
@@ -152,21 +154,38 @@ function RegionLink({
         target?.scrollIntoView({ block: "start" });
       }}
     >
-      {isStackedRegion(id) ? <ChartNames id={id} /> : researchRegionLabel(id)}
+      {isStackedRegion(id) ? (
+        <ChartNames id={id} mark={rail && <ChartDots id={id} />} />
+      ) : (
+        researchRegionLabel(id)
+      )}
       {rail == null && <ArrowDown aria-hidden="true" size={14} />}
     </a>
   );
 }
 
-/** Reserve the longest chart name's width so switching charts never moves the other destinations. */
-function ChartNames({ id }: { id: StackedRegionId }) {
+/** Reserve the longest chart name's width so switching charts never moves the other destinations. A `mark` stands against the shown name. */
+function ChartNames({ id, mark }: { id: StackedRegionId; mark?: ReactNode }) {
   const { charts, chosen } = useRegionChart(id);
   return (
     <span className="chart-names">
       {charts.map((chart) => (
         <span key={chart.key} data-shown={chart.key === chosen}>
           {chart.label}
+          {chart.key === chosen && mark}
         </span>
+      ))}
+    </span>
+  );
+}
+
+/** One dot per chart in the order of the names beside the region's title, the shown chart's lit, so the rail says that more charts wait there. */
+function ChartDots({ id }: { id: StackedRegionId }) {
+  const { charts, chosen } = useRegionChart(id);
+  return (
+    <span className={styles.charts} aria-hidden="true">
+      {charts.map((chart) => (
+        <i key={chart.key} data-shown={chart.key === chosen} />
       ))}
     </span>
   );
@@ -198,9 +217,11 @@ function ChartIndex({ id }: { id: StackedRegionId }) {
           aria-pressed={chart.key === chosen}
           onClick={() => {
             if (chart.key === chosen) return;
-            pressedIndex = id;
-            holdDashboardPosition();
-            choose(chart.key);
+            crossfade(() => {
+              pressedIndex = id;
+              holdDashboardPosition();
+              choose(chart.key);
+            });
           }}
         >
           {chart.label}
@@ -248,6 +269,7 @@ export function ResearchRegion({
   children: ReactNode;
 }) {
   const regionRef = useRef<HTMLElement>(null);
+  const [reading, setReading] = useState<HTMLElement | null>(null);
   const titleId = `${id}-title`;
   const section = useRegionSection(id);
   return (
@@ -266,6 +288,7 @@ export function ResearchRegion({
           {isStackedRegion(id) ? <ChartNames id={id} /> : researchRegionLabel(id)}
         </h2>
         {isStackedRegion(id) && <ChartIndex id={id} />}
+        <div ref={setReading} className="dashboard-section-reading" />
         <div className="dashboard-section-actions" data-capture-exclude>
           {"action" in capture ? (
             capture.action
@@ -281,7 +304,9 @@ export function ResearchRegion({
           <CopyDashboardLink section={section} />
         </div>
       </header>
-      <div className={plane == null ? "research-plane" : `research-plane ${plane}`}>{children}</div>
+      <SectionReading value={reading}>
+        <div className={plane}>{children}</div>
+      </SectionReading>
     </section>
   );
 }
@@ -289,10 +314,13 @@ export function ResearchRegion({
 /**
  * Align deep links once the regions are on the page and report the region entering the upper viewport band.
  *
- * The same scroll frame moves the rail's journey star between the region links, written as CSS variables so scrolling never re-renders the rail.
+ * The same scroll frame moves the rail's journey star between the region links and marks the rail once it is pinned, written as CSS variables and an attribute so scrolling never re-renders the rail.
  * The returned callback places the journey again after a change that moves the links or the regions without a scroll.
  */
-function useCurrentResearchRegion(indexRef: RefObject<HTMLElement | null>) {
+function useCurrentResearchRegion(
+  railRef: RefObject<HTMLElement | null>,
+  indexRef: RefObject<HTMLElement | null>,
+) {
   const [currentRegion, setCurrentRegion] = useState<ResearchRegionId | null>(null);
   const scheduleRef = useRef<(() => void) | null>(null);
 
@@ -321,6 +349,8 @@ function useCurrentResearchRegion(indexRef: RefObject<HTMLElement | null>) {
         Math.abs(current.top - parseFloat(getComputedStyle(current.element).scrollMarginTop)) <= 1
           ? current.id
           : undefined;
+      const rail = railRef.current;
+      rail?.toggleAttribute("data-pinned", rail.getBoundingClientRect().top <= 0);
       setCurrentRegion(current?.id ?? null);
       placeJourney(indexRef.current, regions, offsets, reached, remaining);
     };
@@ -370,7 +400,7 @@ function useCurrentResearchRegion(indexRef: RefObject<HTMLElement | null>) {
       window.removeEventListener("resize", resize);
       window.removeEventListener("scroll", scheduleUpdate);
     };
-  }, [indexRef]);
+  }, [railRef, indexRef]);
 
   const placeAgain = useCallback(() => scheduleRef.current?.(), []);
   return [currentRegion, placeAgain] as const;

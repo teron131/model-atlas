@@ -127,16 +127,21 @@ const fiveModels = Array.from({ length: 5 }, (_, model) => ({
   coverage: 1,
   releaseDate: "2025-01-01",
 }));
-const labRanking = leadingLabs([
-  ...labPoints,
-  ...fiveModels,
-  { ...labPoints[0]!, id: "unsupported", score: 999, coverage: 0.1 },
-]);
+const allReleased = Date.parse("2025-01-06");
+const labRanking = leadingLabs(
+  [...labPoints, ...fiveModels, { ...labPoints[0]!, id: "unsupported", score: 999, coverage: 0.1 }],
+  allReleased,
+);
 assert.equal(labRanking.length, 10);
 assert.equal(labRanking[0]!.provider, "lab-11");
 assert.ok(labRanking.every((lab) => lab.provider !== "small"));
 assert.equal(
-  leadingLabs([...fiveModels, fiveModels[0]!]).length,
+  leadingLabs([...fiveModels, fiveModels[0]!], allReleased).length,
   0,
   "Duplicate rows must not pass the strict model-count threshold",
+);
+assert.equal(
+  leadingLabs(labPoints, Date.parse("2025-01-02"))[0]!.records.at(-1)!.score,
+  112,
+  "An earlier end ranks labs by the models they had released by then",
 );

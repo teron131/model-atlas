@@ -2,6 +2,7 @@
 
 import { scaleLinear, scaleUtc } from "d3-scale";
 
+import { clamp, easeOut } from "../../../../src/model-atlas/math-utils";
 import { providerChartColor } from "../../shared/provider-theme";
 import type { ChartFindState } from "../ChartFind";
 import {
@@ -14,18 +15,17 @@ import {
   type PointLabelSize,
 } from "../plot/label-placement";
 import {
-  horizonRim,
-  horizonSegments,
-  horizonTrail,
+  horizonAcross,
   labelBounds,
   plotBoundsFor,
   polylineSegments,
+  type RimPoint,
   SCATTER_CHART_MARGIN,
   scatterChartMargin,
 } from "../plot/Primitives";
 import { FRONTIER_BODY_RADIUS, MUTED_STAR_GLOW, type SkyPlotScene } from "../plot/sky-renderer";
 import { DAY_MS, type TimelinePoint, timelinePointLabel, timelineScoreDomain } from "./chart-data";
-import { arrival, easeOut, RECORD_RISE_MS, type ReplayFrame } from "./replay";
+import { arrival, RECORD_RISE_MS, type ReplayFrame } from "./replay";
 
 // Frontier names sit in the open sky above and before their stars, as Pareto's do: the rim only rises to the right, so it never runs there, and the field of other models below it stays clear; a name with no room there gives way.
 const SKY_SIDE = [[-1, -1]] as const;
@@ -72,7 +72,7 @@ export function timelineScene({
   byScore: readonly TimelinePoint[];
   picked: TimelinePoint | undefined;
   preview: TimelinePoint | null;
-  /** The lab a Labs row points at, whose stars stay lit while the other labs dim. */
+  /** The lab a Labs star points at, whose stars stay lit while the other labs dim. */
   rowLab: string | null;
   labRecords: readonly TimelinePoint[];
   /** The ids the find field's query matches, or `null` while it holds none. */
@@ -92,8 +92,8 @@ export function timelineScene({
   const frontierIds = new Set(frontier.map((point) => point.id));
   // The picked model, or the frontier's newest record when none is picked: the readout rests on it while no star is pointed at, and it is the chart's one tab stop.
   const chosen = picked ?? frontier.at(-1) ?? visible.at(-1);
-  // A phone keeps the full height: it names every curve model, and a shorter plot leaves their names no room above the rim.
-  const height = 520;
+  // No width goes below this height: the plot names every curve model, and a shorter one leaves their names no room above the rim.
+  const height = clamp(width * 0.4, 520, 640);
   const margin = scatterChartMargin(SCATTER_CHART_MARGIN, compact);
   const padding = Math.max((end - start) * 0.025, 14 * DAY_MS * (range[1] - range[0]));
   // The window's scores and the record it opens under set the scale; a running replay frames its own stretch of the window and settles back onto this framing.
@@ -117,7 +117,7 @@ export function timelineScene({
     (picked?.id === point.id ? 3.6 : markRadius(point)) * (1.4 - 0.4 * arrived(point));
   // The star under the pointer, else the picked one: as on Pareto, its guides drop from it and its name is lit.
   const active = preview ?? picked ?? null;
-  // A Labs row keeps its lab lit while the other labs dim; otherwise the active star dims every other, as on Pareto, and while the field holds a query only the stars it matches stay lit. A replay fades each model in.
+  // A Labs star keeps its lab lit while the other labs dim; otherwise the active star dims every other, as on Pareto, and while the field holds a query only the stars it matches stay lit. A replay fades each model in.
   const dimmed = (point: TimelinePoint) =>
     point.id !== active?.id &&
     (rowLab != null
@@ -192,8 +192,10 @@ export function timelineScene({
     frame == null
       ? plotBounds.right
       : x(new Date(frame.at)) + (plotBounds.right - x(new Date(frame.at))) * frame.settle;
-  const rim = horizonRim(horizon, { ...plotBounds, right: reveal }, "right");
-  const trail = horizonTrail(horizon, plotBounds, "right");
+  // Records hold until they are beaten, so the record standing at the window's start runs in level from the left; with none before it the edge falls away there.
+  const settledRim = horizonAcross(horizon, plotBounds, prior == null ? "left" : null);
+  const rim =
+    frame == null ? settledRim : duskAfter(settledRim, reveal, plotBounds.bottom, frame.settle);
   // The focused lab's records, entering at the window's start as the frontier does and ending at its latest record within reach.
   const labPrior = labRecords.filter((point) => Date.parse(point.releaseDate) < start).at(-1);
   const labLine = [
@@ -216,10 +218,7 @@ export function timelineScene({
     width,
     height,
     bounds: plotBounds,
-    sky: true,
-    rim,
-    trail,
-    muted: rowLab != null || matches != null,
+    altitude: true,
     stars: drawn.map((point) => ({
       key: point.id,
       x: xPoint(point),
@@ -269,7 +268,7 @@ export function timelineScene({
     horizon,
     reveal,
     rim,
-    trail,
+    muted: rowLab != null || matches != null,
     labPrior,
     labSegments,
     settled,
@@ -282,11 +281,33 @@ function distinct(points: readonly TimelinePoint[]) {
   return [...new Map(points.map((point) => [point.id, point])).values()];
 }
 
+// How far past the revealed date a replay's edge takes to lose its light, and how far it sinks on the way.
+const DUSK = { over: 150, sink: 80 };
+
+/** A replay's edge past the date it has reached, where nothing is known yet: it loses its light and sinks toward the plot's foot, and rises level again as the replay settles. */
+function duskAfter(
+  rim: readonly RimPoint[],
+  reveal: number,
+  foot: number,
+  settle: number,
+): RimPoint[] {
+  const known = rim.slice(0, -1);
+  const last = known.at(-1);
+  const end = rim.at(-1);
+  if (last == null || end == null) return [...rim];
+  const sunk = (y: number) => last.y + (y - last.y) * (1 - settle);
+  return [
+    ...known,
+    { x: Math.max(reveal, last.x), y: last.y, level: 1 },
+    { x: Math.max(reveal, last.x) + DUSK.over, y: sunk(last.y + DUSK.sink), level: settle },
+    { x: end.x, y: sunk(foot), level: settle },
+  ];
+}
+
 /** The settled frontier names' placement problem as a string, so placements are searched again only when it changes; `null` while nothing is to be placed. */
 export function frontierNamesKey(scene: TimelineScene, labelSizes: LabelSizes) {
-  const { labelled, kept, settled, xPoint, y, markRadius, obstacles, plotBounds, rim, trail } =
-    scene;
-  // The frontier's names also keep clear of its rim and trail.
+  const { labelled, kept, settled, xPoint, y, markRadius, obstacles, plotBounds, rim } = scene;
+  // The frontier's names also keep clear of its edge.
   return !settled
     ? null
     : JSON.stringify({
@@ -305,11 +326,11 @@ export function frontierNamesKey(scene: TimelineScene, labelSizes: LabelSizes) {
         obstacles,
         bounds: labelBounds(plotBounds),
         directions: SKY_SIDE,
-        segments: horizonSegments(rim, trail),
+        segments: polylineSegments(rim),
       });
 }
 
-/** Placements for the frontier names that `frontierNamesKey` states: a phone names curve models in the sky above the rim and trail, on a leader where a name cannot sit close, and where the sky near a star is full, drops a name it always keeps just under the rim and leaves out the rest; wider plots set names beside their stars. */
+/** Placements for the frontier names that `frontierNamesKey` states: a phone names curve models in the sky above the edge, on a leader where a name cannot sit close, and where the sky near a star is full, drops a name it always keeps just under the rim and leaves out the rest; wider plots set names beside their stars. */
 export function placeFrontierNames(layoutKey: string | null, compact: boolean) {
   if (layoutKey == null) return new Map<string, PointLabelPlacement>();
   if (!compact) return placeBesideStars(layoutKey, false);

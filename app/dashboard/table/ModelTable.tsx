@@ -25,6 +25,7 @@ import type { SearchedLabel } from "./column-views";
 import { scoreMetricColumns, staticSortableColumns } from "./Columns";
 import type { HeaderTooltipHandler } from "./ColumnTooltip";
 import { type TableRow } from "./leaderboard-rows";
+import { LeaderboardEdge } from "./LeaderboardEdge";
 import { EmptyStateRow, type KeptForComparison, ModelRow } from "./Rows";
 import { type SortState } from "./sort";
 import { TableScrollRail } from "./TableScrollRail";
@@ -45,8 +46,9 @@ type ModelTableProps = SortControls & {
   /** The labels the table search names: a benchmark's header leads with the chip of each one it carries a share of. */
   searchedLabels: readonly SearchedLabel[];
   visibleRows: TableRow[];
+  /** The order `visibleRows` are in, which trails `sortState` while a new one is prepared. */
+  rowsSort: SortState;
   emptyMessage: string;
-  isSorting: boolean;
 };
 
 export const ModelTable = memo(function ModelTable({
@@ -55,8 +57,8 @@ export const ModelTable = memo(function ModelTable({
   visibleColumnKeys: columnKeys,
   searchedLabels,
   visibleRows,
+  rowsSort,
   emptyMessage,
-  isSorting,
   onSort,
   onTooltip,
   onTooltipEnd,
@@ -157,7 +159,7 @@ export const ModelTable = memo(function ModelTable({
       <div
         id={TABLE_SCROLL_REGION_ID}
         className="table-wrap"
-        aria-busy={isSorting}
+        aria-busy={rowsSort !== sortState}
         ref={tableScrollRef}
         onScroll={handleScroll}
         {...pan}
@@ -183,6 +185,14 @@ export const ModelTable = memo(function ModelTable({
           </tbody>
         </table>
       </div>
+      {compact || rowHeight == null ? null : (
+        <LeaderboardEdge
+          rows={visibleRows}
+          sort={rowsSort}
+          rowHeight={rowHeight}
+          tableScrollRef={tableScrollRef}
+        />
+      )}
     </div>
   );
 });

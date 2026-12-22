@@ -12,7 +12,7 @@ type Candidate = {
 };
 
 /** Whether a model has the evidence support a record needs; unknown support never does. */
-export function hasRecordSupport({ coverage }: Pick<Candidate, "coverage">): boolean {
+function hasRecordSupport({ coverage }: Pick<Candidate, "coverage">): boolean {
   return coverage != null && coverage >= RECORD_MINIMUM_SUPPORT;
 }
 
@@ -49,9 +49,10 @@ type LabFrontier<T extends Candidate & { id: string; provider: string }> = {
   records: T[];
 };
 
-/** Rank eligible labs by their highest supported index, before viewport changes; count distinct charted models rather than frontier records. */
+/** Rank eligible labs by the highest supported index they had reached by `end`, in epoch ms, each with its records until then; a lab is eligible by all its charted models, whatever `end` is. */
 export function leadingLabs<T extends Candidate & { id: string; provider: string }>(
-  points: T[],
+  points: readonly T[],
+  end: number,
 ): LabFrontier<T>[] {
   const groups = new Map<string, Map<string, T>>();
   for (const point of points) {
@@ -63,7 +64,9 @@ export function leadingLabs<T extends Candidate & { id: string; provider: string
     .flatMap(([provider, group]) => {
       const models = [...group.values()];
       if (models.length < LAB_MINIMUM_MODELS) return [];
-      const records = coverageFrontier(models);
+      const records = coverageFrontier(
+        models.filter(({ releaseDate }) => releaseDate != null && Date.parse(releaseDate) <= end),
+      );
       return records.length ? [{ provider, records }] : [];
     })
     .sort(

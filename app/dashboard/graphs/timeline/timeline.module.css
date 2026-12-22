@@ -1,4 +1,4 @@
-/* Styles for the Timeline figure: the chart and its replay marks, the time controls, the organization filter, and the Labs and Lookback row charts. */
+/* Styles for the Timeline figure: the chart and its replay marks, the time controls, the organization filter, and Labs. */
 
 /* The figure's rows lay themselves out by the width the figure has, not the window's. */
 .content {
@@ -41,11 +41,6 @@
   gap: 16px;
   color: var(--muted);
 }
-.chart.chart svg {
-  width: min(100%, 1120px);
-  max-width: 100%;
-}
-
 /* Beneath the x-axis the range presets lead one row and the replay's transport ends it, wrapping beneath them where both do not fit; the overview and its caption span the rows below. */
 .timeEditor {
   display: flex;
@@ -53,10 +48,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px 16px;
-  width: calc(100% - 16px);
-  max-width: 1120px;
-  margin: 0 auto;
   padding-bottom: 4px;
+}
+.timeEditor > fieldset {
+  margin-left: -6px;
 }
 .timeTransport {
   display: flex;
@@ -88,11 +83,13 @@
 .navigatorCaption {
   flex: 0 0 100%;
 }
+/* Half a handle stands past each end of the span, so the overview leaves that room inside the row. */
 .navigator {
   position: relative;
+  flex-basis: calc(100% - 16px);
   height: 64px;
-  background: var(--hover);
-  border: 1px solid var(--line-strong);
+  margin-inline: 8px;
+  border-bottom: 1px solid var(--line-strong);
 }
 .navigator svg {
   display: block;
@@ -125,8 +122,8 @@
   pointer-events: none;
 }
 .rangeWindow {
-  border: 1px solid var(--ink);
-  background: rgb(var(--ink-rgb) / 0.06);
+  border-block: 1px solid var(--line-strong);
+  background: rgb(var(--ink-rgb) / 0.05);
   pointer-events: none;
 }
 .rangeHandle {
@@ -171,10 +168,10 @@
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
 }
-/* The figure's top edge and the row charts beneath share the graph's width and edges, like the Pareto figure. */
+/* The figure's top edge and Labs beneath share the graph's width and edges, like the Pareto figure. */
 .top,
-.rowChart {
-  width: min(100%, 1120px);
+.labs {
+  width: 100%;
   margin-inline: auto;
 }
 /* The organization menu hangs from this whole row rather than from the picker's short summary, so on phones it spans the row as Pareto's benchmark menu spans its strip. */
@@ -185,11 +182,26 @@
   align-items: center;
   justify-content: space-between;
   gap: 18px 34px;
-  padding-block: 24px 4px;
+  padding-block: 12px 4px;
 }
 /* Readout columns fit the widest index, date, and record step. */
 .readout {
   --readout-figures: 190px 200px 320px;
+}
+@container reading (max-width: 640px) {
+  .readout {
+    --full-words: none;
+    --short-words: inline;
+  }
+}
+@media (max-width: 820px) {
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .top > .organizationPicker {
+    grid-area: 1 / 1;
+  }
 }
 /* The picker keeps its own width and drops the choice strip's room for a lit mark beneath, so the find field shares and centres on its line. */
 .top > .organizationPicker {
@@ -200,40 +212,32 @@
   border: 0;
 }
 
-/* The sky stays open around the rank curve. Each name follows the star it identifies. */
-.rowChart {
+/* Labs opens a sky of its own over the planet beneath the Timeline, so its name keeps clear of the navigator and stands where that sky has risen. */
+.labs {
   container-type: inline-size;
-  padding-top: 36px;
+  padding-top: 110px;
 }
-.rowChartHead {
+.labsHead {
   display: flex;
   align-items: center;
   gap: 18px;
-  margin-bottom: 8px;
+  margin-bottom: -42px;
   min-height: 42px;
 }
-.rowChartHead h3 {
+.labsHead h3 {
   margin: 0;
   color: var(--ink);
-  font: 400 32px / 1.1 var(--font-display);
-  letter-spacing: -0.045em;
+  font: var(--type-heading-weight) clamp(30px, 2.8vw, 40px) / 1.1 var(--font-sans);
+  letter-spacing: -0.04em;
 }
-.rowChartHead p {
+.labsHead p {
   margin: 0;
   color: var(--muted);
   font: 500 var(--type-data-size) / 1.35 var(--font-sans);
   text-wrap: balance;
 }
-.rowChartHead strong,
-.rowChartHead p[data-pointed] {
+.labsHead strong {
   color: var(--ink);
-}
-.rowChartHead > span {
-  margin-left: auto;
-  color: var(--muted);
-  font: var(--type-label-weight) var(--type-caption-size) var(--font-mono);
-  letter-spacing: var(--type-label-tracking);
-  text-transform: uppercase;
 }
 .annotation {
   display: flex;
@@ -247,11 +251,14 @@
   font: 500 var(--type-label-size) / 16px var(--font-sans);
   white-space: nowrap;
 }
+/* A lab's mark can share the lit edge's colour, so it stands on its own shadow as the words do. */
+.annotation img {
+  filter: drop-shadow(0 0 1px var(--paper)) drop-shadow(0 0 3px var(--paper));
+}
 .identity {
   display: flex;
   align-items: center;
   gap: 7px;
-  min-width: 0;
   color: var(--ink);
   font: var(--type-heading-weight) var(--type-data-size) / 16px var(--font-sans);
 }
@@ -259,13 +266,13 @@
   color: var(--ink);
   font: var(--type-label-weight) var(--type-label-size) var(--font-mono);
 }
-.model,
-.identity > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* The records the labs are measured against read a step quieter than the labs. */
+.annotation[data-record] .identity,
+.annotation[data-record] b {
+  color: var(--muted);
 }
-.offset {
-  font: 500 var(--type-caption-size) var(--font-mono);
+.later {
+  font: 500 var(--type-label-size) var(--font-mono);
 }
 .focusRow:focus {
   outline: none;
@@ -274,43 +281,17 @@
   stroke: var(--focus-ring);
 }
 @container (max-width: 559px) {
-  .rowChartHead {
-    gap: 10px;
-    min-height: 56px;
+  .labsHead {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    margin-bottom: 0;
   }
-  .rowChartHead h3 {
+  .labsHead h3 {
     font-size: 26px;
   }
-  .rowChartHead p {
+  .labsHead p {
     font-size: var(--type-label-size);
-  }
-  .rowChartHead > span {
-    display: none;
-  }
-  .annotation {
-    flex-wrap: wrap;
-    align-content: center;
-    gap: 1px 6px;
-  }
-  .identity {
-    gap: 5px;
-    font-size: var(--type-label-size);
-    letter-spacing: -0.015em;
-  }
-  .identity:has(~ .model) {
-    max-width: calc(100% - 42px);
-  }
-  .identity:has(~ .offset),
-  .model {
-    flex-basis: 100%;
-  }
-  .model,
-  .annotation b:has(+ .offset) {
-    padding-left: 19px;
-  }
-  .model,
-  .annotation b {
-    font-size: var(--type-caption-size);
   }
 }
 
@@ -335,12 +316,22 @@
   outline-offset: 2px;
 }
 @media (max-width: 640px) {
-  /* A phone gives the transport finger-wide targets and leaves the window's dates to the overview's caption. */
+  /* A phone keeps the presets and the replay on one line, its buttons finger-wide, and leaves panning to dragging the overview and the window's dates to its caption. */
+  .timeEditor {
+    column-gap: 8px;
+  }
+  .timeEditor > fieldset {
+    width: auto;
+  }
+  .timeTransport {
+    gap: 0;
+    margin-right: -14px;
+  }
   .timeTransport button {
     width: 44px;
     height: 44px;
   }
-  .timeTransport span {
+  .timeTransport :is(.pan, span) {
     display: none;
   }
   /* The overview's edges are a phone's only zoom, so each takes a finger-wide target. */

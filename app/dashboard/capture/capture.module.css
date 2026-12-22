@@ -114,22 +114,22 @@
 }
 
 .leaderboard :global(td.rank) {
-  font-size: 24px;
+  font-size: 23px;
 }
 
 .leaderboard :global(.model-cell) {
-  grid-template-columns: 54px max-content;
-  gap: 14px;
+  grid-template-columns: 42px max-content;
+  gap: 16px;
 }
 
 .leaderboard :global(.provider-logo) {
-  width: 54px;
-  height: 54px;
-  flex-basis: 54px;
+  width: 42px;
+  height: 42px;
+  flex-basis: 42px;
 }
 
 .leaderboard :global(.model) {
-  font-size: 28px;
+  font-size: 25px;
   line-height: 1.05;
 }
 

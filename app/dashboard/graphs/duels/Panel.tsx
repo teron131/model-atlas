@@ -38,6 +38,7 @@ import {
   PlotLogo,
   QUIET,
   RowLabel,
+  ROWS_ABOVE_HORIZON,
   Trail,
 } from "../plot/RowChart";
 import { MUTED_STAR_GLOW, type SkyPlotStar } from "../plot/sky-renderer";
@@ -68,15 +69,14 @@ const MOVE_HEADING = "vs Intelligence rank";
 const ROW = { full: 44, stacked: 40, twoLine: 54 };
 // Where the dots beside a name would be narrower than side by side, as on a phone, a row takes two lines: its name, record, and move, then its dots across the full width. These are the two lines' centres and where the dots' taps begin.
 const TWO_LINE = { text: 16, dots: 38, hitTop: 26 };
-// Inside a standings row: the room before its logo and after its move, and the move's column.
-const PAD = 8;
+// The column at a standings row's end that holds its model's move.
 const SHIFT = 26;
 // A row's name column is its logo's room plus this much per character of the longest name, a generous mean for the names' face, so the record after it clears every name.
 const NAME = { logo: 22, perChar: 7 };
 // Keep the outcome key clear of the opponent headers even when filtering leaves only short names.
 const RECORD = { width: 48, gap: 14, legend: 190 };
 // Each opponent's dot holds a slot in the standings' order, so a slot is the same opponent in every row and the model's own, left empty, falls on the diagonal. Side by side the slots take what the bout leaves them, from the least up to full, and below the least the bout stacks under the standings; stacked, they share the row's width up to the widest.
-const SLOT = { least: 24, full: 30, widest: 32 };
+const SLOT = { least: 24, full: 30, widest: 64 };
 // Side by side, every bout spans the standings' full height, so the plot holds still from one duel to the next and ends level with the standings; stacked, a bout opened under its row takes only its rows' height, up to this. Either way a row of the bout takes up to `BOUT_ROW`, and a long duel's rows sit closer.
 const BOUT_BOX = TOP_MODELS * ROW.full;
 const BOUT_ROW = 38;
@@ -129,12 +129,12 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
   );
 
   const nameEnd =
-    PAD + NAME.logo + Math.max(0, ...standings.map(({ row }) => row.name.length)) * NAME.perChar;
+    NAME.logo + Math.max(0, ...standings.map(({ row }) => row.name.length)) * NAME.perChar;
   const recordRight = nameEnd + RECORD.width;
   const dotsLeft = Math.max(recordRight + RECORD.gap, RECORD.legend);
   const sideSlot = Math.min(
     SLOT.full,
-    (width - GUTTER - LEAST_BOUT - dotsLeft - SHIFT - PAD) / Math.max(1, count),
+    (width - GUTTER - LEAST_BOUT - dotsLeft - SHIFT) / Math.max(1, count),
   );
   const stacked = compact || sideSlot < SLOT.least;
   // A clicked duel holds until a click lands elsewhere, which brings back the resting duel: side by side in the bout, stacked open beneath its row.
@@ -154,9 +154,9 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
   const bout = stacked ? selectedDuel : pointed;
   const litDuel = stacked ? preview : pointed;
   const slots = (start: number) =>
-    Math.min(SLOT.widest, (width - PAD - SHIFT - start) / Math.max(1, count));
+    Math.min(SLOT.widest, (width - SHIFT - start) / Math.max(1, count));
   const twoLine = stacked && slots(dotsLeft) < SLOT.least;
-  const dotsStart = twoLine ? PAD : dotsLeft;
+  const dotsStart = twoLine ? 0 : dotsLeft;
   const slot = stacked ? slots(dotsStart) : sideSlot;
   const shiftRight = dotsStart + count * slot + SHIFT;
   const slotX = (column: number) => dotsStart + (column + 0.5) * slot;
@@ -164,7 +164,7 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
   const columnX = (row: ChartRow) => slotX(columns.get(row)!);
   // On two lines the record ends where the dots under it end, beside the move.
   const recordX = twoLine ? shiftRight - SHIFT : recordRight;
-  const side = stacked ? width : shiftRight + PAD;
+  const side = stacked ? width : shiftRight;
   const rowHeight = twoLine ? ROW.twoLine : stacked ? ROW.stacked : ROW.full;
   const heads = [
     ...standings.map((standing, column) => ({
@@ -200,7 +200,7 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
   const opening = stacked && shape ? shape.height + 2 * INLINE_GAP : 0;
   const rowY = (index: number) => top + index * rowHeight + (index > openIndex ? opening : 0);
   const bottom = rowY(count);
-  const height = bottom + 8;
+  const height = bottom + ROWS_ABOVE_HORIZON;
   const held = useHeldRows({
     open: stacked && bout ? duelKey(bout) : null,
     order: standings.map((standing) => standing.row.key).join(),
@@ -298,7 +298,9 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
           layout={layout}
           height={height}
           bounds={{ left: 0, right: width, top: 0, bottom: height }}
-          sky={false}
+          horizon="foot"
+          clearing={{ left: dotsStart, right: dotsStart + count * slot, top, bottom }}
+          textEdges="both"
           stars={[...stars, ...leadStars]}
           flare={pointed == null || outcome(pointed) !== "won" ? null : duelKey(pointed)}
           found={standings.flatMap((standing) => {
@@ -326,7 +328,7 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
                   height={run.bottom - run.top}
                 />
               ))}
-          <g transform={`translate(${PAD} ${twoLine ? RECORD_HEAD / 2 : top - COLUMN.gap})`}>
+          <g transform={`translate(0 ${twoLine ? RECORD_HEAD / 2 : top - COLUMN.gap})`}>
             <text className={graphs.plotNote}>Record</text>
             <circle className={styles.win} cx={55} cy={-3} r={2.6} />
             <text className={graphs.plotNote} x={64}>
@@ -370,14 +372,12 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
                   y1={rowY(index + 1) - 0.5}
                   y2={rowY(index + 1) - 0.5}
                 />
-                <g transform={`translate(${PAD} 0)`}>
-                  <RowLabel
-                    y={y}
-                    name={standing.row.name}
-                    provider={standing.row.provider}
-                    dimmed={dimmed(standing)}
-                  />
-                </g>
+                <RowLabel
+                  y={y}
+                  name={standing.row.name}
+                  provider={standing.row.provider}
+                  dimmed={dimmed(standing)}
+                />
                 <text
                   className={graphs.plotValue}
                   x={recordX}

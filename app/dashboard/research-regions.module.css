@@ -55,11 +55,29 @@
   display: grid;
   max-height: 100dvh;
   grid-template-columns: minmax(0, 1fr);
-  border: 1px solid var(--research-edge);
-  background: rgb(var(--paper-rgb) / 0.94);
-  box-shadow: var(--research-shadow);
-  -webkit-backdrop-filter: blur(14px) saturate(1.25);
-  backdrop-filter: blur(14px) saturate(1.25);
+}
+
+/* The rail has no box either: once it is pinned, a shade across the window hides the page behind its text and lets it fade out beneath. */
+.rail::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 calc(50% - 50vw) -34px;
+  background: linear-gradient(rgb(var(--paper-rgb)) calc(100% - 34px), transparent);
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.rail[data-pinned]::before,
+:global(html[data-model-atlas-theme="light"]) .rail::before {
+  opacity: 1;
+}
+
+:global(html[data-model-atlas-theme="light"]) .rail::before {
+  bottom: 0;
+  border-bottom: 1px solid var(--line);
+  background: rgb(var(--paper-rgb));
 }
 
 /* Keep the model search between the section links and the filters until only its icon fits. */
@@ -68,6 +86,8 @@
   display: grid;
   grid-template-columns: max-content minmax(180px, 1fr) minmax(0, max-content);
   align-items: stretch;
+  /* The first link's and the last button's text ends where the page's content does. */
+  margin-inline: -13px -15px;
 }
 
 /* The region links sit on one flight path: a track along the rail's foot with a waypoint under each region and a star that travels as the page scrolls. */
@@ -160,6 +180,40 @@
   justify-items: center;
 }
 
+.index :global(.chart-names) > span {
+  position: relative;
+}
+
+/* The dots beside a region's title in miniature. They hang in the space between two links, so they widen none and the name stays centred over its waypoint. */
+.charts {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 6px);
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  transform: translateY(-50%);
+}
+
+.charts i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.5;
+}
+
+.charts i[data-shown="true"] {
+  width: 4px;
+  height: 4px;
+  opacity: 1;
+}
+
+.index a[aria-current="location"] .charts i[data-shown="true"] {
+  background: var(--selection-star);
+  box-shadow: var(--selection-glow);
+}
+
 .index a:hover,
 .index a:focus-visible,
 .index a[aria-current="location"] {
@@ -177,6 +231,13 @@
 .index a:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -3px;
+}
+
+/* A phone's links and buttons run edge to edge. */
+@media (max-width: 720px) {
+  .bar {
+    margin-inline: calc(-1 * var(--page-gutter));
+  }
 }
 
 /* Where the model search waits as an icon, the links take the rail's open middle and hold its first cell explicitly, because the opened search spans over it. */

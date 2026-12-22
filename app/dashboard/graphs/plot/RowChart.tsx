@@ -51,6 +51,9 @@ export function balancedNameLines(name: string, characters: number): [string, st
 // A quiet row, one the pointer or a find query leaves out, keeps this much of its light: its marks and the notes among them fade further than its name and value, which stay readable.
 export const QUIET = { mark: 0.35, text: 0.4 } as const;
 
+/** Rows over a horizon at their foot end this far above it, clear of its brightest light. */
+export const ROWS_ABOVE_HORIZON = 84;
+
 // Bar stars need a wider core than isolated points to stand clear of their trails.
 export const BAR_STAR_SCALE = 1.25;
 

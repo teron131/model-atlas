@@ -20,16 +20,17 @@ import {
 import styles from "./signature.module.css";
 
 const INTRO_DURATION = 3600;
-// The scroll past the hero, in CSS pixels, over which the camera's flight into the sky completes: a fixed distance and not the page's length, so the sky follows the scroll position alone and a region changing height never moves it.
-const FLIGHT_SCROLL = 5600;
 // Let wheel steps settle over a few frames without dragging the sky behind a jump to another region.
 const CAMERA_EASE = 0.065;
 // Half the space a named star's rays occupy on screen, and the gap between those rays and its name.
 const STAR_CLEARANCE = 12;
 const LABEL_GAP = 5;
 const LABEL_HEIGHT = 12;
-// A name set a row above or below its star's line keeps this gap from the name on that line.
-const LABEL_ROW_GAP = 2;
+// The clear sky names keep around each other, beside and above; a crowded sky settles for the tighter room before it leaves a name out.
+const LABEL_ROOM = [
+  { beside: 22, above: 9 },
+  { beside: 8, above: 3 },
+] as const;
 // Names keep this far inside the window's sides and the hero's top.
 const LABEL_EDGE = 8;
 // The share of a title line's box above its capitals, which a name may enter.
@@ -37,18 +38,18 @@ const TITLE_HEADROOM = 0.14;
 // How close the pointer must come to a star to identify it, and how far into the scroll stars stay explorable.
 const STAR_REACH = 16;
 const EXPLORE_UNTIL = 0.35;
-// Ambient twinkle is slow; past the hero it only needs a low cadence, while scrolling, the opening, and settling transitions render at full rate.
-const HERO_FRAME_INTERVAL = 1000 / 24;
-const FIELD_FRAME_INTERVAL = 1000 / 12;
+// Ambient twinkle is slow, while scrolling, the opening, and settling transitions render at full rate.
+const TWINKLE_INTERVAL = 1000 / 24;
 // Dashboard controls own the pointer even where the sky shows through them.
-const SKY_COVER = '.research-plane, [role="dialog"], [popover], .dashboard-header, nav, ol, button';
+const SKY_COVER =
+  '.dashboard-research-section, [role="dialog"], [popover], .dashboard-header, nav, ol, button';
 
 type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
 
 /**
- * Scroll scopes the camera from the hero horizon into the star field and back; ambient twinkle stops while the page is hidden.
+ * Scroll scopes the camera from the hero horizon into plain night and back; the sky rests, drawing nothing, while the page is hidden or the reader is past the hero.
  *
- * Wherever the sky shows, at any scroll depth, stars and motes near the pointer lean toward it. In the hero, pointing near a star identifies its model, clicking it reports its key through `onSelectStar`, and `focusKey` lets the register light a role's star.
+ * Stars and motes near the pointer lean toward it. Pointing near a star identifies its model, clicking it reports its key through `onSelectStar`, and `focusKey` lets the register light a role's star.
  * `horizon` is where the hero places its horizon, in CSS pixels from the top of the viewport at rest.
  * Reduced motion keeps the hero composition still: no camera travel, pointer pull, or twinkle.
  */
@@ -133,7 +134,6 @@ export function FrontierField({
       elapsed: Infinity,
       intro: 0,
       progress: 0,
-      flight: 0,
       unitsPerPixel: 1,
       width: 1,
       height: 1,
@@ -154,6 +154,9 @@ export function FrontierField({
     const labelHits: (Box & { index: number })[] = [];
     const labelSlots = new Map<string, number>();
     let exploring = false;
+    // The scroll position by which the sky has left the hero, and whether its last frame there is drawn.
+    let heroEnd = Infinity;
+    let resting = false;
     // The title's glyphs occupy only part of the full-width heading.
     const titleRange = document.createRange();
     titleRange.selectNodeContents(word);
@@ -179,9 +182,9 @@ export function FrontierField({
       lastRender = now;
       const bounds = hero.getBoundingClientRect();
       const scroll = Math.max(0, window.scrollY);
-      const heroEnd = Math.max(1, (bounds.bottom + scroll) * 0.85);
+      heroEnd = Math.max(1, (bounds.bottom + scroll) * 0.85);
       frameState.intro = motion.matches ? 1 : clamp01((now - introStart) / INTRO_DURATION);
-      const target = motion.matches ? 0 : scroll;
+      const target = motion.matches ? 0 : Math.min(scroll, heroEnd);
       const gap = target - cameraScroll;
       cameraScroll =
         Math.abs(gap) > frameState.height || Math.abs(gap) < 0.25
@@ -190,10 +193,10 @@ export function FrontierField({
       frameState.unitsPerPixel = skyUnitsPerPixel(frameState.height);
       const progress = clamp01(scroll / heroEnd);
       exploring = progress < EXPLORE_UNTIL;
-      // A stationary sky keeps its bright rim behind the research headings, so dim it as the reader leaves the hero.
-      if (motion.matches) host.style.setProperty("--still-light", String(1 - 0.86 * progress));
+      // A stationary sky cannot carry its rim away, so it goes out before the first region's name reaches it.
+      if (motion.matches)
+        host.style.setProperty("--still-light", String(1 - smoothstep(progress / 0.6)));
       frameState.progress = clamp01(cameraScroll / heroEnd);
-      frameState.flight = clamp01((cameraScroll - heroEnd) / FLIGHT_SCROLL);
       // Hit-tested each frame rather than on each move, since scrolling carries surfaces under a resting pointer.
       const pointer =
         mouse != null && showsSky(document.elementFromPoint(mouse.x, mouse.y)) ? mouse : null;
@@ -204,7 +207,9 @@ export function FrontierField({
       renderer.render(scene, camera);
       // The dashboard can reveal this frame only after the draw, including after a graphics reset.
       if (firstFrame) setMode("webgl");
-      return frameState.intro < 1 || cameraScroll !== target || sky.settling();
+      const unsettled = frameState.intro < 1 || cameraScroll !== target || sky.settling();
+      resting = progress === 1 && !unsettled;
+      return unsettled;
     };
 
     const placeLabels = (entries: SkyLabel[], bounds: Box) => {
@@ -222,6 +227,7 @@ export function FrontierField({
         top: bounds.top + LABEL_EDGE,
         bottom: bounds.bottom - LABEL_EDGE,
       };
+      const names: Box[] = [];
       const occupied = [
         ...entries.map(({ x, y }) => ({
           left: x - STAR_CLEARANCE,
@@ -237,14 +243,19 @@ export function FrontierField({
         if (element == null) continue;
         const width = element.offsetWidth;
         if (width === 0) continue;
-        const free = labelPosition(entry, width, limits, occupied, labelSlots.get(entry.label));
+        const free = labelPosition(entry, width, {
+          limits,
+          occupied,
+          names,
+          preferred: labelSlots.get(entry.label),
+        });
         if (free == null) {
           element.style.opacity = "0";
           continue;
         }
         labelSlots.set(entry.label, free.slot);
         const opacity = entry.opacity * smoothstep((titleTop - free.bottom) / 36);
-        occupied.push(free);
+        names.push(free);
         if (opacity > 0.5) labelHits.push({ ...free, index: entry.index });
         element.style.transform = `translate3d(${free.left.toFixed(1)}px, ${free.top.toFixed(1)}px, 0)`;
         element.style.opacity = opacity.toFixed(3);
@@ -281,10 +292,8 @@ export function FrontierField({
     const loop = (now: number) => {
       frame = 0;
       if (document.hidden || lost) return;
-      const moving = ambient();
-      const interval =
-        window.scrollY > hero.offsetHeight ? FIELD_FRAME_INTERVAL : HERO_FRAME_INTERVAL;
-      if (dirty || animating || (moving && now - lastRender >= interval)) {
+      const moving = ambient() && !resting;
+      if (dirty || animating || (moving && now - lastRender >= TWINKLE_INTERVAL)) {
         dirty = false;
         animating = render(now);
       }
@@ -314,9 +323,13 @@ export function FrontierField({
       });
       invalidate();
     };
+    const scrolled = () => {
+      if (!resting || window.scrollY < heroEnd) invalidate();
+    };
     const track = (event: PointerEvent) => {
       if (event.pointerType !== "mouse") return;
       mouse = { x: event.clientX, y: event.clientY };
+      if (resting) return;
       // Moving over a covering surface needs a frame only on arriving there, to let the pull fade.
       const target = event.target instanceof Element ? event.target : null;
       if (frameState.pointer != null || (motion.matches && exploring) || showsSky(target))
@@ -355,7 +368,7 @@ export function FrontierField({
     observer.observe(host);
     observer.observe(hero);
     observer.observe(title);
-    window.addEventListener("scroll", invalidate, { passive: true });
+    window.addEventListener("scroll", scrolled, { passive: true });
     window.addEventListener("pointermove", track, { passive: true });
     window.addEventListener("click", select);
     document.documentElement.addEventListener("pointerleave", leave);
@@ -380,7 +393,7 @@ export function FrontierField({
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
-      window.removeEventListener("scroll", invalidate);
+      window.removeEventListener("scroll", scrolled);
       window.removeEventListener("pointermove", track);
       window.removeEventListener("click", select);
       document.documentElement.removeEventListener("pointerleave", leave);
@@ -420,16 +433,24 @@ export function FrontierField({
   );
 }
 
-/** Try the sides first, then above and below. In flight a blocked label fades instead of switching sides. */
+/** Try the sides first, then above and below, first where the name stands well clear of the others. In flight a blocked label fades instead of switching sides. */
 function labelPosition(
   { x, y }: SkyLabel,
   width: number,
-  limits: Box,
-  occupied: readonly Box[],
-  preferred: number | undefined,
+  {
+    limits,
+    occupied,
+    names,
+    preferred,
+  }: {
+    limits: Box;
+    occupied: readonly Box[];
+    names: readonly Box[];
+    preferred: number | undefined;
+  },
 ) {
   const beside = STAR_CLEARANCE + LABEL_GAP;
-  const row = LABEL_HEIGHT + LABEL_ROW_GAP;
+  const row = LABEL_HEIGHT + LABEL_ROOM[0].above;
   const middle = -LABEL_HEIGHT / 2;
   const offsets = [
     [beside, middle],
@@ -443,21 +464,32 @@ function labelPosition(
     [-beside - width, middle - row],
     [-beside - width, middle + row],
   ] as const;
-  for (const [slot, [dx, dy]] of offsets.entries()) {
-    if (preferred != null && preferred !== slot) continue;
-    const left = x + dx;
-    const top = y + dy;
-    const right = left + width;
-    const bottom = top + LABEL_HEIGHT;
-    if (left < limits.left || right > limits.right || top < limits.top || bottom > limits.bottom)
-      continue;
-    if (
-      occupied.every(
-        (box) => right <= box.left || left >= box.right || bottom <= box.top || top >= box.bottom,
+  // A name already placed keeps its side while the tighter room holds, so a passing neighbour never blinks it out.
+  for (const room of preferred == null ? LABEL_ROOM : LABEL_ROOM.slice(1)) {
+    for (const [slot, [dx, dy]] of offsets.entries()) {
+      if (preferred != null && preferred !== slot) continue;
+      const left = x + dx;
+      const top = y + dy;
+      const box = { left, top, right: left + width, bottom: top + LABEL_HEIGHT };
+      if (
+        left >= limits.left &&
+        box.right <= limits.right &&
+        top >= limits.top &&
+        box.bottom <= limits.bottom &&
+        occupied.every((other) => clearOf(box, other, 0, 0)) &&
+        names.every((other) => clearOf(box, other, room.beside, room.above))
       )
-    ) {
-      return { slot, left, top, right, bottom };
+        return { slot, ...box };
     }
   }
   return null;
+}
+
+function clearOf(box: Box, other: Box, beside: number, above: number): boolean {
+  return (
+    box.right + beside <= other.left ||
+    box.left - beside >= other.right ||
+    box.bottom + above <= other.top ||
+    box.top - above >= other.bottom
+  );
 }

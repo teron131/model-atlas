@@ -71,11 +71,11 @@ One representative variant stands for each base model, chosen by the first rule 
 2. Otherwise, when any placed variant appears in the latest refresh, it is the one of those with the highest Intelligence Index score.
 3. Otherwise it is the placed variant with the highest Intelligence Index score.
 
-### Labs and Lookback
+### Labs
 
-Labs, beneath the chart, ranks the leading labs. A lab qualifies when more than five of its models are charted, and the ten qualifying labs whose strongest model scores highest each get a row. A row places the lab's five strongest models released by the end of the shown period on the Intelligence Index scale, and rows are ordered by their strongest model. Apart from the count that qualifies a lab, only models with enough Timeline evidence support to set a record take part.
+Labs, beneath the chart, shows how long after the frontier each leading lab's strongest model arrived. A lab qualifies when more than five of its models are charted, and the ten qualifying labs whose strongest model released by the end of the shown period scores highest are the leading labs. Only models with enough Timeline evidence support to set a record can be a lab's strongest, although every charted model counts toward qualifying.
 
-Lookback, below Labs, shows how long after the frontier the strongest models arrived. It takes the ten highest-scoring charted models, and any its find field brings in, and pairs each with the highest frontier record that its score equals or exceeds among those released no later than the model. A line runs from that record's release to the model's, so its length is how long after the frontier first reached that level the model was released. A model that set that record itself shows no gap.
+The lit edge runs through the frontier's records at their release dates. Each leading lab's strongest model stands at its own release date beneath the latest record it reached: the highest record that its score equals or exceeds among those released no later than the model. The path from that record to the model is the time between the two releases, which is how much later than the frontier the lab got there. A lab whose strongest model set a record itself stands on the edge with no delay, and a lab still short of the first record is left out. The edge goes back no further than the oldest record that one of these models has only just reached. Every star has a row of its own, so only its place on the date axis is measured and its height is not.
 
 ### Evidence Panel
 

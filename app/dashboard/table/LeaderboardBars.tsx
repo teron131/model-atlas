@@ -43,6 +43,7 @@ import { useDismissibleDetails } from "../shared/use-dismissible-details";
 import { modelLinkName } from "../url-state";
 import { useUrlState } from "../use-url-state";
 import {
+  axisScale,
   type BarColumn,
   type BarPanelData,
   buildBarPanels,
@@ -73,6 +74,7 @@ const ROW = {
   logo: 14,
   name: 148,
   nameLeast: 74,
+  nameNarrow: 124,
   character: 7.2,
   valueGap: 20,
   span: 60,
@@ -628,7 +630,7 @@ function Rows({
     Math.ceil(Math.max(...ranked.map(({ reading }) => monoWidth(reading.text, "caption"))));
   const available = width - NAME_X - ROW.gap - values;
   const nameWidth =
-    step > ROW.height ? Math.max(ROW.nameLeast, Math.min(94, available / 2)) : ROW.name;
+    step > ROW.height ? Math.max(ROW.nameLeast, Math.min(ROW.nameNarrow, available / 2)) : ROW.name;
   const characters = Math.floor(nameWidth / ROW.character);
   const start = NAME_X + nameWidth + ROW.gap;
   const plotWidth = Math.max(width, start + ROW.span + values);
@@ -862,75 +864,6 @@ const RankedRow = memo(function RankedRow({
     </g>
   );
 });
-
-/**
- * The axis a panel's rows share over their `places`, amounts or their logs as the column's scale has them, cut from just below the lowest to the highest so close readings pull apart, with at most `most` gridlines labelled in the column's units.
- * A score's or a result's runs in round steps of about a quarter of the readings' spread, from the step at or below a quarter-step under the lowest, never below zero for results that are not, to the step at or above the highest, every other step dropped while there are too many.
- * An amount's runs on log places from the 1, 2, or 5 times a power of ten below its lowest to the one at or above its highest, labelled at each such value, or at powers of ten alone where those are too many; an amount of zero has no log place and sits at the axis start.
- * A clock's amounts take the clock's round values instead: 10, 20, and 30 seconds, 1, 2, 5, 10, 20, and 30 minutes, then 1, 2, or 5 times a power of ten hours, or 10 seconds, 1 and 10 minutes, and powers of ten hours where those are too many.
- */
-function axisScale(places: readonly number[], column: BarColumn, most: number) {
-  const finite = places.filter(Number.isFinite);
-  const low = Math.min(...finite);
-  const high = Math.max(...finite);
-  const axis = (floor: number, ceiling: number, ticks: { place: number; value: number }[]) => ({
-    lift: (place: number) => Math.max(0, (place - floor) / (ceiling - floor)),
-    // A gridline falls on a round value, so zero decimals before its unit, and zero minutes after its hours, say nothing: "40.0%" → "40%", "$1.00" → "$1", "2h 0m" → "2h".
-    ticks: ticks.map(({ place, value }) => ({
-      place,
-      label: column
-        .format(value)
-        .replace(/\.0+(?=\D*$)/, "")
-        .replace(/ 0m$/, ""),
-    })),
-  });
-  if (column.scale !== "linear") {
-    // `factors` times each power of ten of `unit`, from a decade below the readings to one above.
-    const rounds = (factors: readonly number[], unit = 1) =>
-      Array.from(
-        { length: Math.ceil(high) - Math.floor(low) + 3 },
-        (_, index) => unit * 10 ** (Math.floor(low - Math.log10(unit)) - 1 + index),
-      ).flatMap((power) => factors.map((factor) => factor * power));
-    const values = (factors: readonly number[], underHour: readonly number[]) =>
-      (column.scale === "clock"
-        ? [
-            ...rounds(factors).filter((value) => value < 10),
-            ...underHour,
-            ...rounds(factors, 3600).filter((value) => value >= 3600),
-          ]
-        : rounds(factors)
-      ).map((value) => ({ place: Math.log10(value), value }));
-    const nice = values([1, 2, 5], [10, 20, 30, 60, 120, 300, 600, 1200, 1800]);
-    const floor = Math.max(
-      ...nice.filter(({ place }) => place < low - 1e-9).map(({ place }) => place),
-    );
-    const ceiling = Math.min(
-      ...nice.filter(({ place }) => place >= high - 1e-9).map(({ place }) => place),
-    );
-    const within = (ticks: typeof nice) =>
-      ticks.filter(({ place }) => place >= floor - 1e-9 && place <= ceiling + 1e-9);
-    const ticks = within(nice).length <= most ? within(nice) : within(values([1], [10, 60, 600]));
-    return axis(floor, ceiling, ticks);
-  }
-  let step = roundStep((high - low || Math.abs(high) || 1) / 4);
-  const floor = Math.max(Math.min(low, 0), Math.floor((low - step / 4) / step) * step);
-  const ceiling = Math.ceil(high / step) * step;
-  while ((ceiling - floor) / step + 1 > most && (ceiling - floor) / step >= 2) step *= 2;
-  const ticks = Array.from(
-    { length: Math.floor((ceiling - floor) / step + 1e-9) + 1 },
-    (_, index) => ({
-      place: floor + index * step,
-      value: floor + index * step,
-    }),
-  );
-  return axis(floor, ceiling, ticks);
-}
-
-/** The smallest of 1, 2, 2.5, and 5 times a power of ten that is at least `least`. */
-function roundStep(least: number): number {
-  const power = 10 ** Math.floor(Math.log10(least));
-  return [1, 2, 2.5, 5, 10].map((factor) => factor * power).find((step) => step >= least)!;
-}
 
 /** The light theme and browsers without WebGL use the same solid or ringed marks as the live charts. */
 function Star({

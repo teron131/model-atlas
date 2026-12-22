@@ -11,7 +11,6 @@
   gap: 8px;
   min-width: 0;
   padding: 0 12px;
-  border-left: 1px solid var(--line);
   color: var(--muted);
   cursor: text;
 }
@@ -82,7 +81,6 @@
   min-width: 44px;
   padding: 0 14px;
   border: 0;
-  border-left: 1px solid var(--line);
   background: transparent;
   color: var(--muted);
   font: 500 var(--mono-chip) / 1.4 var(--font-mono);
@@ -100,7 +98,6 @@
   display: flex;
   align-items: stretch;
   min-width: 0;
-  border-left: 1px solid var(--line);
 }
 .panel input,
 .panel button {
@@ -172,7 +169,6 @@
 }
 .panel .filters {
   max-width: 190px;
-  border-left: 1px solid var(--line);
 }
 .menu {
   position: fixed;
@@ -238,8 +234,6 @@
     display: none;
     grid-column: 1 / -1;
     height: 48px;
-    border-top: 1px solid var(--line);
-    border-left: 0;
   }
   .panel[data-open="true"] {
     display: flex;
@@ -338,6 +332,10 @@
   }
 }
 @media (max-width: 440px) {
+  /* The rail runs to the screen's edge, so the row stands in until its first and last words line up with the page's. */
+  .panel {
+    padding-inline: 10px;
+  }
   .panel .menuToggle,
   .panel .filters {
     gap: 2px;

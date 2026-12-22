@@ -9,7 +9,7 @@ import {
   useRef,
 } from "react";
 
-import { clamp } from "../../../src/model-atlas/math-utils";
+import { clamp, monotoneCurve } from "../../../src/model-atlas/math-utils";
 import { TABLE_COLUMN_GROUP_LABELS, type TableColumnRun } from "./column-registry";
 import { useTableScrollSnapshot } from "./viewport";
 
@@ -263,53 +263,12 @@ function flightKnots(
 
 /**
  * The star's flight as a smooth curve through the knots, read in both directions and held at either end.
- * A monotone cubic (Fritsch–Carlson) keeps the star on each waypoint and never moving backwards, while its pace changes gradually between groups instead of turning a corner at every waypoint.
+ * The star keeps to each waypoint and never moves backwards, while its pace changes gradually between groups instead of turning a corner at every waypoint.
  */
 function smoothFlight(knots: readonly FlightKnot[]) {
   const first = knots[0]!;
   const last = knots.at(-1)!;
-  const secants = knots.slice(1).map((knot, index) => {
-    const span = knot.scroll - knots[index]!.scroll;
-    return span > 0 ? (knot.track - knots[index]!.track) / span : 0;
-  });
-  const slopes = knots.map((_, index) => {
-    const before = secants[index - 1];
-    const after = secants[index];
-    if (before == null) return after ?? 0;
-    if (after == null) return before;
-    return before * after <= 0 ? 0 : (before + after) / 2;
-  });
-  secants.forEach((secant, index) => {
-    if (secant === 0) {
-      slopes[index] = 0;
-      slopes[index + 1] = 0;
-      return;
-    }
-    const start = slopes[index]! / secant;
-    const end = slopes[index + 1]! / secant;
-    const size = start * start + end * end;
-    if (size > 9) {
-      const scale = 3 / Math.sqrt(size);
-      slopes[index] = scale * start * secant;
-      slopes[index + 1] = scale * end * secant;
-    }
-  });
-  const trackAt = (scroll: number) => {
-    if (scroll <= first.scroll) return first.track;
-    if (scroll >= last.scroll) return last.track;
-    const index = knots.findIndex((knot) => scroll <= knot.scroll);
-    const before = knots[index - 1]!;
-    const after = knots[index]!;
-    const span = after.scroll - before.scroll;
-    if (span <= 0) return after.track;
-    const t = (scroll - before.scroll) / span;
-    return (
-      (2 * t ** 3 - 3 * t ** 2 + 1) * before.track +
-      (t ** 3 - 2 * t ** 2 + t) * span * slopes[index - 1]! +
-      (-2 * t ** 3 + 3 * t ** 2) * after.track +
-      (t ** 3 - t ** 2) * span * slopes[index]!
-    );
-  };
+  const trackAt = monotoneCurve(knots.map(({ scroll, track }) => [scroll, track]));
   /** The scroll that puts the star at a track position, found by halving since the curve only rises. */
   const scrollAt = (track: number) => {
     if (track <= first.track) return first.scroll;

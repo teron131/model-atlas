@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { canonicalModelKey } from "../../../../src/model-atlas/identity/normalization";
+import { clamp } from "../../../../src/model-atlas/math-utils";
 import { type ModelAtlasModel } from "../../../../src/model-atlas/stats/types";
 import { formatRatioTick, formatResourceRatio } from "../../../shared/resource-ratio-display";
 import { openModelSheet } from "../../model-sheet/open";
@@ -23,6 +24,7 @@ import { paretoFrontier } from "../../shared/pareto-frontier";
 import { providerChartColor, providerDisplayName } from "../../shared/provider-theme";
 import type { ChartFindState } from "../ChartFind";
 import { InstrumentReadout } from "../ChartReadout";
+import { Horizon } from "../plot/Horizon";
 import {
   CursorCapture,
   CursorProjectionLayer,
@@ -43,10 +45,7 @@ import {
 import {
   CHART_WIDTH,
   DirectionArrow,
-  FrontierHorizon,
-  horizonRim,
-  horizonSegments,
-  horizonTrail,
+  horizonAcross,
   labelBounds,
   LabelMasks,
   type Margin,
@@ -54,9 +53,7 @@ import {
   medianReadingBoxes,
   monoWidth,
   plotBoundsFor,
-  PlotFrame,
   polylineSegments,
-  SCATTER_CHART_HEIGHT,
   scatterChartMargin,
   stableSvgNumber,
   stableSvgScale,
@@ -139,7 +136,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
   located: ChartFindState["located"];
 }) {
   const { plotHost, width, compact } = useChartLayout(CHART_WIDTH);
-  const height = compact ? Math.min(SCATTER_CHART_HEIGHT, 400) : SCATTER_CHART_HEIGHT;
+  const height = compact ? 400 : clamp(width * 0.46, 560, 720);
   const [highlightedVariantKey, setHighlightedVariantKey] = useVariantHighlight();
   // The star a click or tap picked, which stays lit while the pointer is elsewhere; a hovered or focused star shows over it.
   const [pinnedKey, setPinnedKey] = useState<string | null>(null);
@@ -180,14 +177,12 @@ export function FrontierBenchmarkScatterPlot<Row>({
   const medianXLabel = `MED ${metric.format(medianMetric)}`;
   const medianYLabel = `MED ${formatScore(medianScore)}`;
   const frontierRows = new Set(frontier);
-  // The reached region continues away from the better side: rightward when lower resources win.
-  const horizonOpenSide = metric.xHigherIsBetter ? "left" : "right";
   const frontierPoints = frontier.map((row) => ({
     x: xPoint(metric.get(row)),
     y: yPoint(getScore(row)),
   }));
-  const rim = horizonRim(frontierPoints, plot, horizonOpenSide);
-  const trail = horizonTrail(frontierPoints, plot, horizonOpenSide);
+  // Away from the better side the best score reached holds; on the better side nothing has been reached, so the edge falls away.
+  const rim = horizonAcross(frontierPoints, plot, metric.xHigherIsBetter ? "right" : "left");
   // The frontier step being read, by the position of the model it reaches.
   const [activeStep, setActiveStep] = useState<number | null>(null);
   /** One step's trade, worded as the sheet's effort steps are: the signed score change, at the X change, a multiple on log axes and a signed amount on linear ones. */
@@ -267,7 +262,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
     medianYLabel,
   ]);
   const reservedBoxes = [directionBox, ...medianBoxes];
-  const horizon = horizonSegments(rim, trail);
+  const horizon = polylineSegments(rim);
   const callout = (row: Row, placements: ReadonlyMap<string, PointLabelPlacement>) => {
     const key = getKey(row);
     const label = getLabel(row);
@@ -426,10 +421,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
     width,
     height,
     bounds: plot,
-    sky: true,
-    rim,
-    trail,
-    muted,
+    altitude: true,
     stars: rows.map((row) => ({
       key: getKey(row),
       x: xPoint(metric.get(row)),
@@ -468,12 +460,23 @@ export function FrontierBenchmarkScatterPlot<Row>({
       <div
         {...plotHost}
         className={styles.chartWrap}
-        style={{ "--chart-max-width": `${CHART_WIDTH}px` } as CSSProperties}
         role="group"
         aria-label={`${ariaLabel} viewport`}
         tabIndex={0}
       >
-        <SkyPlot scene={sky}>
+        <SkyPlot
+          scene={sky}
+          horizon={
+            <Horizon
+              across="window"
+              rim={rim}
+              leader={frontierPoints.at(metric.xHigherIsBetter ? 0 : -1) ?? null}
+              muted={muted}
+              width={width}
+              bounds={plot}
+            />
+          }
+        >
           <svg
             viewBox={`0 0 ${width} ${height}`}
             role="img"
@@ -497,7 +500,6 @@ export function FrontierBenchmarkScatterPlot<Row>({
                 labels={callouts}
               />
             </defs>
-            <PlotFrame width={width} height={height} margin={chartMargin} />
             <CursorCapture bounds={plot} />
             <YAxisTicks
               ticks={yTicks}
@@ -602,12 +604,6 @@ export function FrontierBenchmarkScatterPlot<Row>({
                 />
               )),
             )}
-            <FrontierHorizon
-              points={frontierPoints}
-              bounds={plot}
-              open={horizonOpenSide}
-              muted={muted}
-            />
             {/* Each step along the frontier answers the pointer with the trade it makes; the stars' own targets sit above it. */}
             {frontier.map((row, index) => {
               if (index === 0) return null;

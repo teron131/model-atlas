@@ -1,6 +1,6 @@
 "use client";
 
-/** The Timeline panel owns the view's state and interactions (lab filter, find field, time window, pick and pointer, replay) and renders what `scene.ts` derives from them, with Labs, Lookback, and the evidence disclosure beneath; it loads only the published chart points, leaving full evidence to `TimelineEvidence`. */
+/** The Timeline panel owns the view's state and interactions (lab filter, find field, time window, pick and pointer, replay) and renders what `scene.ts` derives from them, with Labs and the evidence disclosure beneath; it loads only the published chart points, leaving full evidence to `TimelineEvidence`. */
 
 import dynamic from "next/dynamic";
 import {
@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 
-import { clamp01 } from "../../../../src/model-atlas/math-utils";
+import { clamp01, easeOut } from "../../../../src/model-atlas/math-utils";
 import type { ModelAtlasModel } from "../../../../src/model-atlas/stats/types";
 import { positionCatalogId } from "../../../../src/model-atlas/timeline/schemas";
 import { openModelSheet } from "../../model-sheet/open";
@@ -25,6 +25,7 @@ import type { SearchDocument } from "../../shared/search";
 import { useUrlState } from "../../use-url-state";
 import { ChartFind, chartFindMatches, type ChartFindState, useChartFind } from "../ChartFind";
 import { InstrumentReadout } from "../ChartReadout";
+import { Horizon } from "../plot/Horizon";
 import {
   CursorProjectionLayer,
   markHighlight,
@@ -35,9 +36,7 @@ import {
 import { placeBesideStars } from "../plot/label-placement";
 import {
   CHART_WIDTH,
-  FrontierHorizon,
   LabelMasks,
-  PlotFrame,
   starCore,
   StarGlows,
   TextPointLabel,
@@ -57,9 +56,8 @@ import {
 } from "./chart-data";
 import { coverageFrontier, frontierTies, RECORD_MINIMUM_SUPPORT } from "./frontier";
 import { TimelineLabs } from "./Labs";
-import { TimelineLookback } from "./Lookback";
 import { OrganizationSelect } from "./OrganizationSelect";
-import { easeOut, followReplayPlan, useReplay } from "./replay";
+import { followReplayPlan, useReplay } from "./replay";
 import {
   addedNameCallouts,
   addedNames,
@@ -95,7 +93,7 @@ export const TimelinePanel = memo(function TimelinePanel({
   const [period, setPeriod] = useUrlState("timeline-period");
   const [providers, setProviders] = useUrlState("timeline-provider");
   const [preview, setPreview] = useState<TimelinePoint | null>(null);
-  // The lab a Labs row points at, the one hover that lights a lab; a star the pointer passes over only flares and fills the readout.
+  // The lab a Labs star points at, the one hover that lights a lab; a star the pointer passes over only flares and fills the readout.
   const [rowLab, setRowLab] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const pointLabRow = useCallback((model: TimelinePoint | null) => {
@@ -220,7 +218,7 @@ export const TimelinePanel = memo(function TimelinePanel({
     () => chartFindMatches(find, findDocuments, timelineSuggestionRow, (point) => point.id),
     [find, findDocuments],
   );
-  // Only the lab a Labs row points at, or else the picked model's, draws its records, so its line is read against the field's frontier one lab at a time.
+  // Only the lab a Labs star points at, or else the picked model's, draws its records, so its line is read against the field's frontier one lab at a time.
   const focusLab = rowLab ?? picked?.provider;
   const labRecords = useMemo(
     () =>
@@ -275,6 +273,8 @@ export const TimelinePanel = memo(function TimelinePanel({
     ticks,
     horizon,
     reveal,
+    rim,
+    muted,
     labPrior,
     labSegments,
     sky,
@@ -542,7 +542,20 @@ export const TimelinePanel = memo(function TimelinePanel({
         ) : (
           <>
             <div {...plotHost} className={`${styles.chartWrap} ${timeline.chart}`}>
-              <SkyPlot scene={sky}>
+              <SkyPlot
+                scene={sky}
+                horizon={
+                  <Horizon
+                    across="window"
+                    rim={rim}
+                    leader={horizon.at(-1) ?? null}
+                    muted={muted}
+                    moving={frame != null}
+                    width={width}
+                    bounds={plotBounds}
+                  />
+                }
+              >
                 <svg
                   ref={svgRef}
                   viewBox={`0 0 ${width} ${height}`}
@@ -573,7 +586,6 @@ export const TimelinePanel = memo(function TimelinePanel({
                       labels={shownCallouts}
                     />
                   </defs>
-                  <PlotFrame width={width} height={height} margin={margin} />
                   <XAxisTicks
                     ticks={ticks}
                     xPoint={(value) => x(new Date(value))}
@@ -631,13 +643,6 @@ export const TimelinePanel = memo(function TimelinePanel({
                     </>
                   )}
                   <g clipPath={frame == null ? undefined : `url(#${cameraClip})`}>
-                    {/* Records hold until they are beaten, so the record standing at the window's start enters there, as each lab's line does, and the reached region runs on to the chart's present edge. */}
-                    <FrontierHorizon
-                      points={horizon}
-                      bounds={{ ...plotBounds, right: reveal }}
-                      open="right"
-                      muted={sky.muted}
-                    />
                     {frame == null || !horizon.length ? null : (
                       <circle
                         className={timeline.replayTip}
@@ -756,7 +761,6 @@ export const TimelinePanel = memo(function TimelinePanel({
               onPoint={pointLabRow}
               onPick={pickLabRow}
             />
-            <TimelineLookback points={population} located={find.located} matches={matches} />
           </>
         )}
         {!visible.length && navigator}

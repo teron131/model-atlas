@@ -60,6 +60,8 @@ const LEFT = 70;
 const MIN_COLUMN = 67;
 // Text starts this far into its column.
 const INSET = 4;
+// A podium name's width per character, a generous mean for its face, so only a name wider than its column is squeezed into it.
+const NAME_PER_CHAR = 6.4;
 const HEAD = { chip: 14, count: 25, name: 44, height: 56 };
 const PLACE_ROW = 48;
 const GAP = 14;
@@ -113,11 +115,13 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
   );
   const width = Math.max(layout.width, LEFT + domains.length * MIN_COLUMN);
   const column = (width - LEFT) / domains.length;
+  const nameRoom = column - 2 * INSET;
   const plot = layout.compact ? PLOT.compact : PLOT.full;
   const placeTop = (place: number) => HEAD.height + place * PLACE_ROW;
   const plotTop = placeTop(PODIUM.length) + GAP;
   const plotBottom = plotTop + plot;
-  const height = plotBottom + 8;
+  // The foot holds the scale's lowest name, on the planet beneath the edge's light.
+  const height = plotBottom + 26;
   const bounds = { left: LEFT, right: width, top: plotTop, bottom: plotBottom };
   const marks = useMemo(
     () =>
@@ -247,7 +251,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                 <text className={graphs.plotNote} x={0} y={plotTop + SKY_TOP + 3}>
                   Best
                 </text>
-                <text className={graphs.plotNote} x={0} y={plotBottom - 6}>
+                <text className={graphs.plotNote} x={0} y={plotBottom + 18}>
                   Lowest
                 </text>
               </>
@@ -260,7 +264,9 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
           found={[...find.located].flatMap(([row, at]) =>
             marks.flatMap((mark) => (mark.standing.row.key === row ? [{ key: mark.key, at }] : [])),
           )}
-          horizon
+          altitude
+          horizon="foot"
+          clearing={bounds}
           label={`Every model's standing in each of ${domains.length} domains, with each domain's three best named`}
           onLeave={() => setHovered(null)}
         >
@@ -318,7 +324,9 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                             className={styles.podiumName}
                             x={left + INSET}
                             y={top + 12 + line * 13}
-                            textLength={part.length > 9 ? column - 2 * INSET : undefined}
+                            textLength={
+                              part.length * NAME_PER_CHAR > nameRoom ? nameRoom : undefined
+                            }
                             lengthAdjust="spacingAndGlyphs"
                           >
                             {clippedName(part, 14)}
@@ -393,7 +401,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
           />
         </SkyFigure>
         {domains.some((domain) => domain.ranked.length < domain.standings.length) ? (
-          <p className={styles.support}>
+          <p className={`${graphs.captionNote} ${styles.support}`}>
             * Unranked. The model reports less than {MIN_SUPPORT * 100}% of the domain’s benchmark
             weight.
           </p>

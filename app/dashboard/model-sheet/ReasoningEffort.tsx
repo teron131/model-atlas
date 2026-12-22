@@ -174,10 +174,7 @@ function EffortPlot({
     width: plot.width,
     height: plot.height,
     bounds: plot.bounds,
-    sky: false,
-    rim: [],
-    trail: null,
-    muted: false,
+    altitude: false,
     stars: marks
       .filter((mark) => mark.lit)
       .map(({ key, cx, cy, color }) => ({

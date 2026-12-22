@@ -34,7 +34,15 @@ import { formatTooltipScore } from "../format";
 import { GraphToggle } from "../GraphToggle";
 import { starGuide, usePick, XAxisGuides } from "../plot/Interaction";
 import { CHART_WIDTH, monoWidth, plotBoundsFor, XAxisTicks } from "../plot/Primitives";
-import { BAR_STAR_SCALE, clippedName, QUIET, RowLabel, rowNameBox, Trail } from "../plot/RowChart";
+import {
+  BAR_STAR_SCALE,
+  clippedName,
+  QUIET,
+  RowLabel,
+  rowNameBox,
+  ROWS_ABOVE_HORIZON,
+  Trail,
+} from "../plot/RowChart";
 import { MUTED_STAR_GLOW } from "../plot/sky-renderer";
 import { type FigureStar, SkyFigure, StarMarks } from "../plot/SkyFigure";
 import { useChartLayout } from "../use-chart-layout";
@@ -245,7 +253,7 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
         textEdges="both"
         height={stacked.height}
         bounds={bounds}
-        sky={false}
+        horizon="foot"
         stars={stars}
         flare={pointed?.variant.key ?? null}
         label={`${metric.label} by reasoning effort for ${families.length} models`}
@@ -385,7 +393,10 @@ function stack(families: readonly ChartVariant[][], head: number) {
     tops.push(next + head);
     next += head + family.length * ROWS.pitch + ROWS.groupGap;
   }
-  return { tops, height: Math.max(next, MARGIN.top + ROWS.leastBody) + MARGIN.bottom };
+  return {
+    tops,
+    height: Math.max(next, MARGIN.top + ROWS.leastBody) + ROWS_ABOVE_HORIZON + MARGIN.bottom,
+  };
 }
 
 /** The measure's scale over `range`, left to right, every line running from zero, with the median's tick flagged, since its line and name stand apart from the grid. A score's scale is linear. A ratio's follows the square root, so lengths still order and compare from zero while a cheap model's efforts stay readable beside one many times costlier: 4× runs twice as long as 1×. */

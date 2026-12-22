@@ -5,12 +5,20 @@
  * A plot drawn wider than its host scrolls sideways inside it, as the leaderboard's table does, instead of squeezing; a mouse, which has no sideways scroll, pans it by dragging any mark tagged `data-pans`.
  */
 
-import { type CSSProperties, type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import {
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+} from "react";
 
 import { useDragPan } from "../../shared/use-drag-pan";
 import type { useChartLayout } from "../use-chart-layout";
+import { Horizon } from "./Horizon";
 import { pickAt, pickHandlers, type PickName, type PickStar } from "./Interaction";
-import { CHART_WIDTH, type PlotBounds, StarMark } from "./Primitives";
+import { horizonAcross, type PlotBounds, StarMark } from "./Primitives";
 import type { SkyPlotScene, SkyPlotStar } from "./sky-renderer";
 import { SkyPlot } from "./SkyPlot";
 
@@ -38,8 +46,9 @@ export function SkyFigure({
   stars,
   flare,
   found = [],
-  sky = true,
-  horizon = false,
+  altitude = false,
+  horizon,
+  clearing,
   label,
   underlay,
   role = "img",
@@ -51,7 +60,7 @@ export function SkyFigure({
   layout: ReturnType<typeof useChartLayout>;
   /** The width the plot is drawn at, when a chart needs more than its host gives. */
   width?: number;
-  /** Marks in the plot's coordinates that hold the left edge while the plot scrolls, on an opaque strip `width` wide; they are drawn here and not in `children`. */
+  /** Marks in the plot's coordinates that hold the left edge while the plot scrolls and fades out before them, in a strip `width` wide; they are drawn here and not in `children`. */
   pinned?: { width: number; marks: ReactNode };
   /** A fixed overview can pan a wide plot through its native scroller. */
   overview?: (scroller: RefObject<HTMLDivElement | null>) => ReactNode;
@@ -59,17 +68,19 @@ export function SkyFigure({
   textEdges?: "both";
   height: number;
   bounds: PlotBounds;
-  /** Paints the plot as sky; a table's rows leave it off, so their stars sit on the bare panel at one size and light. */
-  sky?: boolean;
-  /** Lights the plot's foot as the sky's horizon, for marks that rise from it. */
-  horizon?: boolean;
+  /** Lets stars grow and brighten with height; a table's rows leave it off, so theirs keep one size and light. */
+  altitude?: boolean;
+  /** The section's horizon behind the figure: `foot` lays it level under the plot from one side of the window to the other, and a chart that draws its own passes that `Horizon`, at the coordinates of the host. */
+  horizon?: "foot" | ReactElement;
+  /** Where the chart's dots stand free in the sky over a `foot` horizon, whose faint stars leave it clear; a chart that draws its own horizon passes it there. */
+  clearing?: PlotBounds;
   stars: readonly SkyPlotStar[];
   /** Key of the star under the pointer, which flares. */
   flare: string | null;
   /** Stars of the models the find field located, which flare out once from when they were located. */
   found?: SkyPlotScene["found"];
   label: string;
-  /** Lines beneath the stars, whose light lies over them, as `SkyPlot` draws them; only a plot without sky takes them. */
+  /** Lines beneath the stars, whose light lies over them, as `SkyPlot` draws them. */
   underlay?: ReactNode;
   /** `group` when the figure's marks are buttons, so assistive technology reaches them, as it does the Timeline's stars. */
   role?: "img" | "group";
@@ -104,20 +115,12 @@ export function SkyFigure({
     if (reveal >= scrollLeft + pinnedWidth && reveal <= scrollLeft + clientWidth) return;
     scroller.scrollLeft = reveal - (pinnedWidth + clientWidth) / 2;
   }, [reveal, scrolls, pinnedWidth]);
+  const foot = horizonAcross([{ x: layout.width / 2, y: bounds.bottom }], bounds, null);
   const scene: SkyPlotScene = {
     width,
     height,
     bounds,
-    sky,
-    // A rim along the plot's foot leaves no room for a planet beneath it, so only its light shows.
-    rim: horizon
-      ? [
-          { x: bounds.left, y: bounds.bottom },
-          { x: bounds.right, y: bounds.bottom },
-        ]
-      : [],
-    trail: null,
-    muted: false,
+    altitude,
     stars,
     flare,
     found,
@@ -128,45 +131,61 @@ export function SkyFigure({
       {...plotHost}
       className={styles.chartWrap}
       data-text-edges={textEdges ?? (pinned == null ? undefined : "left")}
-      // The cap fits a plot to its host; a plot drawn wider than the cap keeps its own width and scrolls rather than shrinking into it.
-      style={{ "--chart-max-width": `${Math.max(width, CHART_WIDTH)}px` } as CSSProperties}
     >
       {scrolls && overview?.(scrollerRef)}
       <div
-        className={styles.scroller}
-        data-scrolls={scrolls || undefined}
-        ref={scrollerRef}
-        {...pan}
+        className={styles.figureStage}
+        style={{ "--pinned-width": `${pinnedWidth}px` } as CSSProperties}
       >
-        <div className={styles.scrollStage} style={{ width }}>
-          <SkyPlot scene={scene} underlay={underlay}>
-            <svg
-              viewBox={`0 0 ${width} ${height}`}
-              role={role}
-              aria-label={label}
-              {...(pick == null
-                ? {}
-                : pickHandlers({
-                    hitAt: (at) => pickAt(at, bounds, pick.stars, pick.names),
-                    onPoint: pick.onPoint,
-                    onPick: pick.onPick,
-                  }))}
-              onPointerLeave={onLeave}
-            >
-              {children}
-            </svg>
-          </SkyPlot>
-          {pinned == null ? null : (
-            <svg
-              className={styles.pinned}
-              viewBox={`0 0 ${pinned.width} ${height}`}
-              style={{ width: pinned.width, height, margin: 0 }}
-              aria-hidden="true"
-            >
-              {pinned.marks}
-            </svg>
-          )}
+        {/* A plot wider than its host scrolls over a horizon that stays put. */}
+        {horizon === "foot" ? (
+          <Horizon
+            across="window"
+            rim={foot}
+            leader={null}
+            width={layout.width}
+            bounds={bounds}
+            clearing={clearing}
+          />
+        ) : (
+          horizon
+        )}
+        <div
+          className={styles.scroller}
+          data-scrolls={scrolls || undefined}
+          ref={scrollerRef}
+          {...pan}
+        >
+          <div className={styles.scrollStage} style={{ width }}>
+            <SkyPlot scene={scene} underlay={underlay}>
+              <svg
+                viewBox={`0 0 ${width} ${height}`}
+                role={role}
+                aria-label={label}
+                {...(pick == null
+                  ? {}
+                  : pickHandlers({
+                      hitAt: (at) => pickAt(at, bounds, pick.stars, pick.names),
+                      onPoint: pick.onPoint,
+                      onPick: pick.onPick,
+                    }))}
+                onPointerLeave={onLeave}
+              >
+                {children}
+              </svg>
+            </SkyPlot>
+          </div>
         </div>
+        {pinned == null ? null : (
+          <svg
+            className={styles.pinned}
+            viewBox={`0 0 ${pinned.width} ${height}`}
+            style={{ width: pinned.width, height, margin: 0 }}
+            aria-hidden="true"
+          >
+            {pinned.marks}
+          </svg>
+        )}
       </div>
     </div>
   );

@@ -1137,6 +1137,7 @@
 
   .documentTitle:global(.dashboard-section-title) {
     margin-top: clamp(26px, 5svh, 46px);
+    padding-inline: calc(var(--research-inset) - var(--page-gutter));
   }
 
   .article h2 {

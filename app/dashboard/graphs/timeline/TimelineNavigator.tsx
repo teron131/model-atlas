@@ -11,6 +11,7 @@ import { HorizonLightStops } from "../plot/Primitives";
 import type { TimelinePoint } from "./chart-data";
 import { coverageFrontier } from "./frontier";
 
+import graphs from "../graphs.module.css";
 import styles from "./timeline.module.css";
 
 // The narrowest window the overview's edges allow, as a share of the full span.
@@ -99,12 +100,14 @@ export function TimelineNavigator({
               d={`${horizonPath}L992,64L${horizon[0]!.x.toFixed(1)},64Z`}
               fill={`url(#${horizonId}-land)`}
             />
-            <path
-              className={styles.navigatorRim}
-              d={horizonPath}
-              stroke={`url(#${horizonId}-rim)`}
-              vectorEffect="non-scaling-stroke"
-            />
+            <g stroke={`url(#${horizonId}-rim)`} fill="none">
+              <path className={graphs.horizonMist} d={horizonPath} />
+              <path
+                className={styles.navigatorRim}
+                d={horizonPath}
+                vectorEffect="non-scaling-stroke"
+              />
+            </g>
           </>
         ) : null}
         {/* The overview stretches to its width, so each dot is a round cap on a screen-sized stroke and stays a circle at any width. */}
@@ -172,6 +175,7 @@ export function TimelineNavigator({
           <Square size={13} />
         </button>
         <button
+          className={styles.pan}
           aria-label="Pan earlier"
           disabled={range[0] <= 0}
           onClick={() => move(range[0] - span / 3)}
@@ -179,6 +183,7 @@ export function TimelineNavigator({
           <ChevronLeft size={16} />
         </button>
         <button
+          className={styles.pan}
           aria-label="Pan later"
           disabled={range[1] >= 1}
           onClick={() => move(range[0] + span / 3)}

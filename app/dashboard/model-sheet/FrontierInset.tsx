@@ -6,12 +6,11 @@ import { useMemo } from "react";
 
 import { modelVariantKey } from "../../../src/model-atlas/stats/model-variants";
 import { formatResourceRatio } from "../../shared/resource-ratio-display";
+import { Horizon } from "../graphs/plot/Horizon";
 import { calloutLabelPlacements } from "../graphs/plot/label-placement";
 import {
-  FrontierHorizon,
-  horizonRim,
-  horizonSegments,
-  horizonTrail,
+  horizonAcross,
+  polylineSegments,
   TextPointLabel,
   useLabelSizes,
 } from "../graphs/plot/Primitives";
@@ -111,23 +110,19 @@ export function FrontierInset({
     x: plot.x(point.cost),
     y: plot.y(point.intelligence),
   }));
-  const rim = horizonRim(horizon, plot.bounds, "right");
-  const trail = horizonTrail(horizon, plot.bounds, "right");
+  const rim = horizonAcross(horizon, plot.bounds, "left");
   const placements = calloutLabelPlacements({
     labels: labels.map((label) => ({ ...label, size: labelSizes[label.label] })),
     obstacles: labels.map(({ key, cx, cy, radius }) => ({ key, cx, cy, radius })),
     bounds: plot.bounds,
     reservedBoxes: plot.reservedBoxes,
-    segments: horizonSegments(rim, trail),
+    segments: polylineSegments(rim),
   });
   const sky: SkyPlotScene = {
     width: plot.width,
     height: plot.height,
     bounds: plot.bounds,
-    sky: true,
-    rim,
-    trail,
-    muted: false,
+    altitude: true,
     stars: [
       ...points.map((point) => ({
         key: modelVariantKey(point.row.model),
@@ -169,7 +164,18 @@ export function FrontierInset({
       detail={comparing ? "Intelligence against cost" : statuses[0]}
     >
       <div {...plot.plotHost} className={`${graphStyles.chartTokens} ${styles.plot}`}>
-        <SkyPlot scene={sky}>
+        <SkyPlot
+          scene={sky}
+          horizon={
+            <Horizon
+              across="plot"
+              rim={rim}
+              leader={horizon.at(-1) ?? null}
+              width={plot.width}
+              bounds={plot.bounds}
+            />
+          }
+        >
           <svg
             ref={svgRef}
             viewBox={`0 0 ${plot.width} ${plot.height}`}
@@ -177,7 +183,6 @@ export function FrontierInset({
             aria-label={description}
           >
             <SheetPlotFrame plot={plot} scoreTicks={SCORE_TICKS} />
-            <FrontierHorizon points={horizon} bounds={plot.bounds} open="right" />
             <g className={styles.dust} aria-hidden="true">
               {points.map((point) => (
                 <circle

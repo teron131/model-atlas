@@ -1,4 +1,4 @@
-/** The frontier sky: models rise as stars over a glowing horizon, and scrolling scopes the camera past the horizon into the star field. */
+/** The frontier sky: models rise as stars over a glowing horizon, and scrolling scopes the camera past the horizon while the stars go out, leaving plain night behind the dashboard. */
 
 import * as THREE from "three";
 
@@ -9,7 +9,6 @@ import {
   GRAIN_GLSL,
   hashUnit,
   HORIZON_LIGHT_GLSL,
-  RIM_PULSE_GLSL,
   skyPixelRatio,
   STAR_FRAGMENT,
   STAR_LIGHT_GLSL,
@@ -80,8 +79,6 @@ export type SkyFrame = {
   intro: number;
   /** Hero progress from 0 (at rest) to 1 (scrolled away); always 0 under reduced motion. */
   progress: number;
-  /** Progress of the flight past the hero from 0 to 1, over a fixed scroll distance; always 0 under reduced motion. */
-  flight: number;
   unitsPerPixel: number;
   width: number;
   height: number;
@@ -151,6 +148,19 @@ void main() {
 }
 `;
 
+// Light runs along the rim in `crossing` seconds, then leaves it dark for `gap` seconds, which is what sets how often the light reads; the first pass starts `start` seconds into the sky clock as the stars begin to light, and outlasts the 3.6-second opening by about a second.
+const RIM_PULSE = { start: 0.7, crossing: 4, gap: 12 };
+
+// The pulse runs just past both ends of the rim (0 to 1) so the glow enters and leaves smoothly. At time zero, including reduced motion, it rests beyond the far end.
+const RIM_PULSE_GLSL = /* glsl */ `
+float rimPulse(out float visibility) {
+  float progress = mod(time - ${RIM_PULSE.start.toFixed(1)}, ${(RIM_PULSE.crossing + RIM_PULSE.gap).toFixed(1)}) / ${RIM_PULSE.crossing.toFixed(1)};
+  float position = progress * 1.1 - 0.05;
+  visibility = smoothstep(-0.05, 0.02, min(position, 1.0 - position));
+  return position;
+}
+`;
+
 // The fine points along the sunlit limb are procedural. Only the stars in the sky above the title represent models.
 const HORIZON_FRAGMENT = /* glsl */ `
 ${SHARED_GLSL}
@@ -160,13 +170,6 @@ ${HORIZON_LIGHT_GLSL}
 ${RIM_PULSE_GLSL}
 uniform float dawn;
 varying vec2 vUv;
-
-float valueNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(grainHash(i), grainHash(i + vec2(1.0, 0.0)), u.x), mix(grainHash(i + vec2(0.0, 1.0)), grainHash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
 
 float clouds(vec2 p) {
   float total = 0.0;
@@ -202,7 +205,7 @@ void main() {
   // Keep the chart's cobalt-to-rose gradient close to the rim so the upper sky stays indigo.
   vec3 rim = mix(horizonLight(0.4), horizonLight(vUv.x), exp(-d * 10.0));
   float depth = smoothstep(horizon - 0.05, 1.0, vUv.y);
-  // The plots show charcoal through a translucent sky. The opaque opening blends that same ground into the sky before adding the rim light.
+  // The opening keeps its sky calm behind the title by mixing charcoal into it before the rim's light is added.
   vec3 sky = mix(SKY_NEAR, SKY_DEEP, depth);
   sky = mix(vec3(0.043, 0.063, 0.086), sky, mix(0.56, 1.0, scope));
   sky += rim * exp(-abs(toRim) * 4.5 / shrink) * 0.44 * light;
@@ -214,7 +217,7 @@ void main() {
 
   if (d < 0.4) {
     float grain = grainHash(gl_FragCoord.xy) - 0.5;
-    // The spark, its halo and the dust it lights all follow the same pulse as the chart frontiers.
+    // The spark, its halo and the dust it lights all follow the same pulse.
     float visible;
     float pulse = rimPulse(visible);
     float x = (vUv.x - pulse) * aspect / scale;
@@ -267,6 +270,7 @@ attribute float seed;
 attribute float frontier;
 attribute float ignition;
 attribute float focus;
+uniform float starlight;
 varying vec3 vTint;
 varying float vSize;
 varying float vSpan;
@@ -289,7 +293,7 @@ void main() {
   vSpan = span / (size * STAR_SPRITE);
   vTint = tint;
   vSize = gl_PointSize;
-  vGlow = smoothstep(0.0, 0.04, lit) * (starBrightness(seed, glint) + 0.36 * focus);
+  vGlow = smoothstep(0.0, 0.04, lit) * (starBrightness(seed, glint) + 0.36 * focus) * starlight;
   vFlash = step(0.0, lit) * exp(-max(lit, 0.0) * 16.0);
   vFrontier = frontier + focus * (1.25 - 0.9 * frontier);
   vRays = smoothstep(0.01, 0.16, lit);
@@ -304,6 +308,7 @@ attribute float seed;
 uniform vec2 resolution;
 uniform float aspect;
 uniform float wander;
+uniform float motelight;
 uniform mat4 previousView;
 uniform float shutter;
 uniform vec2 pointer;
@@ -345,7 +350,7 @@ void main() {
   }
   vTint = mix(vec3(0.28, 0.44, 1.0), vec3(0.92, 0.53, 0.65), pow(fract(seed * 17.0), 3.0));
   float light = starBrightness(seed, sparkGlint(gl_Position));
-  vGlow = (0.2 + 0.24 * seed) * light * smoothstep(0.0, 0.25, intro) * size / gl_PointSize;
+  vGlow = (0.2 + 0.24 * seed) * light * smoothstep(0.0, 0.25, intro) * motelight * size / gl_PointSize;
 }
 `;
 
@@ -384,6 +389,8 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     dawn: { value: 1 },
     scope: { value: 0 },
     shrink: { value: 1 },
+    starlight: { value: 1 },
+    motelight: { value: 1 },
   };
   const additive = {
     uniforms,
@@ -613,7 +620,10 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
       uniforms.scope.value = scope;
       // How far scoping has tightened the arc toward the limb: 1 at rest, reaching the limb before the pan carries it below the viewport.
       uniforms.shrink.value = (LIMB_RADIUS / PLANET_RADIUS) ** (1 - (1 - scope) ** 2.5);
-      camera.position.z = CAMERA_DISTANCE - scope * 5 - clamp01(frame.flight) * 4.2;
+      // Each region draws its own sky, where a leftover star would read as one of its models: the stars go out before the first region's name arrives, the motes by the hero's end.
+      uniforms.starlight.value = 1 - smoothstep((frame.progress - 0.3) / 0.35);
+      uniforms.motelight.value = 1 - smoothstep((frame.progress - 0.5) / 0.5);
+      camera.position.z = CAMERA_DISTANCE - scope * 5;
       camera.rotation.x = scope * 0.16;
       camera.updateMatrixWorld();
       const settle = (ease: number) => 1 - Math.exp(-frame.elapsed / ease);

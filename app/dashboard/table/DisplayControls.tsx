@@ -4,6 +4,8 @@
 
 import { type CSSProperties, type SyntheticEvent, useEffect, useId, useState } from "react";
 
+import { crossfade } from "../graphs/GraphToggle";
+
 import styles from "./display-controls.module.css";
 
 const MINIMUM_DISPLAY_ITEMS = 3;
@@ -42,8 +44,11 @@ export function DisplayControls({
   // The newly shown view's stars ignite only when the reader switches, not when the page opens.
   const [switched, setSwitched] = useState(false);
   const showView = (bars: boolean) => {
-    setSwitched(true);
-    onShowBarsChange(bars);
+    if (bars === showBars) return;
+    crossfade(() => {
+      setSwitched(true);
+      onShowBarsChange(bars);
+    });
   };
   const minimum = Math.min(MINIMUM_DISPLAY_ITEMS, maximum);
   useEffect(() => setDraft(String(value)), [value]);

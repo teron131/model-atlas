@@ -1,25 +1,25 @@
 /**
- * A WebGL chart shares the hero's sky and stars, with a pulse along the frontier and a soft reflection beneath it.
+ * Draws a chart's stars in the hero's light, to add over whatever lies behind them: the section's horizon, the planet, or a panel.
  * Geometry arrives in the chart's SVG coordinates: CSS pixels, y down.
  * It also renders a plotted star alone as a still image, the one star every HTML mark for a model outside the plots shows.
  */
 
+import { clamp01 } from "../../../../src/model-atlas/math-utils";
 import {
+  fitCanvas,
   FLARE_EASE,
   FLARE_FRAGMENT,
   FRONTIER_SPRITE,
-  GRAIN_GLSL,
   hashUnit,
-  HORIZON_LIGHT_GLSL,
-  REFERENCE_PLOT_HEIGHT,
-  RIM_PULSE_GLSL,
+  linkProgram,
   skyPixelRatio,
+  type SkyProgram,
   skyTint,
   STAR_FRAGMENT,
   STAR_SPRITE,
   TWINKLE_GLSL,
 } from "../../shared/sky-light";
-import type { HorizonTrail, PlotBounds } from "./Primitives";
+import type { PlotBounds } from "./Primitives";
 
 export type SkyStarRole = "star" | "frontier" | "leader";
 
@@ -41,14 +41,8 @@ export type SkyPlotScene = {
   width: number;
   height: number;
   bounds: PlotBounds;
-  /** Paints `bounds` as sky, with the horizon where a rim is given, and lets plain stars grow and brighten with height in it; without it the stars alone light the bare panel, all alike, for a chart whose rows are a table's rather than heights. */
-  sky: boolean;
-  /** The frontier's rim in ascending x, already extended to the plot edge on its open side; with fewer than two points no planet is drawn. */
-  rim: readonly { x: number; y: number }[];
-  /** The rim's guessed continuation past the frontier's closed end, along which the planet continues and the rim's light fades out. */
-  trail: HorizonTrail | null;
-  /** Dims the rim while another selection owns the chart's emphasis. */
-  muted: boolean;
+  /** Lets plain stars grow and brighten with height, for a plot whose stars stand at heights over a horizon; without it they all shine alike, for a chart whose rows are a table's. */
+  altitude: boolean;
   stars: readonly SkyPlotStar[];
   /** Key of the star being explored, which flares. */
   flare: string | null;
@@ -58,17 +52,9 @@ export type SkyPlotScene = {
   compact: boolean;
 };
 
-export type SkyRenderer = ReturnType<typeof createSkyRenderer>;
-
 /** A star's share of light while another model holds the chart's focus, matching the opacity its SVG mark keeps. */
 export const MUTED_STAR_GLOW = 0.34;
 
-// The open sky's opacity over the panel's charcoal: enough of the hero's cobalt to read as its sky, little enough that the plot still sits on a charcoal panel.
-const SKY_STRENGTH = 0.42;
-// A muted rim keeps this share of its light.
-const MUTED_RIM = 0.4;
-// The shader's room for rim points, about three times today's longest frontier; a longer rim is cut at its far end.
-const MAX_RIM = 64;
 // Sizes in CSS pixels on the hero's scale, where a sprite spans STAR_SPRITE times its size and a frontier sprite FRONTIER_SPRITE times.
 // The lowest stars stay large enough to find and point at, not only to see.
 const STAR_SIZE = { low: 9.2, high: 10.6 };
@@ -79,7 +65,7 @@ const COMPACT_SIZE = 0.8;
 const STAR_GLOW = { low: 0.9, high: 1, frontier: 1.05, leader: 1.3 };
 // A crowded plot's plain stars would blur into a haze at full light, so they dim with the square root of how much closer they sit than one per `spacing` square CSS pixels, down to `floor`; a desktop Pareto plot keeps full light, and frontier stars always do.
 const CROWD = { spacing: 3000, floor: 0.5 };
-// A chart is read among text and other panels, so its rim and stars keep only this share of their colours' saturation, calmer than the hero's sky.
+// A chart is read among text and other panels, so its stars keep only this share of their colours' saturation, calmer than the hero's sky.
 const SATURATION = 0.75;
 // A chart's frontier rays end at this share of their sprite, shorter than the hero's, so a frontier star reads as one without its rays crossing its neighbours and their names.
 const RAY_REACH = 0.55;
@@ -89,127 +75,11 @@ const FLARE_SPAN = FRONTIER_SIZE * FRONTIER_SPRITE * RAY_REACH;
 export const FRONTIER_BODY_RADIUS = FRONTIER_SIZE * STAR_SPRITE * 0.125;
 // A located star's flare opens at `1 + reach` times an explored flare's size and `1 + light` times its light, fading out over `ms`: long enough to catch the eye in a dense field, short enough to be over before the reader starts reading.
 const FOUND_FLARE = { reach: 2.4, light: 0.6, ms: 900 };
-// Distance along x, in CSS pixels at the reference plot height, over which a trail's light falls to about a third.
-const TRAIL_FADE = 40;
-
-const DEFINES = `
+const HEADER = `
 precision highp float;
 #define CHART_STARS
-#define SKY_STRENGTH ${SKY_STRENGTH.toFixed(2)}
-#define SATURATION ${SATURATION.toFixed(2)}
-#define MAX_RIM ${MAX_RIM}
 #define STAR_SPRITE ${STAR_SPRITE.toFixed(1)}
 #define FRONTIER_SPRITE ${FRONTIER_SPRITE.toFixed(1)}
-`;
-
-const QUAD_VERTEX = /* glsl */ `
-attribute vec2 corner;
-void main() {
-  gl_Position = vec4(corner, 0.0, 1.0);
-}
-`;
-
-// The hero's horizon with its circular rim replaced by the frontier polyline; lengths are CSS pixels scaled by `reach`.
-const HORIZON_FRAGMENT = /* glsl */ `
-uniform vec2 resolution;
-uniform float pixelRatio;
-uniform float time;
-uniform vec4 plot;
-uniform vec2 rim[MAX_RIM];
-uniform float rimArc[MAX_RIM];
-uniform int rimCount;
-uniform float rimLength;
-// 1 where the rim's first or last point stops inside the plot, such as at a replay's reveal, so the body ends softly there and the light fades out behind it.
-uniform vec2 rimCut;
-// The frontier's closed end along x and the direction its trail runs from there, which is zero where the rim has no trail.
-uniform vec2 trail;
-uniform float reach;
-uniform float rimStrength;
-${GRAIN_GLSL}
-${HORIZON_LIGHT_GLSL}
-${RIM_PULSE_GLSL}
-
-// Share of this device pixel, along one axis, that a span given in CSS pixels covers, so the plot's edges land as crisply as SVG.
-float cover(float from, float to, float at) {
-  return clamp(min(at + 0.5, to * pixelRatio) - max(at - 0.5, from * pixelRatio), 0.0, 1.0);
-}
-
-void main() {
-  vec2 device = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y);
-  float inPlot = cover(plot.x, plot.z, device.x) * cover(plot.y, plot.w, device.y);
-  if (inPlot <= 0.0 || rimCount < 2) {
-    gl_FragColor = vec4(SKY_DEEP, 1.0) * SKY_STRENGTH * inPlot;
-    return;
-  }
-  vec2 p = device / pixelRatio;
-  vec2 first = rim[0];
-  vec2 second = rim[1];
-  vec2 last = first;
-  vec2 beforeLast = first;
-  float toRim = 1e6;
-  float along = 0.0;
-  float rimY = first.y;
-  for (int i = 0; i < MAX_RIM - 1; i++) {
-    if (i >= rimCount - 1) break;
-    vec2 a = rim[i];
-    vec2 b = rim[i + 1];
-    vec2 ab = b - a;
-    float len = max(length(ab), 1e-3);
-    float t = clamp(dot(p - a, ab) / (len * len), 0.0, 1.0);
-    vec2 q = a + ab * t;
-    float d = length(p - q);
-    if (d < toRim) {
-      toRim = d;
-      along = rimArc[i] + t * len;
-    }
-    if (p.x >= a.x && p.x <= b.x) rimY = mix(a.y, b.y, (p.x - a.x) / max(b.x - a.x, 1e-3));
-    if (p.x > b.x) rimY = b.y;
-    beforeLast = a;
-    last = b;
-  }
-  // The reached region lies below the rim between its ends; an end inside the plot softens into the sky instead of standing as a cut edge.
-  float side = p.y > rimY ? -1.0 : 1.0;
-  float body = clamp(0.5 - side * toRim * pixelRatio, 0.0, 1.0);
-  body *= mix(step(first.x, p.x), smoothstep(first.x - 1.0, first.x + 18.0 * reach, p.x), rimCut.x);
-  body *= mix(step(p.x, last.x), smoothstep(last.x + 1.0, last.x - 18.0 * reach, p.x), rimCut.y);
-  // Past the closed end the rim only guesses the frontier's trend: the planet carries on sideways instead of ending in a wall, and only the rim's light fades.
-  // Sample across the sky itself so colour and falloff stay continuous where two stretches of rim are equally close.
-  float past = max((p.x - trail.x) * trail.y, 0.0);
-  float guessed = exp(-past * past / (${(TRAIL_FADE * TRAIL_FADE).toFixed(1)} * reach * reach));
-  vec3 light = horizonLight(clamp((p.x - plot.x) / (plot.z - plot.x), 0.0, 1.0));
-  light = mix(vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), light, SATURATION);
-  float behind = max(
-    rimCut.x * max(-dot(p - first, normalize(second - first)), 0.0),
-    rimCut.y * max(dot(p - last, normalize(last - beforeLast)), 0.0)
-  );
-  float begun = exp(-behind * behind / (1600.0 * reach * reach)) * guessed;
-  float depth = toRim / reach;
-  float lit = begun * rimStrength;
-  float visible;
-  float pulse = rimPulse(visible);
-  float spark = 0.0;
-  if (visible > 0.0) {
-    // Arc length keeps the narrow spark on the moving glow even when the frontier climbs vertically.
-    float offset = abs(along - pulse * rimLength) / reach;
-    float warmth = exp(-depth / 14.0 - offset * offset / 1600.0) * visible;
-    light = mix(light, mix(AMBER, vec3(1.0), 0.2), warmth);
-    lit *= 1.0 + warmth * 1.1;
-    spark = exp(-offset / 10.0 - depth / 3.0) * visible;
-  }
-  // Past a cut end the sky counts as far from the rim, so an empty corner stays deep.
-  float skyDistance = toRim + behind * behind / (18.0 * reach);
-  // The open sky is translucent, so the panel's charcoal shows through it; light only adds, and the planet's body is opaque.
-  vec3 sky = mix(SKY_NEAR, SKY_DEEP, smoothstep(0.0, 440.0 * reach, skyDistance)) * SKY_STRENGTH;
-  sky += light * exp(-depth / 95.0) * 0.34 * lit;
-  float reflection = exp(-depth / 38.0);
-  float dust = grainHash(gl_FragCoord.xy) - 0.5;
-  vec3 ground = PLANET_BODY + light * (0.19 + 0.10 * dust) * reflection * lit;
-  vec3 colour = mix(sky, ground, body);
-  colour += light * exp(-depth / 4.0) * 0.48 * lit;
-  colour += mix(light, vec3(1.0), 0.5) * (1.0 - smoothstep(0.25, 1.1, toRim)) * 0.6 * lit;
-  colour += AMBER * spark * 0.48 * lit;
-  gl_FragColor = vec4(colour + dither(gl_FragCoord.xy), mix(SKY_STRENGTH, 1.0, body)) * inPlot;
-}
 `;
 
 const STAR_VERTEX = /* glsl */ `
@@ -257,6 +127,7 @@ void main() {
 }
 `;
 
+const STARS = { header: HEADER, vertex: STAR_VERTEX, fragment: STAR_FRAGMENT };
 const STAR_ATTRIBUTES = [
   ["point", 2],
   ["tint", 3],
@@ -268,7 +139,7 @@ const STAR_ATTRIBUTES = [
 const STAR_STRIDE = STAR_ATTRIBUTES.reduce((sum, [, count]) => sum + count, 0);
 
 /**
- * Compile the sky for `canvas`, or return null where WebGL cannot run.
+ * Compile the stars for `canvas`, or return null where WebGL cannot run.
  * `setScene` sizes the canvas and uploads the chart; `draw` renders one frame, easing the flare over `elapsed` seconds (Infinity snaps it), and reports whether the flare is still settling.
  */
 export function createSkyRenderer(canvas: HTMLCanvasElement) {
@@ -278,24 +149,17 @@ export function createSkyRenderer(canvas: HTMLCanvasElement) {
     antialias: false,
   });
   if (gl == null) return null;
-  const horizon = program(gl, QUAD_VERTEX, HORIZON_FRAGMENT);
-  const stars = program(gl, STAR_VERTEX, STAR_FRAGMENT);
-  const flares = program(gl, FLARE_VERTEX, FLARE_FRAGMENT);
-  const triangle = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, triangle);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const stars = linkProgram(gl, STARS);
+  const flares = linkProgram(gl, {
+    header: HEADER,
+    vertex: FLARE_VERTEX,
+    fragment: FLARE_FRAGMENT,
+  });
   const starBuffer = gl.createBuffer();
 
   let scene: SkyPlotScene | null = null;
   let pixelRatio = 1;
   let starCount = 0;
-  const rim = {
-    points: new Float32Array(MAX_RIM * 2),
-    arc: new Float32Array(MAX_RIM),
-    count: 0,
-    length: 1,
-    trail: { x: 0, direction: 0 },
-  };
   const flare = { value: 0, target: null as SkyPlotStar | null, shown: null as SkyPlotStar | null };
   let found: { star: SkyPlotStar; at: number }[] = [];
 
@@ -303,31 +167,7 @@ export function createSkyRenderer(canvas: HTMLCanvasElement) {
     setScene(next: SkyPlotScene, nextPixelRatio: number) {
       scene = next;
       pixelRatio = nextPixelRatio;
-      const width = Math.max(1, Math.round(next.width * pixelRatio));
-      const height = Math.max(1, Math.round(next.height * pixelRatio));
-      if (canvas.width !== width) canvas.width = width;
-      if (canvas.height !== height) canvas.height = height;
-      const { trail } = next;
-      const line =
-        trail == null
-          ? next.rim
-          : trail.to.x < trail.from.x
-            ? [trail.to, ...next.rim]
-            : [...next.rim, trail.to];
-      rim.trail =
-        trail == null
-          ? { x: 0, direction: 0 }
-          : { x: trail.from.x, direction: Math.sign(trail.to.x - trail.from.x) };
-      const points = line.slice(0, MAX_RIM);
-      rim.count = points.length;
-      rim.length = 0;
-      points.forEach((point, index) => {
-        const previous = points[index - 1];
-        if (previous != null) rim.length += Math.hypot(point.x - previous.x, point.y - previous.y);
-        rim.points.set([point.x, point.y], index * 2);
-        rim.arc[index] = rim.length;
-      });
-      rim.length = Math.max(rim.length, 1);
+      fitCanvas(canvas, next, pixelRatio);
       const { bounds, compact } = next;
       const sizeScale = compact ? COMPACT_SIZE : 1;
       const crowd = starCrowd(next);
@@ -336,8 +176,8 @@ export function createSkyRenderer(canvas: HTMLCanvasElement) {
       [...next.stars]
         .sort((left, right) => Number(left.role !== "star") - Number(right.role !== "star"))
         .forEach((star, index) => {
-          const altitude = next.sky
-            ? Math.min(1, Math.max(0, (bounds.bottom - star.y) / (bounds.bottom - bounds.top)))
+          const altitude = next.altitude
+            ? clamp01((bounds.bottom - star.y) / (bounds.bottom - bounds.top))
             : 1;
           const size =
             star.role === "leader"
@@ -377,51 +217,21 @@ export function createSkyRenderer(canvas: HTMLCanvasElement) {
     },
     draw(time: number, elapsed: number): boolean {
       if (scene == null) return false;
-      const { width, height, bounds, compact, muted } = scene;
+      const { width, height, compact } = scene;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
-      if (scene.sky) {
-        gl.disable(gl.BLEND);
-        gl.useProgram(horizon.program);
-        const h = horizon.uniform;
-        gl.uniform2f(h("resolution"), canvas.width, canvas.height);
-        gl.uniform1f(h("pixelRatio"), pixelRatio);
-        gl.uniform1f(h("time"), time);
-        gl.uniform4f(h("plot"), bounds.left, bounds.top, bounds.right, bounds.bottom);
-        gl.uniform2fv(h("rim"), rim.points);
-        gl.uniform1fv(h("rimArc"), rim.arc);
-        gl.uniform1i(h("rimCount"), rim.count);
-        gl.uniform1f(h("rimLength"), rim.length);
-        gl.uniform2f(
-          h("rimCut"),
-          rim.count > 0 && rim.points[0]! > bounds.left + 0.5 ? 1 : 0,
-          rim.count > 0 && rim.points[(rim.count - 1) * 2]! < bounds.right - 0.5 ? 1 : 0,
-        );
-        gl.uniform2f(h("trail"), rim.trail.x, rim.trail.direction);
-        gl.uniform1f(h("reach"), Math.min(1, (bounds.bottom - bounds.top) / REFERENCE_PLOT_HEIGHT));
-        gl.uniform1f(h("rimStrength"), muted ? MUTED_RIM : 1);
-        gl.bindBuffer(gl.ARRAY_BUFFER, triangle);
-        const corner = horizon.attribute("corner");
-        gl.enableVertexAttribArray(corner);
-        gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-        gl.disableVertexAttribArray(corner);
-      }
-
-      // Light adds: onto the opaque sky inside the plot, and past its edge onto the panel, keeping the sky's alpha.
       gl.enable(gl.BLEND);
-      gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+      gl.blendFunc(gl.ONE, gl.ONE);
       gl.useProgram(stars.program);
       const s = stars.uniform;
       gl.uniform2f(s("viewport"), width, height);
       gl.uniform1f(s("pixelRatio"), pixelRatio);
       gl.uniform1f(s("time"), time);
       gl.bindBuffer(gl.ARRAY_BUFFER, starBuffer);
-      const enabled = enableStarAttributes(gl, stars);
+      stars.readBuffer(STAR_ATTRIBUTES);
       gl.drawArrays(gl.POINTS, 0, starCount);
-      for (const location of enabled) gl.disableVertexAttribArray(location);
 
       gl.useProgram(flares.program);
       const f = flares.uniform;
@@ -450,9 +260,8 @@ export function createSkyRenderer(canvas: HTMLCanvasElement) {
       return Math.abs((flare.target == null ? 0 : 1) - flare.value) > 0.002 || bursting;
     },
     dispose() {
-      gl.deleteBuffer(triangle);
       gl.deleteBuffer(starBuffer);
-      for (const { program: linked } of [horizon, stars, flares]) gl.deleteProgram(linked);
+      for (const { program } of [stars, flares]) gl.deleteProgram(program);
     },
   };
 }
@@ -465,7 +274,12 @@ const STILL_STAR: Record<SkyStarRole, { size: number; glow: number }> = {
 };
 const stillImages = new Map<string, string | null>();
 let still:
-  | { gl: WebGLRenderingContext; stars: ReturnType<typeof program>; buffer: WebGLBuffer }
+  | {
+      canvas: HTMLCanvasElement;
+      gl: WebGLRenderingContext;
+      stars: SkyProgram;
+      buffer: WebGLBuffer;
+    }
   | null
   | undefined;
 
@@ -476,7 +290,6 @@ export function stillStarSpan(role: SkyStarRole): number {
 
 /**
  * A plotted star as a still image, for an HTML mark that stands for a model outside the plots, so the mark is the plots' own star: their shader, tint, size, and light.
- * The sky adds a star's light to what lies beneath, while the image carries that light as colour over transparency, which looks the same on the dark surfaces these marks sit on.
  * Images are cached by role and colour; null where WebGL cannot run.
  */
 export function stillStarImage(color: string, role: SkyStarRole): string | null {
@@ -484,26 +297,30 @@ export function stillStarImage(color: string, role: SkyStarRole): string | null 
   const cached = stillImages.get(key);
   if (cached !== undefined) return cached;
   if (still === undefined) {
-    const gl = document
-      .createElement("canvas")
-      .getContext("webgl", { alpha: false, antialias: false, preserveDrawingBuffer: true });
+    const canvas = document.createElement("canvas");
+    const gl = canvas.getContext("webgl", { antialias: false });
     still =
       gl == null
         ? null
-        : { gl, stars: program(gl, STAR_VERTEX, STAR_FRAGMENT), buffer: gl.createBuffer()! };
+        : {
+            canvas,
+            gl,
+            stars: linkProgram(gl, STARS),
+            buffer: gl.createBuffer()!,
+          };
   }
   if (still == null) {
     stillImages.set(key, null);
     return null;
   }
-  const { gl, stars, buffer } = still;
+  const { canvas, gl, stars, buffer } = still;
   const span = stillStarSpan(role);
   const pixelRatio = skyPixelRatio("chart");
   const pixels = Math.ceil(span * pixelRatio);
-  gl.canvas.width = pixels;
-  gl.canvas.height = pixels;
+  canvas.width = pixels;
+  canvas.height = pixels;
   gl.viewport(0, 0, pixels, pixels);
-  gl.clearColor(0, 0, 0, 1);
+  gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT);
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE);
@@ -526,50 +343,11 @@ export function stillStarImage(color: string, role: SkyStarRole): string | null 
     ]),
     gl.STATIC_DRAW,
   );
-  const enabled = enableStarAttributes(gl, stars);
+  stars.readBuffer(STAR_ATTRIBUTES);
   gl.drawArrays(gl.POINTS, 0, 1);
-  for (const location of enabled) gl.disableVertexAttribArray(location);
-  const light = new Uint8Array(pixels * pixels * 4);
-  gl.readPixels(0, 0, pixels, pixels, gl.RGBA, gl.UNSIGNED_BYTE, light);
-  // Light added to black becomes colour over transparency: the brightest channel is the pixel's opacity and the colour is the light divided by it, so light (64, 32, 0) → colour (255, 128, 0) at opacity 64. WebGL reads rows bottom up, so they are flipped.
-  const sheet = document.createElement("canvas");
-  sheet.width = pixels;
-  sheet.height = pixels;
-  const context = sheet.getContext("2d")!;
-  const image = context.createImageData(pixels, pixels);
-  for (let row = 0; row < pixels; row++) {
-    for (let column = 0; column < pixels; column++) {
-      const from = ((pixels - 1 - row) * pixels + column) * 4;
-      const to = (row * pixels + column) * 4;
-      const alpha = Math.max(light[from]!, light[from + 1]!, light[from + 2]!);
-      for (let channel = 0; channel < 3; channel++) {
-        image.data[to + channel] =
-          alpha === 0 ? 0 : Math.round((light[from + channel]! * 255) / alpha);
-      }
-      image.data[to + 3] = alpha;
-    }
-  }
-  context.putImageData(image, 0, 0);
-  const url = sheet.toDataURL();
+  const url = canvas.toDataURL();
   stillImages.set(key, url);
   return url;
-}
-
-/** Point the star program's attributes at the bound buffer's interleaved stars, returning the locations to disable after drawing. */
-function enableStarAttributes(
-  gl: WebGLRenderingContext,
-  linked: ReturnType<typeof program>,
-): number[] {
-  const enabled: number[] = [];
-  let offset = 0;
-  for (const [name, count] of STAR_ATTRIBUTES) {
-    const location = linked.attribute(name);
-    gl.enableVertexAttribArray(location);
-    gl.vertexAttribPointer(location, count, gl.FLOAT, false, STAR_STRIDE * 4, offset * 4);
-    enabled.push(location);
-    offset += count;
-  }
-  return enabled;
 }
 
 /** The share of light a scene's plain stars keep for how crowded its plot is. */
@@ -577,37 +355,6 @@ function starCrowd({ bounds, stars }: Pick<SkyPlotScene, "bounds" | "stars">): n
   const plain = stars.filter((star) => star.role === "star").length;
   const area = (bounds.right - bounds.left) * (bounds.bottom - bounds.top);
   return Math.max(CROWD.floor, Math.min(1, Math.sqrt(area / (Math.max(plain, 1) * CROWD.spacing))));
-}
-
-function program(gl: WebGLRenderingContext, vertex: string, fragment: string) {
-  const compile = (type: number, source: string) => {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, DEFINES + source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-      throw new Error(`Sky shader failed to compile: ${gl.getShaderInfoLog(shader)}`);
-    }
-    return shader;
-  };
-  const linked = gl.createProgram()!;
-  gl.attachShader(linked, compile(gl.VERTEX_SHADER, vertex));
-  gl.attachShader(linked, compile(gl.FRAGMENT_SHADER, fragment));
-  gl.linkProgram(linked);
-  if (!gl.getProgramParameter(linked, gl.LINK_STATUS)) {
-    throw new Error(`Sky shader failed to link: ${gl.getProgramInfoLog(linked)}`);
-  }
-  const locations = new Map<string, WebGLUniformLocation | null>();
-  // A uniform the compiler dropped has no location, and setting it is a no-op.
-  const uniform = (name: string) => {
-    if (!locations.has(name)) locations.set(name, gl.getUniformLocation(linked, name));
-    return locations.get(name) ?? null;
-  };
-  const attributes = new Map<string, number>();
-  const attribute = (name: string) => {
-    if (!attributes.has(name)) attributes.set(name, gl.getAttribLocation(linked, name));
-    return attributes.get(name)!;
-  };
-  return { program: linked, uniform, attribute };
 }
 
 // The hero's three.js colours treat a hex tint as sRGB and light in linear values, so the chart converts the same way to match its stars, then eases them to the chart's saturation.

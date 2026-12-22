@@ -8,8 +8,6 @@
   --chart-median: rgb(var(--ink-rgb) / 0.14);
   --chart-label-fill: rgb(var(--ink-rgb) / 0.56);
   --chart-label-strong: rgb(var(--ink-rgb) / 0.62);
-  --chart-point-stroke: rgb(var(--paper-rgb) / 0.7);
-  --chart-point-stroke-strong: rgb(var(--paper-rgb) / 0.9);
   --chart-point-label: var(--ink);
   --chart-point-label-soft: rgb(var(--ink-rgb) / 0.86);
   --chart-point-label-stroke: rgb(var(--paper-rgb) / 0.82);
@@ -31,6 +29,17 @@
   font-family: var(--font-sans);
 }
 
+/* At night the dashboard's surfaces are the planet itself, so whatever covers a chart or a row takes the ground's own colour. */
+:global(html:not([data-model-atlas-theme="light"])) .atlas {
+  --paper: var(--planet);
+  --paper-rgb: var(--planet-rgb);
+  --row-alt: color-mix(in srgb, var(--paper) 99%, var(--ink));
+  --sticky-head-background: var(--paper);
+  /* Axis words also cross the lit sky, which needs them brighter than a dark panel did. */
+  --chart-label-fill: rgb(var(--ink-rgb) / 0.72);
+  --chart-label-strong: rgb(var(--ink-rgb) / 0.78);
+}
+
 /* On paper the secondary readings need the same contrast as the controls. */
 :global(html[data-model-atlas-theme="light"]) .atlas,
 :global(html[data-model-atlas-theme="light"]) .chartTokens {
@@ -39,8 +48,6 @@
   --chart-median: var(--line-strong);
   --chart-label-fill: var(--faint);
   --chart-label-strong: var(--muted);
-  --chart-point-stroke: rgb(var(--paper-rgb) / 0.86);
-  --chart-point-stroke-strong: rgb(var(--ink-rgb) / 0.46);
   --chart-point-label-soft: rgb(var(--ink-rgb) / 0.82);
   --chart-point-label-stroke: rgb(var(--paper-rgb) / 0.92);
   --chart-point-line: rgb(var(--ink-rgb) / 0.28);
@@ -68,29 +75,20 @@
   outline: 0;
 }
 
-/* A research region is a sky-set heading over one opaque plane; only the plane carries the surface. */
 .section {
   min-width: 0;
 }
 
-/* Clip rather than hidden: the plane trims its contents the same way without becoming a scroll container, so the Timeline evidence readout can stay pinned under the rail. */
+/* Nothing here clips or stacks, so a chart's horizon can span the window behind its section. */
 .panel {
   min-width: 0;
-  overflow: clip;
-  padding: 0 var(--research-inset) 20px;
+  padding-bottom: 20px;
 }
 
 /*
  * Analyses read as figures: the chart leads its plane, choices sit on the axes they control, and prose becomes a caption beneath.
- * Every row shares the graph's own width and edges, not the plane's.
+ * Every row shares the graph's own width and edges.
  */
-.figureTop,
-.figureFoot,
-.figureCaption {
-  width: min(100%, var(--chart-max-width, 1120px));
-  margin-inline: auto;
-}
-
 .figureTop,
 .figureFoot {
   --axis-control-height: 30px;
@@ -102,10 +100,6 @@
 
 .figureTop {
   align-items: flex-end;
-  padding-top: 24px;
-}
-
-.section[data-region="pareto"] .figureTop {
   padding-top: 10px;
 }
 
@@ -119,9 +113,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(100%, var(--chart-max-width, 1120px));
+  width: 100%;
   min-height: 20px;
-  margin: 8px auto 0;
+  margin: 8px 0 0;
   color: var(--muted);
   font: var(--type-body-weight) var(--type-label-size) / 1.4 var(--font-sans);
 }
@@ -204,6 +198,9 @@
 }
 /* On phones the name takes the line's first row and the facts the rows after, breaking only between facts, so none is cut short. */
 @media (max-width: 640px) {
+  .figureTop {
+    padding-top: 10px;
+  }
   .readout {
     flex-wrap: wrap;
     align-content: flex-start;
@@ -296,6 +293,13 @@
   margin: 0;
 }
 
+@container reading (max-width: 480px) {
+  .findReadout {
+    --full-words: none;
+    --short-words: inline;
+  }
+}
+
 /* The find icon's tap box already pads its glyph, so the column gap before it narrows. */
 @media (max-width: 820px) {
   .figureTop > .axisControl {
@@ -305,14 +309,28 @@
   .figureTop > .axisControl > .readout + .chartFind {
     --find-height: 44px;
   }
+
+  /* While it has focus the field takes the whole row, over whatever shares the row with it, which keeps the row's height. */
+  :has(> .chartFind:focus-within) > .chartFind {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+
+  :has(> .chartFind:focus-within) > :not(.chartFind) {
+    visibility: hidden;
+  }
 }
 
 /* A chart's find field ends its top edge as a bare icon and field in the edge's control type; its pills sit between them, widening the field to its cap before they wrap, and its suggestions hang beneath it. */
+/* At rest it is as wide as its prompt, so it ends where the plot does, and opens for typing. */
 .chartFind {
   position: relative;
   flex: 0 1 auto;
-  min-width: 260px;
+  min-width: 164px;
   max-width: min(560px, 50vw);
+}
+
+.chartFind:focus-within {
+  min-width: 260px;
 }
 
 .chartFindField {
@@ -419,12 +437,14 @@
   outline: none;
 }
 
-/* A compact chart folds the field to its icon, marked while it holds pills, with the field laid unseen over it to take the tap; while it has focus it opens to a short field with its pills. */
+/* A compact chart folds the field to its icon, marked while it holds pills, with the field laid unseen over it to take the tap; while it has focus it opens across its row with its pills. */
 @media (max-width: 820px) {
   .chartFind {
     width: 44px;
     min-width: 0;
     max-width: none;
+    /* The glyph, not the tap box around it, ends where the plot's content does. */
+    margin-right: -14px;
   }
 
   .chartFind:not(:focus-within) .chartFindTerm {
@@ -464,16 +484,13 @@
   }
 
   .chartFind:focus-within {
-    flex: 1 1 auto;
-    width: 240px;
+    width: auto;
+    margin-right: 0;
   }
 
-  /* The suggestions outgrow the short field, hanging from its right edge, where the field always sits on a compact chart. */
   .chartFind > [role="listbox"],
   .chartFind > [role="status"] {
-    left: auto;
-    right: 0;
-    width: min(320px, calc(100vw - 32px));
+    width: min(420px, 100%);
   }
 
   .chartFind:focus-within .chartFindField {
@@ -512,12 +529,11 @@
   margin-top: 8px;
 }
 
-.figureCaption .captionNote {
-  font-family: var(--font-mono);
-  font-size: var(--mono-chip);
-  font-weight: var(--type-label-weight);
-  letter-spacing: 0.01em;
-  line-height: 1.45;
+/* Sentences are set in the page's sans; the mono is for data and the controls that choose it. */
+.captionNote,
+.note {
+  color: var(--muted);
+  font: var(--type-body-weight) var(--type-label-size) / 1.5 var(--font-sans);
 }
 
 .figureCaption em,
@@ -526,9 +542,7 @@
 }
 
 .chartWrap {
-  --chart-max-width: 1120px;
   width: 100%;
-  overflow: hidden;
   padding: 6px 0 10px;
 }
 
@@ -539,21 +553,25 @@
 
 .chartWrap svg {
   display: block;
-  width: min(100%, var(--chart-max-width));
+  width: 100%;
   height: auto;
-  margin-inline: auto;
   overflow: visible;
 }
 
-/* A chart's sky stage stacks its WebGL canvas under the SVG at the SVG's own size. */
-.skyStage {
+/* A chart's sky stage stacks its WebGL canvas under the SVG at the SVG's own size; a figure stage holds the horizon outside a plot that scrolls sideways. */
+.skyStage,
+.figureStage {
   position: relative;
-  width: min(100%, var(--chart-max-width));
-  margin-inline: auto;
+  width: 100%;
 }
 
 .skyStage svg {
   position: relative;
+}
+
+/* An inline SVG leaves a gap under itself, which would stretch the stars' canvas past it. */
+.skyStage > svg {
+  display: block;
 }
 
 /* Lines beneath the stars sit at the stage's top left, sized like the SVG over them and out of the stage's flow, which `.skyStage svg` would otherwise put them in. */
@@ -562,6 +580,33 @@
   top: 0;
   left: 0;
   pointer-events: none;
+}
+
+/* The planet's edge reaches past its stage to the window's sides, under everything the page sets on it. A plot on a panel keeps its horizon to itself. */
+.horizonCanvas {
+  position: absolute;
+  z-index: -1;
+  max-width: none;
+  pointer-events: none;
+}
+
+.horizonCanvas[data-contained] {
+  z-index: auto;
+}
+
+/* The edge's SVG drawing lies where the canvas would, at its stage's coordinates. */
+:is(.skyStage, .figureStage) > .horizonDrawing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+:not([data-horizon]) > .horizonCanvas,
+[data-horizon] > .horizonDrawing {
+  display: none;
 }
 
 .skyCanvas {
@@ -581,9 +626,8 @@
   transform: translate(-50%, -50%);
 }
 
-/* Where the sky draws, it carries the horizon and the stars; the SVG's marks stay as pointer and focus targets, painted only to show keyboard focus. */
+/* Where the sky draws, it carries the stars; the SVG's marks stay as pointer and focus targets, painted only to show keyboard focus. */
 .skyStage:not([data-sky]) .skyCanvas,
-.skyStage[data-sky] .horizon,
 .skyStage[data-sky] .starGlows {
   display: none;
 }
@@ -691,10 +735,23 @@ svg:has(.cursorProjection) .axisLabel {
   text-transform: none;
 }
 
+/* A dark edge parts a figure from the lit rim it can stand on. */
+:global(html:not([data-model-atlas-theme="light"])) .atlas .axisLabel {
+  paint-order: stroke;
+  stroke: rgb(var(--paper-rgb) / 0.6);
+  stroke-linejoin: round;
+  stroke-width: 3px;
+}
+
 .axisTitle {
   fill: var(--chart-label-strong);
   font-family: var(--font-mono);
   text-transform: uppercase;
+}
+
+/* A phone's plot reaches past the panel's text, and the title over it stays in line with that text. */
+.axisTitle[data-over-plot] {
+  transform: translateX(var(--plot-overhang, 0px));
 }
 
 .cornerDirection {
@@ -712,38 +769,38 @@ svg:has(.cursorProjection) .axisLabel {
 }
 
 /* A frontier reads as a horizon: a crisp lit rim whose light rises into the open sky above it. */
-.horizon {
-  pointer-events: none;
-  transition: opacity 0.12s ease;
-}
-
 .horizonMuted {
   opacity: 0.4;
 }
 
-.rankSky {
+.rankSky,
+.uprightEdge {
   mask-image: linear-gradient(transparent, black 8%, black 92%, transparent);
   mask-origin: fill-box;
   mask-clip: fill-box;
 }
 
-.rankHaze {
-  stroke-width: 7;
-  opacity: 0.24;
-  filter: blur(5px);
+.horizonMist {
+  stroke-width: 18;
+  opacity: 0.26;
+  filter: blur(14px);
 }
 
 .rankHalo {
-  stroke-width: 2.5;
-  opacity: 0.55;
-  filter: blur(1.25px);
+  stroke-width: 4;
+  opacity: 0.46;
+  filter: blur(3px);
 }
 
 :global(html[data-model-atlas-theme="light"]) .rankSky {
   opacity: 0.4;
 }
 
-:global(html[data-model-atlas-theme="light"]) :is(.rankHaze, .rankHalo) {
+:global(html[data-model-atlas-theme="light"]) .horizonMist {
+  opacity: 0.16;
+}
+
+:global(html[data-model-atlas-theme="light"]) .rankHalo {
   display: none;
 }
 
@@ -757,7 +814,7 @@ svg:has(.cursorProjection) .axisLabel {
 }
 
 .horizonSky {
-  opacity: 0.5;
+  opacity: 0.46;
 }
 
 .horizonHalo {
@@ -775,7 +832,7 @@ svg:has(.cursorProjection) .axisLabel {
 
 /* Keep the gradient visible through a fine ink line and confine the haze to the sky. */
 :global(html[data-model-atlas-theme="light"]) .horizonSky {
-  opacity: 0.17;
+  opacity: 0.15;
 }
 
 :global(html[data-model-atlas-theme="light"]) .horizonHalo {
@@ -1363,12 +1420,6 @@ svg:has(.cursorProjection) .axisLabel {
 
 .note {
   padding: 14px 0;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--mono-chip);
-  font-weight: var(--type-label-weight);
-  letter-spacing: 0.01em;
-  line-height: 1.45;
 }
 
 .note b {
@@ -1379,44 +1430,25 @@ svg:has(.cursorProjection) .axisLabel {
   .chartWrap {
     padding: 12px 0 6px;
   }
-
-  .chartWrap svg {
-    width: min(100%, var(--chart-max-width));
-    max-width: 100%;
-    margin-inline: auto;
-  }
 }
 
 @media (max-width: 520px) {
-  /* The expanded chart owns its clipping boundary, including axis labels in the page gutter. */
-  .panel {
-    overflow: visible;
-  }
-
   /* Give phone plots the page gutters while keeping a small screen-edge clearance. */
   .chartWrap {
-    width: calc(100% + var(--page-gutter) * 2 - 8px);
-    margin-inline: calc(4px - var(--page-gutter));
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: thin;
+    --plot-overhang: calc(var(--page-gutter) - 4px);
+    width: calc(100% + var(--plot-overhang) * 2);
+    margin-inline: calc(-1 * var(--plot-overhang));
   }
 
   /* Names at a plot's edge stand at the panel's text inset, under the head or readout above them: a pinned strip's on the left, the plot still taking the right gutter it scrolls from, and a row chart's on both sides. */
   .chartWrap[data-text-edges="left"] {
-    width: calc(100% + var(--page-gutter) - 4px);
+    width: calc(100% + var(--plot-overhang));
     margin-left: 0;
   }
 
   .chartWrap[data-text-edges="both"] {
     width: 100%;
     margin-inline: 0;
-  }
-
-  .chartWrap svg {
-    width: min(100%, var(--chart-max-width));
-    max-width: 100%;
   }
 
   /*
@@ -1487,11 +1519,16 @@ svg:has(.cursorProjection) .axisLabel {
     min-height: 44px;
     flex: 0 0 auto;
   }
+
+  .chartFooterCaption {
+    column-gap: 10px;
+    letter-spacing: 0;
+  }
 }
 
 @media (max-width: 420px) {
   .figureTop > .axisControl > fieldset.metricToggle:not(.performanceToggle) {
-    gap: 6px;
+    gap: clamp(4px, 14vw - 41px, 14px);
     padding-inline: 2px;
     margin-left: -2px;
   }
@@ -1508,8 +1545,9 @@ svg:has(.cursorProjection) .axisLabel {
   }
 }
 
-/* Graph exports use chart-owned intrinsic geometry instead of the browser viewport. */
+/* Graph exports use chart-owned intrinsic geometry instead of the browser viewport, and stack the horizon over their own background. */
 .section[data-capture-layout="artifact"] {
+  isolation: isolate;
   max-width: none;
   overflow: hidden;
   padding: 18px 24px 20px;
@@ -1531,12 +1569,7 @@ svg:has(.cursorProjection) .axisLabel {
 }
 
 .section[data-capture-layout="artifact"] .panel {
-  overflow: hidden;
   padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
 }
 
 .section[data-capture-layout="artifact"] .figureTop {
@@ -1546,15 +1579,7 @@ svg:has(.cursorProjection) .axisLabel {
 .section[data-capture-layout="artifact"] .chartWrap {
   width: 100%;
   margin-inline: 0;
-  overflow: hidden;
   padding: 10px 0 8px;
-  scrollbar-width: none;
-}
-
-.section[data-capture-layout="artifact"] .chartWrap svg {
-  width: 100%;
-  max-width: 100%;
-  margin-inline: auto;
 }
 
 .section[data-capture-layout="artifact"] .axisLabel,
@@ -1601,12 +1626,18 @@ svg:has(.cursorProjection) .axisLabel {
   cursor: crosshair;
 }
 
-/* A plot wider than its host scrolls sideways inside it; the stage stacks the plot and its pinned marks in one cell so the marks can hold the left edge across the whole scroll. */
+/* A plot wider than its host scrolls sideways inside it. The sky behind it leaves nothing to hide its marks with, so they fade out at the far edge and before the pinned ones. */
 .scroller[data-scrolls] {
   position: relative;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+  mask-image: linear-gradient(
+    90deg,
+    transparent calc(var(--pinned-width) - 14px),
+    #000 var(--pinned-width) calc(100% - 14px),
+    transparent
+  );
 }
 
 .scroller[data-scrolls]::-webkit-scrollbar {
@@ -1624,20 +1655,14 @@ svg:has(.cursorProjection) .axisLabel {
 }
 
 .scrollStage {
-  display: grid;
   margin-inline: auto;
 }
 
-.scrollStage > * {
-  grid-area: 1 / 1;
-}
-
 .pinned {
-  position: sticky;
-  z-index: 1;
+  position: absolute;
+  top: 0;
   left: 0;
-  justify-self: start;
-  background: var(--paper);
+  pointer-events: none;
 }
 
 /* A row's model, in the leaderboard's name weight. */

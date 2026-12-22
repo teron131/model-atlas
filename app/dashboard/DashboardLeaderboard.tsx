@@ -264,7 +264,7 @@ export function DashboardLeaderboard({
             searchedLabels={labels}
             visibleRows={visibleRows}
             emptyMessage={emptyMessage}
-            isSorting={deferredSortState !== sortState}
+            rowsSort={deferredSortState}
             onSort={handleSort}
             onTooltip={showTooltip}
             onTooltipEnd={endTooltip}

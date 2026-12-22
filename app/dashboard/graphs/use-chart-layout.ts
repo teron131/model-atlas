@@ -7,12 +7,15 @@ import { flushSync } from "react-dom";
 
 import { useMediaQuery } from "../../shared/use-media-query";
 
-const COMPACT_CHART_MEDIA_QUERY = "(max-width: 820px)";
-// The staged copy has already dropped excluded sections such as Timeline's Labs and Lookback.
+export const COMPACT_CHART_MEDIA_QUERY = "(max-width: 820px)";
+// The staged copy has already dropped excluded sections such as Timeline's Labs.
 const CAPTURE_PLOT_SELECTOR = "[data-capture-plot]:not([data-capture-exclude] *)";
 
-// Set only inside `redrawPlotsForCapture`: the plots under `root` draw at `width` with the full layout.
-let capturePlot: { root: HTMLElement; width: number } | null = null;
+/** How far the surface around a plot reaches past its left, right, and top edges, in CSS pixels, for a sky that fills it. */
+export type Bleed = { left: number; right: number; top: number };
+
+// Set only inside `redrawPlotsForCapture`: the plots under `root` draw at `width` with the full layout, and each host's sky reaches the image's edges.
+let capturePlot: { root: HTMLElement; width: number; bleeds: Map<Element, Bleed> } | null = null;
 const capturePlotListeners = new Set<() => void>();
 
 /**
@@ -46,6 +49,18 @@ export function useChartLayout(maxWidth: number) {
   };
 }
 
+/** The image's margins around the plot that holds `mark`, while a saved image redraws it; `null` otherwise. */
+export function useCaptureBleed(mark: Element | null): Bleed | null {
+  return useSyncExternalStore(
+    subscribeCapturePlot,
+    () => {
+      const host = capturePlot == null ? null : mark?.closest(CAPTURE_PLOT_SELECTOR);
+      return host == null ? null : (capturePlot?.bleeds.get(host) ?? null);
+    },
+    () => null,
+  );
+}
+
 /**
  * Redraw the plots of `live` for its copy staged as a saved image, instead of magnifying the page's plots: they draw at the staged plots' width with the full layout for one synchronous render, their marks and sky pixels replace the staged copies, and the page returns to its own layout before the browser paints.
  * `live` carries the image's layout mark for that render, so labels are measured at the type sizes the image sets them in.
@@ -55,7 +70,13 @@ export function redrawPlotsForCapture(staged: HTMLElement, live: HTMLElement): v
   const stagedPlots = staged.querySelectorAll(CAPTURE_PLOT_SELECTOR);
   if (stagedPlots.length === 0 || plots.length !== stagedPlots.length) return;
   live.dataset.captureLayout = "artifact";
-  setCapturePlot({ root: live, width: stagedPlots[0]!.clientWidth });
+  setCapturePlot({
+    root: live,
+    width: stagedPlots[0]!.clientWidth,
+    bleeds: new Map(
+      Array.from(plots, (plot, index) => [plot, marginsWithin(staged, stagedPlots[index]!)]),
+    ),
+  });
   stagedPlots.forEach((host, index) => {
     const plot = plots[index]!;
     host.replaceChildren(...Array.from(plot.children, (mark) => mark.cloneNode(true)));
@@ -65,16 +86,33 @@ export function redrawPlotsForCapture(staged: HTMLElement, live: HTMLElement): v
       const source = skies[sky];
       const context = copy.getContext("2d");
       if (source == null || context == null) return;
-      // A star-only canvas adds light over its SVG underlay. Bake the light onto black and add it back during capture so the underlay stays visible.
-      const hasUnderlay = source.previousElementSibling instanceof SVGSVGElement;
-      context.fillStyle = hasUnderlay ? "#000" : surfaceBehind(source);
-      if (hasUnderlay) copy.style.mixBlendMode = "plus-lighter";
-      context.fillRect(0, 0, copy.width, copy.height);
+      // A plot's stars stay transparent around their light, so the horizon or the lines beneath them show.
+      if (!source.hasAttribute("data-light")) {
+        context.fillStyle = surfaceBehind(source);
+        context.fillRect(0, 0, copy.width, copy.height);
+      }
       context.drawImage(source, 0, 0);
+      // Freeze the sky in the staging document. Otherwise html-to-image moves its canvas snapshot between documents and can interrupt its own decode.
+      const image = copy.ownerDocument.createElement("img");
+      image.className = copy.className;
+      image.style.cssText = copy.style.cssText;
+      image.src = copy.toDataURL();
+      copy.replaceWith(image);
     });
   });
   delete live.dataset.captureLayout;
   setCapturePlot(null);
+}
+
+function marginsWithin(surface: Element, host: Element): Bleed {
+  const outer = surface.getBoundingClientRect();
+  const inner = host.getBoundingClientRect();
+  const { paddingTop } = window.getComputedStyle(host);
+  return {
+    left: inner.left - outer.left,
+    right: outer.right - inner.right,
+    top: inner.top + parseFloat(paddingTop) - outer.top,
+  };
 }
 
 function surfaceBehind(element: Element): string {

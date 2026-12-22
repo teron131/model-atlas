@@ -5,7 +5,6 @@
 import { type CSSProperties, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { clamp } from "../../../../src/model-atlas/math-utils";
-import { REFERENCE_PLOT_HEIGHT } from "../../shared/sky-light";
 import {
   labelRect,
   type PlacedLabel,
@@ -29,14 +28,14 @@ export type PlotBounds = {
   bottom: number;
 };
 
-export const SCATTER_CHART_HEIGHT = 600;
 export const SCATTER_CHART_MARGIN: Margin = {
   top: 14,
   right: 34,
   bottom: 34,
   left: 62,
 };
-export const CHART_WIDTH = 1120;
+/** The widest a section's plot draws; the horizon behind it goes on to the window's edges. */
+export const CHART_WIDTH = 1640;
 // Model callouts keep this far inside the plot's edges.
 const LABEL_EDGE_GUTTER = 12;
 
@@ -164,12 +163,10 @@ export function plotBoundsFor(width: number, height: number, margin: Margin): Pl
   };
 }
 
-type ScreenPoint = { x: number; y: number };
+export type ScreenPoint = { x: number; y: number };
 
-/** The side where a frontier's reached region continues past its outermost model to the plot edge. */
-type HorizonOpenSide = "left" | "right";
-
-export type HorizonTrail = { from: ScreenPoint; to: ScreenPoint };
+/** A point of a section's lit edge. `level` is its light from 0 to 1, where a lower level also softens the edge into dusk. */
+export type RimPoint = ScreenPoint & { level: number };
 
 export function polylineSegments(points: readonly ScreenPoint[]) {
   return points.slice(1).map((to, index) => ({
@@ -190,18 +187,13 @@ export function labelBounds(plot: PlotBounds): PlotBounds {
   };
 }
 
-// A trail follows the trend of this many frontier models nearest its end; a fit over the whole frontier would take in the far end's bend.
-const TRAIL_TREND_MODELS = 4;
-// A trail never falls faster than it runs, so it carries the frontier sideways instead of dropping toward the axis.
-const TRAIL_MAX_SLOPE = 1;
-
-// The rim's light rises into the open sky above it: a tight glow over a broad, faint one, so brightness falls away evenly instead of ending as a band.
-const HORIZON_SKY = [
-  { width: 4, blur: 4 },
-  { width: 12, blur: 16 },
-] as const;
-// A tight halo keeps the rim luminous without widening it.
-const HORIZON_HALO = { width: 3, blur: 2.5 } as const;
+// An edge runs this far past the plot on each side, beyond the widest window's margins.
+const RIM_REACH = 2400;
+// Past its last model a frontier falls at the slope of its nearest steps, kept between these so it neither lies flat nor drops like a wall.
+const FALL_SLOPE = { least: 0.3, most: 1 };
+// The fall takes this long in CSS pixels to leave the plot and stops this far above its foot.
+const FALL_RUN = 160;
+const FALL_FLOOR = 6;
 
 /** The horizon's cobalt-to-violet-to-rose light as SVG gradient stops, matching the --horizon-gradient token; literal so PNG exports, which drop stylesheet rules inside SVG, keep the same light. */
 export function HorizonLightStops() {
@@ -235,19 +227,6 @@ export function modelTrails(id: string, colors: readonly string[]) {
   return { defs, fills: colors.map((color) => `url(#${byColor.get(color)})`) };
 }
 
-/** A lab's full trail lights in its colour when the lab is in focus. */
-export function RankTrailGradient({ id, highlight }: { id: string; highlight?: string }) {
-  const color = highlight ?? "var(--ink)";
-  return (
-    <linearGradient id={id}>
-      <stop stopColor={color} stopOpacity={0} />
-      <stop offset="0.18" stopColor={color} stopOpacity={highlight ? 0.16 : 0.07} />
-      <stop offset="0.86" stopColor={color} stopOpacity={highlight ? 0.4 : 0.12} />
-      <stop offset="1" stopColor={color} stopOpacity={highlight ? 1 : 0.5} />
-    </linearGradient>
-  );
-}
-
 /** The rim follows the measured stars exactly. Rank colours use the plot's vertical axis so even a tie that forms a vertical line has a gradient. */
 export function RankCurve({
   stars,
@@ -270,8 +249,8 @@ export function RankCurve({
         </linearGradient>
         <linearGradient id={`${id}-sky`}>
           <stop stopColor="#253782" stopOpacity={0} />
-          <stop offset="0.6" stopColor="#4352ad" stopOpacity={0.24} />
-          <stop offset="1" stopColor="#845fa7" stopOpacity={0.3} />
+          <stop offset="0.6" stopColor="#4352ad" stopOpacity={0.15} />
+          <stop offset="1" stopColor="#845fa7" stopOpacity={0.2} />
         </linearGradient>
         <polyline id={`${id}-rim`} points={rim} />
       </defs>
@@ -281,7 +260,7 @@ export function RankCurve({
         fill={`url(#${id}-sky)`}
       />
       <g stroke={`url(#${id})`} fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <use href={`#${id}-rim`} className={styles.rankHaze} />
+        <use href={`#${id}-rim`} className={styles.horizonMist} />
         <use href={`#${id}-rim`} className={styles.rankHalo} />
         <use href={`#${id}-rim`} className={styles.horizonEdge} />
         <use href={`#${id}-rim`} className={styles.horizonRim} />
@@ -290,168 +269,40 @@ export function RankCurve({
   );
 }
 
-/** Extend frontier points, given in ascending screen x, to the plot edge on the open side at the outermost model's height. */
-export function horizonRim(
+/**
+ * Carry a frontier, given in ascending screen x, past both sides of its plot, so the edge crosses the whole window.
+ * It runs level, since the best result reached there holds, except past the `falls` side, where no model lies beyond the outermost one and it falls away at the slope of the steps nearest to it.
+ */
+export function horizonAcross(
   points: readonly ScreenPoint[],
   bounds: PlotBounds,
-  open: HorizonOpenSide,
-): ScreenPoint[] {
+  falls: "left" | "right" | null,
+): RimPoint[] {
   const first = points[0];
   const last = points.at(-1);
   if (first == null || last == null) return [];
-  return open === "right"
-    ? [...points, { x: bounds.right, y: last.y }]
-    : [{ x: bounds.left, y: first.y }, ...points];
-}
-
-/**
- * Guess how a frontier, given in ascending screen x, continues past its closed end, the side away from `open`, where no model lies beyond the outermost one: a line from that model to the plot edge at the least-squares slope of the models nearest it.
- * Null when that model sits at the edge or beyond it, as when a replay's camera has panned past it.
- */
-export function horizonTrail(
-  points: readonly ScreenPoint[],
-  bounds: PlotBounds,
-  open: HorizonOpenSide,
-): HorizonTrail | null {
-  const nearest = (open === "right" ? points : [...points].reverse()).slice(0, TRAIL_TREND_MODELS);
-  const from = nearest[0];
-  const edge = open === "right" ? bounds.left : bounds.right;
-  if (from == null || (open === "right" ? from.x - edge : edge - from.x) < 1) return null;
-  const meanX = nearest.reduce((sum, { x }) => sum + x, 0) / nearest.length;
-  const meanY = nearest.reduce((sum, { y }) => sum + y, 0) / nearest.length;
-  let covariance = 0;
-  let variance = 0;
-  for (const { x, y } of nearest) {
-    covariance += (x - meanX) * (y - meanY);
-    variance += (x - meanX) ** 2;
-  }
-  const slope =
-    variance === 0 ? 0 : clamp(covariance / variance, -TRAIL_MAX_SLOPE, TRAIL_MAX_SLOPE);
-  return { from, to: { x: edge, y: from.y + slope * (edge - from.x) } };
-}
-
-export function horizonSegments(rim: readonly ScreenPoint[], trail: HorizonTrail | null) {
-  return [
-    ...polylineSegments(rim),
-    ...(trail == null ? [] : polylineSegments([trail.from, trail.to])),
-  ];
-}
-
-/**
- * Draw a frontier the way the sky draws its horizon: a crisp lit rim whose light rises into the open sky above it.
- *
- * Every model the frontier outperforms sits inside the region below the rim, which keeps only a faint wash, so the light never clouds those models.
- */
-export function FrontierHorizon({
-  points,
-  bounds,
-  open,
-  muted = false,
-}: {
-  /** Frontier models in ascending screen x. */
-  points: readonly ScreenPoint[];
-  bounds: PlotBounds;
-  open: HorizonOpenSide;
-  /** Dimmed while another selection owns the chart's emphasis. */
-  muted?: boolean;
-}) {
-  const id = useId();
-  const rim = horizonRim(points, bounds, open);
-  const first = rim[0];
-  const last = rim.at(-1);
-  if (first == null || last == null) return null;
-  const rimPath = rim
-    .map(({ x, y }, index) => `${index ? "L" : "M"}${stableSvgNumber(x)},${stableSvgNumber(y)}`)
-    .join("");
-  const skyScale = Math.min(1, (bounds.bottom - bounds.top) / REFERENCE_PLOT_HEIGHT);
-  const skyLayers = HORIZON_SKY.map(({ width, blur }) => ({
-    width: stableSvgNumber(width * skyScale),
-    blur: stableSvgNumber(blur * skyScale),
-  }));
-  const reach = Math.max(...HORIZON_SKY.map(({ width, blur }) => width / 2 + blur * 3));
-  const landPath = `${rimPath}L${stableSvgNumber(last.x)},${stableSvgNumber(bounds.bottom)}L${stableSvgNumber(first.x)},${stableSvgNumber(bounds.bottom)}Z`;
-  const light = `${id}-light`;
-  const land = `${id}-land`;
-  const skyMask = `${id}-sky-mask`;
-  const skyLight = `${id}-sky-light`;
-  const halo = `${id}-halo`;
-  const region = {
-    x: bounds.left - reach,
-    y: bounds.top - reach,
-    width: bounds.right - bounds.left + reach * 2,
-    height: bounds.bottom - bounds.top + reach * 2,
+  const away = (side: "left" | "right"): ScreenPoint[] => {
+    const from = side === "left" ? first : last;
+    const out = side === "left" ? -1 : 1;
+    const end = (side === "left" ? bounds.left : bounds.right) + out * RIM_REACH;
+    if (falls !== side) return [{ x: end, y: from.y }];
+    const inner =
+      side === "left" ? points[Math.min(2, points.length - 1)]! : (points.at(-3) ?? first);
+    const run = Math.abs(inner.x - from.x);
+    const slope = clamp(run < 1 ? 0 : (from.y - inner.y) / run, FALL_SLOPE.least, FALL_SLOPE.most);
+    const edge = side === "left" ? bounds.left : bounds.right;
+    const reach = Math.max(FALL_RUN, (edge - from.x) * out + FALL_RUN);
+    const y = Math.min(bounds.bottom - FALL_FLOOR, from.y + slope * reach);
+    return [
+      { x: from.x + out * reach, y },
+      { x: end, y },
+    ];
   };
-  return (
-    <g
-      className={muted ? `${styles.horizon} ${styles.horizonMuted}` : styles.horizon}
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient
-          id={light}
-          gradientUnits="userSpaceOnUse"
-          x1={bounds.left}
-          y1={0}
-          x2={bounds.right}
-          y2={0}
-        >
-          <HorizonLightStops />
-        </linearGradient>
-        <linearGradient
-          id={land}
-          gradientUnits="userSpaceOnUse"
-          x1={0}
-          y1={bounds.top}
-          x2={0}
-          y2={bounds.bottom}
-        >
-          <stop offset="0" stopColor="#6f8cff" stopOpacity="0.08" />
-          <stop offset="1" stopColor="#6f8cff" stopOpacity="0" />
-        </linearGradient>
-        {skyLayers.map(({ blur }, index) => (
-          <filter key={blur} id={`${skyLight}-${index}`} filterUnits="userSpaceOnUse" {...region}>
-            <feGaussianBlur stdDeviation={blur} />
-          </filter>
-        ))}
-        <filter id={halo} filterUnits="userSpaceOnUse" {...region}>
-          <feGaussianBlur stdDeviation={HORIZON_HALO.blur} />
-        </filter>
-        {/* Only the reached region is kept dark, so the light fades out naturally past the frontier's ends while staying inside the plot's width. */}
-        <mask id={skyMask} maskUnits="userSpaceOnUse" {...region}>
-          <rect
-            x={bounds.left}
-            y={region.y}
-            width={bounds.right - bounds.left}
-            height={region.height}
-            fill="#fff"
-          />
-          <path d={landPath} fill="#000" />
-        </mask>
-      </defs>
-      <path d={landPath} fill={`url(#${land})`} />
-      <g mask={`url(#${skyMask})`}>
-        {skyLayers.map(({ width }, index) => (
-          <path
-            key={width}
-            className={styles.horizonSky}
-            d={rimPath}
-            stroke={`url(#${light})`}
-            strokeWidth={width}
-            filter={`url(#${skyLight}-${index})`}
-          />
-        ))}
-      </g>
-      <path
-        className={styles.horizonHalo}
-        d={rimPath}
-        stroke={`url(#${light})`}
-        strokeWidth={HORIZON_HALO.width}
-        filter={`url(#${halo})`}
-      />
-      <path className={styles.horizonEdge} d={rimPath} stroke={`url(#${light})`} />
-      <path className={styles.horizonRim} d={rimPath} />
-    </g>
-  );
+  return [...away("left").reverse(), ...points, ...away("right")].map(({ x, y }) => ({
+    x,
+    y,
+    level: 1,
+  }));
 }
 
 // Room a reading beside a vertical line's top end takes, so near the plot's right edge it turns to the line's left.
@@ -623,27 +474,6 @@ export function YAxisTicks({
   ));
 }
 
-/** Keep the frame empty while responsive remeasurement leaves no usable plotting area. */
-export function PlotFrame({
-  width,
-  height,
-  margin,
-}: {
-  width: number;
-  height: number;
-  margin: Margin;
-}) {
-  return (
-    <rect
-      x={margin.left}
-      y={margin.top}
-      width={Math.max(0, width - margin.left - margin.right)}
-      height={Math.max(0, height - margin.top - margin.bottom)}
-      fill="var(--chart-range-fill)"
-    />
-  );
-}
-
 export function DirectionArrow({
   bounds,
   direction: directionName,
@@ -694,10 +524,11 @@ export function YAxisTitle({
 }) {
   const plotMiddleY = margin.top + (height - margin.top - margin.bottom) / 2;
   // Above a compact plot the title starts over its scale's labels, in line with the panel's text.
-  const x = compact ? 8 : 18;
+  const x = compact ? 0 : 18;
   return (
     <text
       className={styles.axisTitle}
+      data-over-plot={compact || undefined}
       x={x}
       y={compact ? 14 : plotMiddleY}
       textAnchor={compact ? "start" : "middle"}

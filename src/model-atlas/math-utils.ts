@@ -331,3 +331,58 @@ export function smoothstep(ratio: number): number {
   const clampedRatio = clamp(ratio, 0, 1);
   return clampedRatio * clampedRatio * (3 - 2 * clampedRatio);
 }
+
+/** Progress from 0 to 1 that starts fast and settles. */
+export function easeOut(progress: number) {
+  return 1 - (1 - clamp01(progress)) ** 3;
+}
+
+/**
+ * A smooth curve through `points`, `[at, value]` pairs in ascending `at`, held level beyond either end.
+ * A monotone cubic (Fritsch–Carlson) passes through every point and never swings past one, so it turns only where the points do.
+ */
+export function monotoneCurve(points: readonly (readonly [at: number, value: number])[]) {
+  const [firstAt, firstValue] = points[0]!;
+  const [lastAt, lastValue] = points.at(-1)!;
+  const secants = points.slice(1).map(([at, value], index) => {
+    const [fromAt, fromValue] = points[index]!;
+    return at > fromAt ? (value - fromValue) / (at - fromAt) : 0;
+  });
+  const slopes = points.map((_, index) => {
+    const before = secants[index - 1];
+    const after = secants[index];
+    if (before == null) return after ?? 0;
+    if (after == null) return before;
+    return before * after <= 0 ? 0 : (before + after) / 2;
+  });
+  secants.forEach((secant, index) => {
+    if (secant === 0) {
+      slopes[index] = 0;
+      slopes[index + 1] = 0;
+      return;
+    }
+    const start = slopes[index]! / secant;
+    const end = slopes[index + 1]! / secant;
+    const size = start * start + end * end;
+    if (size > 9) {
+      const scale = 3 / Math.sqrt(size);
+      slopes[index] = scale * start * secant;
+      slopes[index + 1] = scale * end * secant;
+    }
+  });
+  return (at: number): number => {
+    if (at <= firstAt) return firstValue;
+    if (at >= lastAt) return lastValue;
+    const index = points.findIndex(([pointAt]) => at <= pointAt);
+    const [beforeAt, beforeValue] = points[index - 1]!;
+    const [afterAt, afterValue] = points[index]!;
+    const span = afterAt - beforeAt;
+    const t = (at - beforeAt) / span;
+    return (
+      (2 * t ** 3 - 3 * t ** 2 + 1) * beforeValue +
+      (t ** 3 - 2 * t ** 2 + t) * span * slopes[index - 1]! +
+      (-2 * t ** 3 + 3 * t ** 2) * afterValue +
+      (t ** 3 - t ** 2) * span * slopes[index]!
+    );
+  };
+}

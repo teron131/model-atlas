@@ -18,20 +18,18 @@ import { openModelSheet } from "../../model-sheet/open";
 import { modelName } from "../../shared/model-display";
 import { providerChartColor } from "../../shared/provider-theme";
 import { labelBoxes, type PlacedLabel } from "./label-placement";
-import type { AxisReadingAt, PlotBounds } from "./Primitives";
+import type { AxisReadingAt, PlotBounds, ScreenPoint } from "./Primitives";
 
 import styles from "../graphs.module.css";
 
 // The pointer picks the nearest point within this many plot units, and none farther away.
 const SNAP_DISTANCE = 24;
 
-type PlotPoint = { x: number; y: number };
-
 // A row chart's guide from the star at `x`, `y` down to the axis, and its reading there.
-type AxisGuide = { x: number; y: number; reading: AxisReadingAt };
+export type AxisGuide = { x: number; y: number; reading: AxisReadingAt };
 
 /** The pointer's position in the SVG's viewBox units, for an event on the SVG or on a mark inside it. */
-export function pointerPosition(event: ReactMouseEvent<SVGElement>): PlotPoint {
+export function pointerPosition(event: ReactMouseEvent<SVGElement>): ScreenPoint {
   const target = event.currentTarget;
   const svg = target instanceof SVGSVGElement ? target : target.ownerSVGElement!;
   const bounds = svg.getBoundingClientRect();
@@ -43,8 +41,8 @@ export function pointerPosition(event: ReactMouseEvent<SVGElement>): PlotPoint {
 }
 
 /** The point nearest `at` within `SNAP_DISTANCE`, or none when `at` lies outside the plot or no point is that near. */
-export function nearestPoint<Point extends PlotPoint>(
-  at: PlotPoint,
+export function nearestPoint<Point extends ScreenPoint>(
+  at: ScreenPoint,
   plot: PlotBounds,
   points: readonly Point[],
 ): Point | null {
@@ -62,7 +60,7 @@ export function nearestPoint<Point extends PlotPoint>(
 }
 
 /** A mark the pointer can pick, at its star or across the box its name covers. */
-export type PickStar = PlotPoint & { key: string };
+export type PickStar = ScreenPoint & { key: string };
 export type PickName = PlotBounds & { key: string };
 
 // A placed name picks its star across its text and this much room around it.
@@ -84,7 +82,7 @@ export function markHighlight(active: boolean, provider: string | null) {
 
 /** What the pointer at `at` picks, as Pareto picks: a name under it picks its own star, so a name away from its star is read back to it; elsewhere the nearest star within reach, and in empty sky nothing. */
 export function pickAt(
-  at: PlotPoint,
+  at: ScreenPoint,
   plot: PlotBounds,
   stars: readonly PickStar[],
   names: readonly PickName[],
@@ -101,8 +99,8 @@ export function pickHandlers<T>({
   onPoint,
   onPick,
 }: {
-  hitAt: (at: PlotPoint) => T | null;
-  onPoint: (hit: T | null, at: PlotPoint) => void;
+  hitAt: (at: ScreenPoint) => T | null;
+  onPoint: (hit: T | null, at: ScreenPoint) => void;
   onPick: (hit: T | null) => void;
 }) {
   return {
@@ -141,7 +139,7 @@ export function CursorProjectionLayer({
   yLabel,
   color,
 }: {
-  projection: PlotPoint | null;
+  projection: ScreenPoint | null;
   bounds: PlotBounds;
   xLabel: string;
   yLabel: string;
@@ -196,11 +194,22 @@ export function starGuide(x: number, y: number, text: string): AxisGuide {
   return { x, y, reading: { x, text, anchor: "middle" } };
 }
 
-function Guide({ from, to }: { from: PlotPoint; to: PlotPoint }) {
+// A guide's first dot sits this far from its star's centre, just off the body of a pointed star, because the guide is painted over the sky that draws the star.
+const STAR_EDGE = 6;
+
+function Guide({ from, to }: { from: ScreenPoint; to: ScreenPoint }) {
   const vertical = from.x === to.x;
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const edge = length === 0 ? 0 : Math.min(1, STAR_EDGE / length);
   return (
     <g>
-      <line className={styles.guideDots} x1={from.x} y1={from.y} x2={to.x} y2={to.y} />
+      <line
+        className={styles.guideDots}
+        x1={from.x + (to.x - from.x) * edge}
+        y1={from.y + (to.y - from.y) * edge}
+        x2={to.x}
+        y2={to.y}
+      />
       <path
         className={styles.guideTick}
         d={vertical ? `M${to.x - 5},${to.y}h10` : `M${to.x},${to.y - 5}v10`}

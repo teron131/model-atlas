@@ -1242,46 +1242,9 @@ button.benchmarkName {
 }
 
 @media (max-width: 720px) {
-  .sheet[data-compare] .scoreValue {
-    font-size: var(--type-data-size);
-  }
-
-  .sheet[data-compare] .scoreCell {
-    grid-template-columns: minmax(0, 1fr) 30px;
-    column-gap: 6px;
-  }
-
-  .sheet[data-compare] .scoreReading {
-    gap: 5px;
-  }
-
-  .sheet[data-compare] .support {
-    display: none;
-  }
-
   /* Phone data runs at 12px, so a narrower value column still fits a dollar balance; values keep one right edge down the list. */
   .sheet {
     --benchmark-value: 70px;
-  }
-
-  .compared {
-    --compare-gap: 4px;
-    --compare-margin: 38px;
-  }
-
-  .sheet[data-compare] .ratioCell {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 1px 6px;
-  }
-
-  .sheet[data-compare] .ratioCell strong {
-    font-size: var(--type-data-size);
-  }
-
-  .sheet[data-compare] .blend dd:not(.ratioCell) {
-    min-width: 0;
   }
 
   button.benchmarkName {
@@ -1335,38 +1298,230 @@ button.benchmarkName {
     grid-column: 1 / -1;
     grid-template-columns: max-content 1fr;
   }
+}
 
-  .sheet[data-compare] .compared :is(.compareTally, .compareHead) {
-    grid-template-columns: var(--sheet-columns);
-    gap: 10px;
+/*
+ * A phone has no width for a label column beside two models, so a comparison stands them face to face, as Duels does: the first model down the left edge, the second down the right, and each measure's name between them.
+ * A name shares its row with the two readings, and the tracks run beneath it from the centre outward, so the further star is the larger reading on either side.
+ */
+@media (max-width: 720px) {
+  .sheet[data-compare] :is(.head, .fact, .score, .ratios > div, .compared .comparedRow) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 0 14px;
+  }
+
+  /* A name lies over both halves of its row, and never over the pinned head. */
+  .sheet[data-compare] .body {
+    isolation: isolate;
+  }
+
+  .sheet[data-compare] :is(.fact, .score, .ratios > div, .compared .comparedRow) > :first-child {
+    grid-area: 1 / 1 / 2 / 3;
+    z-index: 1;
+    place-self: start center;
+    margin: 0;
+    line-height: 20px;
+    text-align: center;
+  }
+
+  .sheet[data-compare]
+    :is(.fact, .score, .ratios > div, .compared .comparedRow)
+    > :nth-child(2):not(:where(.benchmarkDetails)) {
+    grid-area: 1 / 1;
+  }
+
+  .sheet[data-compare]
+    :is(.fact, .score, .ratios > div, .compared .comparedRow)
+    > :nth-child(3):not(:where(.benchmarkDetails)) {
+    grid-area: 1 / 2;
+    text-align: right;
+  }
+
+  /* Every reading keeps the outer edge of its side, its margin and rank following it inward. */
+  .sheet[data-compare] :is(.scoreCell, .ratioCell, .compared .benchmarkCell) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    min-height: 0;
+    padding: 0;
+    line-height: 20px;
+  }
+
+  .sheet[data-compare] :is(.score, .ratios > div, .amounts .fact) > :nth-child(3),
+  .sheet[data-compare] .compared .benchmarkCell[data-side="second"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sheet[data-compare] :is(.ratioCell, .benchmarkCell):nth-child(3) > strong,
+  .sheet[data-compare] .scoreCell:nth-child(3) > .scoreReading {
+    grid-area: 1 / 2;
+  }
+
+  .sheet[data-compare] :is(.ratioCell, .benchmarkCell):nth-child(3) > .delta,
+  .sheet[data-compare] .scoreCell:nth-child(3) > .rank {
+    grid-area: 1 / 1;
+  }
+
+  .sheet[data-compare] .scoreCell:nth-child(3) > .scoreReading {
+    flex-direction: row-reverse;
+  }
+
+  .sheet[data-compare] .scoreCell:nth-child(2) > .rank {
+    text-align: left;
+  }
+
+  .sheet[data-compare]
+    :is(.scoreCell, .ratioCell, .benchmarkCell)
+    > :global(:is(.score-meter, .ratio-track)) {
+    grid-area: 2 / 1 / 3 / 3;
+    width: 100%;
+    margin: 0;
+  }
+
+  .sheet[data-compare]
+    :is(.scoreCell, .ratioCell):nth-child(2)
+    > :global(:is(.score-meter, .ratio-track)) {
+    transform: scaleX(-1);
+  }
+
+  .sheet[data-compare] :is(.scoreHead, .support, .slug) {
+    display: none;
+  }
+
+  .sheet[data-compare] :is(.scoreValue, .ratios strong) {
+    font-size: 17px;
+  }
+
+  .sheet[data-compare] .scoreReading {
+    gap: 6px;
+  }
+
+  .sheet[data-compare] .blend dd:not(.ratioCell) {
+    justify-self: stretch;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .sheet[data-compare] .fact > dd:nth-child(3) {
+    text-align: right;
+  }
+
+  .sheet[data-compare] .fact > dd:nth-child(3) :global(.modality-icons) {
+    justify-content: flex-end;
+  }
+
+  .sheet[data-compare] .amounts dl {
+    row-gap: 12px;
+  }
+
+  /* A position is a sentence, so its name stands above the two instead of between them. */
+  .sheet[data-compare]
+    [aria-labelledby="model-sheet-frontier"]
+    .fact
+    > :is(:nth-child(2), :nth-child(3)) {
+    grid-row: 2;
+  }
+
+  /* The leads open the benchmarks as the duel's score. */
+  .sheet[data-compare] .compareTally {
+    margin-bottom: 22px;
+  }
+
+  .sheet[data-compare] .compared .compareTally > :first-child {
+    align-self: center;
+  }
+
+  .compareTally .compareCount {
+    font: 600 28px / 1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
   }
 
   .compared .compareCount {
     width: auto;
-    justify-self: start;
-    margin-right: 0;
+    margin: 0;
+    line-height: 20px;
   }
 
-  /* A comparison's benchmark rows give the name a line of its own, so each model's cell keeps room for its star. */
-  .compared li.comparedRow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .compared .compareCount[data-side="first"] {
+    text-align: left;
   }
 
-  .compared li.comparedRow > :first-child {
-    grid-column: 1 / -1;
-    margin-right: 0;
+  /* A benchmark's name keeps clear of a reading and its margin on either side, and of the tracks beneath it. */
+  .sheet[data-compare] .compared li.comparedRow > .benchmarkName {
+    display: block;
+    max-width: calc(100% - 158px);
+    min-height: 0;
+    padding: 9px 0 15px;
+    line-height: 17px;
+    text-wrap: balance;
+    white-space: normal;
   }
 
-  .compared .benchmarkCell {
-    min-height: 26px;
+  .sheet[data-compare] .compared li.comparedRow > .benchmarkCell {
+    padding: 8px 0 7px;
   }
 
-  .compared .benchmarkCell[data-side="first"] {
-    padding-right: 5px;
+  .compared .benchmarkLabel {
+    margin-right: 5px;
   }
 
-  .compared .benchmarkCell[data-side="second"] {
-    padding-left: 5px;
+  .compared .benchmarkName > svg {
+    display: inline;
+    width: 12px;
+    vertical-align: -3px;
+    opacity: 0.7;
+  }
+
+  /* An open benchmark heads its card across the row, its readings beneath. */
+  .sheet[data-compare] .compared li.comparedRow[data-open] > .benchmarkName {
+    display: flex;
+    justify-self: stretch;
+    max-width: none;
+    padding-bottom: 4px;
+    text-align: left;
+  }
+
+  .sheet[data-compare] .compared li.comparedRow[data-open] > .benchmarkCell {
+    grid-row: 2;
+  }
+
+  /* Each name stands over its own edge. */
+  .sheet[data-compare] .head > .headControls {
+    margin-bottom: 10px;
+  }
+
+  .sheet[data-compare] .head > .identity,
+  .sheet[data-compare] .head > .identity + .identity {
+    grid-column: auto;
+    grid-template-columns: 26px minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .sheet[data-compare] .head > .identity + .identity {
+    grid-template-columns: minmax(0, 1fr) 26px;
+    text-align: right;
+  }
+
+  .sheet[data-compare] .head > .identity + .identity > :global(.provider-logo) {
+    grid-area: 1 / 2;
+  }
+
+  .sheet[data-compare] .identity :global(.provider-logo) {
+    width: 26px;
+    height: 26px;
+  }
+
+  .sheet[data-compare] .name {
+    font-size: 16px;
+  }
+
+  .sheet[data-compare] .kicker {
+    margin-bottom: 3px;
+    font-size: var(--type-micro-size);
+    letter-spacing: 0;
   }
 }
 
@@ -1376,19 +1531,22 @@ button.benchmarkName {
     --sheet-label: clamp(96px, 28vw, 104px);
   }
 
-  /* A phone's sheet runs to the screen's foot, so no strip of the page shows beneath it, and its last rows clear the home indicator. */
-  .sheet {
-    bottom: 0;
-    padding-bottom: env(safe-area-inset-bottom);
-    border-bottom: 0;
+  /* A phone's sheet takes the whole screen, since a strip of the page around it holds nothing to read or tap, and its first and last rows clear the notch and the home indicator. */
+  .sheet,
+  .sheet[data-compare] {
+    --sheet-inset: 0px;
+    top: 0;
+    width: 100%;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+    border: 0;
   }
 
-  /* Once the evidence scrolls, the single sheet's head folds to one line of mark, name, and actions; the kicker, the slug, and the compare search step aside until the top. The height it gives up stays as margin, so the evidence never jumps, and the sheet skips scroll anchoring, which would otherwise pull the scroll back to the top as the head folds. */
-  .sheet:not([data-compare]) {
+  /* Once the evidence scrolls, the head folds to one line: a single sheet's mark, name, and actions, or a comparison's two marks and names with the way out. The kicker, the slug, and the other controls step aside until the top. The height it gives up stays as margin, so the evidence never jumps, and the sheet skips scroll anchoring, which would otherwise pull the scroll back to the top as the head folds. */
+  .sheet {
     overflow-anchor: none;
   }
 
-  .sheet:not([data-compare]) .head[data-folded] {
+  .sheet .head[data-folded] {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 6px;
@@ -1396,15 +1554,42 @@ button.benchmarkName {
     padding-block: 8px;
   }
 
-  .sheet:not([data-compare]) .head[data-folded] .headControls {
-    grid-column: 2;
-    order: 1;
+  .sheet[data-compare] .head[data-folded] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+    padding-block: 3px;
   }
 
-  .sheet:not([data-compare])
-    .head[data-folded]
-    :is(.compareSearch, .compareToggle, .kicker, .slug) {
+  .sheet .head[data-folded] > .headControls {
+    grid-column: auto;
+    order: 1;
+    margin: 0 -13px 0 0;
+  }
+
+  .sheet .head[data-folded] :is(.compareSearch, .compareToggle, .kicker, .slug),
+  .sheet[data-compare] .head[data-folded] .headControls > button,
+  .sheet[data-compare] .head[data-folded] .actions > :not(:last-child) {
     display: none;
+  }
+
+  .sheet[data-compare] .head[data-folded] .name {
+    overflow: hidden;
+    font-size: 15px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .sheet[data-compare] .head[data-folded] > .identity {
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 7px;
+  }
+
+  .sheet[data-compare] .head[data-folded] > .identity + .identity {
+    grid-template-columns: minmax(0, 1fr) 20px;
+  }
+
+  .sheet[data-compare] .head[data-folded] .identity :global(.provider-logo) {
+    width: 20px;
+    height: 20px;
   }
 
   /* A comparison's controls leave the search what room they can: Compare keeps its mark and its star and drops its word. */
@@ -1432,46 +1617,20 @@ button.benchmarkName {
     font-size: 13px;
   }
 
-  .sheet[data-compare] {
-    --sheet-label: 100px;
-  }
-
-  /* Phone columns keep each name readable: a smaller mark and name, and no slug. */
-  .sheet[data-compare] .name {
-    font-size: 16px;
-  }
-
-  .sheet[data-compare] .identity {
-    grid-template-columns: 22px minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .sheet[data-compare] .identity :global(.provider-logo) {
-    width: 22px;
-    height: 22px;
-  }
-
-  .sheet[data-compare] .slug {
-    display: none;
-  }
-
   .facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .score,
-  .scoreHead,
-  .ratios > div,
-  .sheet[data-compare] :is(.fact, .benchmarks > li) {
+  .sheet:not([data-compare]) :is(.score, .scoreHead, .ratios > div) {
     gap: 8px;
   }
 
-  .scoreCell {
+  .sheet:not([data-compare]) .scoreCell {
     grid-template-columns: minmax(0, 1fr) 30px 50px;
     column-gap: 8px;
   }
 
-  .ratioCell {
+  .sheet:not([data-compare]) .ratioCell {
     grid-template-columns: 48px minmax(48px, 1fr);
     gap: 8px;
   }
@@ -1497,23 +1656,7 @@ button.benchmarkName {
   }
 }
 
-/* Phone columns are too narrow for a mark beside a name, so each mark sits above its name, which steps down with its kicker to keep to a line or two. */
-@media (max-width: 480px) {
-  .sheet[data-compare] .identity {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
-
-  .sheet[data-compare] .name {
-    font-size: 15px;
-  }
-
-  .sheet[data-compare] .kicker {
-    font-size: var(--type-micro-size);
-  }
-}
-
-/* The narrowest phones close up the label column and the cells so value, margin, and rank still fit. */
+/* The narrowest phones close up their controls and drop what the row has no room for. */
 @media (max-width: 380px) {
   /* A preview must fit before the tap lands or the effort buttons move out from under it. */
   .effortMetrics,
@@ -1544,23 +1687,32 @@ button.benchmarkName {
     outline: 1px solid var(--focus-ring);
   }
 
-  .sheet[data-compare] {
-    --sheet-label: 92px;
-    --benchmark-value: 60px;
+  .sheet[data-compare] .name {
+    font-size: 14px;
   }
 
-  .sheet[data-compare] .scoreCell {
-    column-gap: 4px;
+  .sheet[data-compare] .head[data-folded] .name {
+    font-size: 13px;
+  }
+
+  .sheet[data-compare] .head[data-folded] > .identity {
+    grid-template-columns: 16px minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .sheet[data-compare] .head[data-folded] > .identity + .identity {
+    grid-template-columns: minmax(0, 1fr) 16px;
+  }
+
+  .sheet[data-compare] .head[data-folded] .identity :global(.provider-logo) {
+    width: 16px;
+    height: 16px;
   }
 }
 
-/* Below 350px two columns hold only each value and its margin, so ranks stay on the single sheet. */
+/* Below 350px a half row holds only a reading and its margin, so ranks stay on the single sheet. */
 @media (max-width: 349px) {
-  .sheet[data-compare] :is(.scoreHead, .rank, [aria-labelledby="model-sheet-scores"] h3 small) {
+  .sheet[data-compare] :is(.rank, [aria-labelledby="model-sheet-scores"] h3 small) {
     display: none;
-  }
-
-  .sheet[data-compare] .scoreCell {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

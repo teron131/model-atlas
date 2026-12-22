@@ -1,4 +1,7 @@
-/** The hero and charts share the sky's light and animation clock. Chart stars have defined edges so nearby results stay distinct. */
+/**
+ * What the hero and the charts' WebGL layers share: the sky's colours and light, its one animation clock, and how a layer fits its canvas and compiles its shaders.
+ * Chart stars have defined edges so nearby results stay distinct.
+ */
 
 // A star's sprite spans this many times its size; frontier sprites span more to hold their rays.
 export const STAR_SPRITE = 3;
@@ -8,12 +11,23 @@ export const FLARE_EASE = 0.08;
 // Chart light lengths are CSS pixels for a full dashboard plot this tall and shrink with smaller plots, such as the phone layout and the model sheet's inset, so the light never outweighs them.
 export const REFERENCE_PLOT_HEIGHT = 480;
 
-// Includes `grainHash`, a per-point hash to [0, 1), and `dither`, which every sky adds to its final colour.
+// Includes `grainHash`, a per-point hash to [0, 1), `valueNoise`, which blends it smoothly between whole points, and `dither`, which every sky adds to its final colour.
 export const GRAIN_GLSL = /* glsl */ `
 float grainHash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
+}
+
+float valueNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(grainHash(i), grainHash(i + vec2(1.0, 0.0)), u.x),
+    mix(grainHash(i + vec2(0.0, 1.0)), grainHash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
 }
 
 // An 8-bit canvas has only a few dozen levels for a dark sky, so its gradients would step into visible contour bands; noise of up to one level either way breaks the steps up into an even grain.
@@ -35,23 +49,17 @@ vec3 horizonLight(float t) {
 }
 `;
 
-// Light runs along every rim on the page together: across in `crossing` seconds, whatever the rim's length, then dark for `gap` seconds, which is what sets how often the light reads; the first pass starts `start` seconds into the sky clock as the hero's stars begin to light, and outlasts the hero's 3.6-second opening by about a second.
-const RIM_PULSE = { start: 0.7, crossing: 4, gap: 12 };
-
-// The pulse runs just past both ends of the rim (0 to 1) so the glow enters and leaves smoothly. At time zero, including reduced motion, it rests beyond the far end.
-export const RIM_PULSE_GLSL = /* glsl */ `
-float rimPulse(out float visibility) {
-  float progress = mod(time - ${RIM_PULSE.start.toFixed(1)}, ${(RIM_PULSE.crossing + RIM_PULSE.gap).toFixed(1)}) / ${RIM_PULSE.crossing.toFixed(1)};
-  float position = progress * 1.1 - 0.05;
-  visibility = smoothstep(-0.05, 0.02, min(position, 1.0 - position));
-  return position;
-}
-`;
-
 // A star's slow twinkle at two beating rates, so no two stars pulse alike; expects a `time` uniform in seconds.
 export const TWINKLE_GLSL = /* glsl */ `
 float twinkle(float seed) {
   return 0.86 + 0.09 * sin(time * (1.1 + seed * 2.0) + seed * 50.0) + 0.05 * sin(time * (2.7 + seed * 3.1) + seed * 23.0);
+}
+`;
+
+// Charts lay their light over the page, so it carries its brightest channel as its opacity: a browser may drop colour brighter than its opacity, as Safari's engine does. Light (0.5, 0.25, 0) → opacity 0.5.
+export const PAGE_LIGHT_GLSL = /* glsl */ `
+vec4 pageLight(vec3 light) {
+  return vec4(light, max(light.r, max(light.g, light.b)));
 }
 `;
 
@@ -71,7 +79,9 @@ export const STAR_FRAGMENT = /* glsl */ `
 uniform float time;
 varying vec3 vTint;
 varying float vSize;
-#ifndef CHART_STARS
+#ifdef CHART_STARS
+${PAGE_LIGHT_GLSL}
+#else
 varying float vSpan;
 ${STAR_LIGHT_GLSL}
 #endif
@@ -112,7 +122,12 @@ void main() {
   colour += mix(vTint, vec3(1.0), 0.5) * exp(-r * r * 3.0) * vFlash * 0.9;
   float run = 0.85 + 0.15 * sin(length(q) * 16.0 - time * 1.4 + vSeed * 6.283);
   colour += mix(vec3(0.9, 0.94, 1.0), vTint, 0.3) * (ray(q) + ray(q.yx)) * run * vFrontier * 0.75;
-  gl_FragColor = vec4(colour * vGlow * smoothstep(1.0, 0.75, length(q)), 1.0);
+  colour *= vGlow * smoothstep(1.0, 0.75, length(q));
+#ifdef CHART_STARS
+  gl_FragColor = pageLight(colour);
+#else
+  gl_FragColor = vec4(colour, 1.0);
+#endif
 }
 `;
 
@@ -120,13 +135,15 @@ void main() {
 export const FLARE_FRAGMENT = /* glsl */ `
 uniform vec3 flareTint;
 varying float vGlow;
+${PAGE_LIGHT_GLSL}
 void main() {
   vec2 p = gl_PointCoord - 0.5;
   float radius = length(p) * 2.0;
   float halo = exp(-radius * 7.0) * 0.3;
   float rays = (exp(-abs(p.x) * 150.0) + exp(-abs(p.y) * 150.0)) * pow(max(1.0 - radius, 0.0), 1.6);
   vec3 light = mix(vec3(0.84, 0.88, 1.0), flareTint, 0.35);
-  gl_FragColor = vec4(light * (halo + rays * 0.8) * smoothstep(1.0, 0.6, radius) * vGlow, 1.0);
+  light *= (halo + rays * 0.8) * smoothstep(1.0, 0.6, radius) * vGlow;
+  gl_FragColor = pageLight(light);
 }
 `;
 
@@ -136,7 +153,7 @@ let clockSeconds = 0;
 let clockAt = 0;
 
 /**
- * Seconds on the page's one sky clock, which the hero and every chart sky read so their rims pulse together.
+ * Seconds on the page's one sky clock, which the hero and every chart layer read.
  * `now` is a frame timestamp from `requestAnimationFrame` or `performance.now()`; the first reader at a new timestamp advances the clock, so every sky drawn in one frame reads the same time, and it stands still while no sky reads it.
  */
 export function readSkyClock(now: number): number {
@@ -155,6 +172,63 @@ export function restartSkyClock(now: number) {
 /** The full-width hero caps its frame cost earlier than charts, whose small marks sit beside sharp SVG lines. */
 export function skyPixelRatio(surface: "hero" | "chart" = "hero"): number {
   return Math.min(window.devicePixelRatio || 1, surface === "chart" ? 2 : 1.5);
+}
+
+/** Size `canvas` to cover `width` by `height` CSS pixels, leaving it alone where it already does, since setting a canvas's size clears it. */
+export function fitCanvas(
+  canvas: HTMLCanvasElement,
+  { width, height }: { width: number; height: number },
+  pixelRatio: number,
+) {
+  const pixels = (length: number) => Math.max(1, Math.round(length * pixelRatio));
+  if (canvas.width !== pixels(width)) canvas.width = pixels(width);
+  if (canvas.height !== pixels(height)) canvas.height = pixels(height);
+}
+
+export type SkyProgram = ReturnType<typeof linkProgram>;
+
+/** Compile and link one of a layer's shader pairs, each led by the declarations in `header`. */
+export function linkProgram(
+  gl: WebGLRenderingContext | WebGL2RenderingContext,
+  { header, vertex, fragment }: { header: string; vertex: string; fragment: string },
+) {
+  const program = gl.createProgram()!;
+  for (const [type, source] of [
+    [gl.VERTEX_SHADER, vertex],
+    [gl.FRAGMENT_SHADER, fragment],
+  ] as const) {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, header + source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+      throw new Error(`Sky shader failed to compile: ${gl.getShaderInfoLog(shader)}`);
+    gl.attachShader(program, shader);
+  }
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+    throw new Error(`Sky shader failed to link: ${gl.getProgramInfoLog(program)}`);
+  const uniforms = new Map<string, WebGLUniformLocation | null>();
+  const attributes = new Map<string, number>();
+  return {
+    program,
+    // A uniform the compiler dropped has no location, and setting it is a no-op.
+    uniform(name: string) {
+      if (!uniforms.has(name)) uniforms.set(name, gl.getUniformLocation(program, name));
+      return uniforms.get(name) ?? null;
+    },
+    /** Read the bound buffer's floats into the attributes in `fields`, which it packs one after another, each a name and how many numbers it takes. */
+    readBuffer(fields: readonly (readonly [name: string, count: number])[]) {
+      const stride = fields.reduce((sum, [, count]) => sum + count, 0);
+      let offset = 0;
+      for (const [name, count] of fields) {
+        if (!attributes.has(name)) attributes.set(name, gl.getAttribLocation(program, name));
+        const location = attributes.get(name)!;
+        gl.enableVertexAttribArray(location);
+        gl.vertexAttribPointer(location, count, gl.FLOAT, false, stride * 4, offset * 4);
+        offset += count;
+      }
+    },
+  };
 }
 
 // Light ink, since a sky is dark wherever it draws.

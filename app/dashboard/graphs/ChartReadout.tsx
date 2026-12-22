@@ -3,10 +3,17 @@
 /** A fixed-height readout keeps the plot still while the highlighted model changes. Charts can show either short facts or aligned figures. */
 
 import { ArrowUpRight, PinOff } from "lucide-react";
-import { Fragment, useId } from "react";
+import { createContext, Fragment, useContext, useId } from "react";
+import { createPortal } from "react-dom";
+
+import { useMediaQuery } from "../../shared/use-media-query";
+import { COMPACT_CHART_MEDIA_QUERY } from "./use-chart-layout";
 
 import styles from "./graphs.module.css";
 import instrument from "./readout.module.css";
+
+/** The place beside a section's name where its chart's readout stands on wide screens; `null` outside a section. */
+export const SectionReading = createContext<HTMLElement | null>(null);
 
 type ReadoutModel = {
   name: string;
@@ -33,7 +40,8 @@ type Words = string | { full: string; short: string };
 export type ReadoutFigure = { value: string; label: Words; step?: true };
 
 /**
- * A model's figures on one line: its name and lab with its evidence, then each figure's value in data type with what it measures beside it.
+ * A model's figures: its name and lab with its evidence, then each figure's value in data type with what it measures beside it.
+ * On a wide screen they stand beside the section's name; a phone sets them over the plot.
  * Each chart sets `--readout-figures` (and `--readout-compact-figures` on phones) through `className`, columns wide enough for its longest values, so a figure never moves as the pointer reads its neighbours.
  */
 export function InstrumentReadout({
@@ -52,6 +60,8 @@ export function InstrumentReadout({
   className?: string;
 }) {
   const detailId = useId();
+  const besideName = useContext(SectionReading);
+  const compact = useMediaQuery(COMPACT_CHART_MEDIA_QUERY);
   const identity = (
     <>
       {logo ? <img className="provider-logo" src={logo} alt="" width={22} height={22} /> : null}
@@ -69,7 +79,7 @@ export function InstrumentReadout({
       </span>
     </>
   );
-  return (
+  const readout = (
     <div
       className={className == null ? instrument.readout : `${instrument.readout} ${className}`}
       aria-label={label}
@@ -95,17 +105,20 @@ export function InstrumentReadout({
         )}
         {unpin && <UnpinModel name={name} unpin={unpin} />}
       </div>
-      {figures.map((figure, index) => (
-        <span
-          key={index}
-          className={figure.step ? `${instrument.figure} ${instrument.step}` : instrument.figure}
-        >
-          <strong>{figure.value}</strong>
-          <WordsFor words={figure.label} titled />
-        </span>
-      ))}
+      <div className={instrument.figures}>
+        {figures.map((figure, index) => (
+          <span
+            key={index}
+            className={figure.step ? `${instrument.figure} ${instrument.step}` : instrument.figure}
+          >
+            <strong>{figure.value}</strong>
+            <WordsFor words={figure.label} titled />
+          </span>
+        ))}
+      </div>
     </div>
   );
+  return besideName == null || compact ? readout : createPortal(readout, besideName);
 }
 
 /** `titled` names the words in full on hover, for a column narrow enough to cut them short. */
