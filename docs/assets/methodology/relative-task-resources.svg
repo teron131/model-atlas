@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 352" role="img" aria-labelledby="title desc">
+<title id="title">Dividing by each benchmark's median puts every benchmark on one scale</title>
+<desc id="desc">Five benchmarks in rows, each with the amounts of several variants as faint points, one followed variant as a bright point, and a tick at the benchmark's median. On the left, amounts per task on a log scale: the rows sit at different places because the benchmarks differ in size. On the right, every amount is divided by its benchmark's median, which slides each row unchanged until its median stands at 1 times. The followed variant's five ratios can now be compared, and a vertical line marks their weighted median, rho.</desc>
+<style>
+text{font-family:"Avenir Next","Segoe UI",Arial,sans-serif;font-size:15px;fill:#202724}
+.num{font-family:"SFMono-Regular","SF Mono",Menlo,Consolas,monospace;font-size:14px}
+.small{font-size:12.5px}.big{font-size:18px}.strong{font-weight:600}
+.muted{fill-opacity:.62}.faint{opacity:.4}.half{opacity:.5}
+.grid{fill:none;stroke:#202724;stroke-opacity:.09}
+.guide{fill:none;stroke:#202724;stroke-opacity:.22}
+.axis{fill:none;stroke:#202724;stroke-opacity:.34}
+.ink{fill:#202724}.ink-line{fill:none;stroke:#202724}.ink-wash{fill:#202724;fill-opacity:.08}
+.ring{stroke:#f2f4f2;stroke-width:2;paint-order:stroke}.gap{stroke:#f2f4f2;stroke-width:2}
+.violet{fill:#6b47e0}.violet-line{fill:none;stroke:#6b47e0}.violet-wash{fill:#6b47e0;fill-opacity:.14}
+.rose{fill:#c93f78}.rose-line{fill:none;stroke:#c93f78}.rose-wash{fill:#c93f78;fill-opacity:.14}
+.amber{fill:#a8740c}.amber-line{fill:none;stroke:#a8740c}.amber-wash{fill:#a8740c;fill-opacity:.16}
+.h0{stop-color:#3557e6}.h1{stop-color:#6b47e0}.h2{stop-color:#d9467f}
+.land0{stop-color:#6b47e0;stop-opacity:.12}.land1{stop-color:#6b47e0;stop-opacity:.01}
+.halo{opacity:0}
+.m{font-size:1.12em}.mr,.mi,.mb{font-family:"KaTeX_Main","Latin Modern Roman","STIX Two Text","Cambria","Times New Roman",serif;font-style:normal;font-weight:400}.mb{font-weight:700}.mi{font-family:"KaTeX_Math","Latin Modern Math","STIX Two Text","Cambria Math","Times New Roman",serif;font-style:italic}
+@media (prefers-color-scheme:dark){
+text{fill:#f2f3ed}.muted{fill-opacity:.58}
+.grid{stroke:#f2f3ed;stroke-opacity:.08}.guide{stroke:#f2f3ed;stroke-opacity:.2}.axis{stroke:#f2f3ed;stroke-opacity:.3}
+.ink{fill:#f2f3ed}.ink-line{stroke:#f2f3ed}.ink-wash{fill:#f2f3ed;fill-opacity:.1}
+.ring{stroke:#0b1016}.gap{stroke:#0b1016}
+.violet{fill:#8f6bff}.violet-line{stroke:#8f6bff}.violet-wash{fill:#8f6bff;fill-opacity:.22}
+.rose{fill:#e06296}.rose-line{stroke:#e06296}.rose-wash{fill:#e06296;fill-opacity:.2}
+.amber{fill:#b98b24}.amber-line{stroke:#b98b24}.amber-wash{fill:#b98b24;fill-opacity:.22}
+.h0{stop-color:#4a72ff}.h1{stop-color:#8f6bff}.h2{stop-color:#ff92bd}
+.land0{stop-color:#6f8cff;stop-opacity:.16}.land1{stop-color:#6f8cff;stop-opacity:.02}
+.halo{opacity:.55}
+}
+</style>
+<defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter><marker id="tip-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ink" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="violet" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="rose" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="amber" d="M0 0L10 5L0 10Z"/></marker></defs>
+<g><circle class="ink halo" cx="150" cy="35" r="6.5" filter="url(#glow)"/><circle class="ink ring" cx="150" cy="35" r="4.5"/></g><text class="muted" x="163" y="40">One variant</text>
+<circle class="ring" cx="268" cy="35" r="3" style="fill:none;stroke-width:6"/><g class="half"><g><circle class="ink halo" cx="268" cy="35" r="6.5" filter="url(#glow)"/><circle class="ink ring" cx="268" cy="35" r="4.5"/></g></g><text class="muted" x="281" y="40">Other variants</text>
+<path class="ink-line" d="M404 29v12" stroke-width="2"/>
+<text class="muted" x="414" y="40">Benchmark median</text>
+<path class="axis" d="M148 282H412M478 282H730"/>
+<path class="guide" d="M600 74V282" stroke-dasharray="4 4"/>
+<path class="violet-line" d="M634 74V282" stroke-width="2.5"/>
+<path class="ink-line" d="M430 168H456" stroke-width="1.5" marker-end="url(#tip-ink)"/>
+<text x="30" y="97">Benchmark 1</text>
+<path class="grid" d="M148 92H412M478 92H730"/>
+<path class="ink-line" d="M232 79v6M232 99v6" stroke-width="2"/>
+<circle class="ring" cx="170" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="170" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="170" cy="92" r="4"/></g></g>
+<circle class="ring" cx="191" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="191" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="191" cy="92" r="4"/></g></g>
+<circle class="ring" cx="205" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="205" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="205" cy="92" r="4"/></g></g>
+<circle class="ring" cx="220" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="220" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="220" cy="92" r="4"/></g></g>
+<circle class="ring" cx="232" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="232" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="232" cy="92" r="4"/></g></g>
+<circle class="ring" cx="246" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="246" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="246" cy="92" r="4"/></g></g>
+<circle class="ring" cx="280" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="280" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="280" cy="92" r="4"/></g></g>
+<circle class="ring" cx="293" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="293" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="293" cy="92" r="4"/></g></g>
+<g><circle class="ink halo" cx="266" cy="92" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="266" cy="92" r="5.5"/></g>
+<path class="ink-line" d="M600 79v6M600 99v6" stroke-width="2"/>
+<circle class="ring" cx="538" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="538" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="538" cy="92" r="4"/></g></g>
+<circle class="ring" cx="559" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="559" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="559" cy="92" r="4"/></g></g>
+<circle class="ring" cx="573" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="573" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="573" cy="92" r="4"/></g></g>
+<circle class="ring" cx="588" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="588" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="588" cy="92" r="4"/></g></g>
+<circle class="ring" cx="600" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="600" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="600" cy="92" r="4"/></g></g>
+<circle class="ring" cx="614" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="614" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="614" cy="92" r="4"/></g></g>
+<circle class="ring" cx="648" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="648" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="648" cy="92" r="4"/></g></g>
+<circle class="ring" cx="661" cy="92" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="661" cy="92" r="6" filter="url(#glow)"/><circle class="ink ring" cx="661" cy="92" r="4"/></g></g>
+<g><circle class="ink halo" cx="634" cy="92" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="634" cy="92" r="5.5"/></g>
+<text x="30" y="135">Benchmark 2</text>
+<path class="grid" d="M148 130H412M478 130H730"/>
+<path class="ink-line" d="M336 117v6M336 137v6" stroke-width="2"/>
+<circle class="ring" cx="280" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="280" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="280" cy="130" r="4"/></g></g>
+<circle class="ring" cx="298" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="298" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="298" cy="130" r="4"/></g></g>
+<circle class="ring" cx="312" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="312" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="312" cy="130" r="4"/></g></g>
+<circle class="ring" cx="336" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="336" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="336" cy="130" r="4"/></g></g>
+<circle class="ring" cx="348" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="348" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="348" cy="130" r="4"/></g></g>
+<circle class="ring" cx="359" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="359" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="359" cy="130" r="4"/></g></g>
+<circle class="ring" cx="381" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="381" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="381" cy="130" r="4"/></g></g>
+<circle class="ring" cx="398" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="398" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="398" cy="130" r="4"/></g></g>
+<g><circle class="ink halo" cx="325" cy="130" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="325" cy="130" r="5.5"/></g>
+<path class="ink-line" d="M600 117v6M600 137v6" stroke-width="2"/>
+<circle class="ring" cx="544" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="544" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="544" cy="130" r="4"/></g></g>
+<circle class="ring" cx="562" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="562" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="562" cy="130" r="4"/></g></g>
+<circle class="ring" cx="576" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="576" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="576" cy="130" r="4"/></g></g>
+<circle class="ring" cx="600" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="600" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="600" cy="130" r="4"/></g></g>
+<circle class="ring" cx="612" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="612" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="612" cy="130" r="4"/></g></g>
+<circle class="ring" cx="623" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="623" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="623" cy="130" r="4"/></g></g>
+<circle class="ring" cx="645" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="645" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="645" cy="130" r="4"/></g></g>
+<circle class="ring" cx="662" cy="130" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="662" cy="130" r="6" filter="url(#glow)"/><circle class="ink ring" cx="662" cy="130" r="4"/></g></g>
+<g><circle class="ink halo" cx="589" cy="130" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="589" cy="130" r="5.5"/></g>
+<text x="30" y="173">Benchmark 3</text>
+<path class="grid" d="M148 168H412M478 168H730"/>
+<path class="ink-line" d="M262 155v6M262 175v6" stroke-width="2"/>
+<circle class="ring" cx="196" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="196" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="196" cy="168" r="4"/></g></g>
+<circle class="ring" cx="222" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="222" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="222" cy="168" r="4"/></g></g>
+<circle class="ring" cx="236" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="236" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="236" cy="168" r="4"/></g></g>
+<circle class="ring" cx="250" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="250" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="250" cy="168" r="4"/></g></g>
+<circle class="ring" cx="262" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="262" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="262" cy="168" r="4"/></g></g>
+<circle class="ring" cx="273" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="273" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="273" cy="168" r="4"/></g></g>
+<circle class="ring" cx="284" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="284" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="284" cy="168" r="4"/></g></g>
+<circle class="ring" cx="322" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="322" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="322" cy="168" r="4"/></g></g>
+<g><circle class="ink halo" cx="309" cy="168" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="309" cy="168" r="5.5"/></g>
+<path class="ink-line" d="M600 155v6M600 175v6" stroke-width="2"/>
+<circle class="ring" cx="534" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="534" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="534" cy="168" r="4"/></g></g>
+<circle class="ring" cx="560" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="560" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="560" cy="168" r="4"/></g></g>
+<circle class="ring" cx="574" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="574" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="574" cy="168" r="4"/></g></g>
+<circle class="ring" cx="588" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="588" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="588" cy="168" r="4"/></g></g>
+<circle class="ring" cx="600" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="600" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="600" cy="168" r="4"/></g></g>
+<circle class="ring" cx="611" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="611" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="611" cy="168" r="4"/></g></g>
+<circle class="ring" cx="622" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="622" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="622" cy="168" r="4"/></g></g>
+<circle class="ring" cx="660" cy="168" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="660" cy="168" r="6" filter="url(#glow)"/><circle class="ink ring" cx="660" cy="168" r="4"/></g></g>
+<g><circle class="ink halo" cx="647" cy="168" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="647" cy="168" r="5.5"/></g>
+<text x="30" y="211">Benchmark 4</text>
+<path class="grid" d="M148 206H412M478 206H730"/>
+<path class="ink-line" d="M342 193v6M342 213v6" stroke-width="2"/>
+<circle class="ring" cx="290" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="290" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="290" cy="206" r="4"/></g></g>
+<circle class="ring" cx="305" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="305" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="305" cy="206" r="4"/></g></g>
+<circle class="ring" cx="319" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="319" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="319" cy="206" r="4"/></g></g>
+<circle class="ring" cx="331" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="331" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="331" cy="206" r="4"/></g></g>
+<circle class="ring" cx="342" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="342" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="342" cy="206" r="4"/></g></g>
+<circle class="ring" cx="366" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="366" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="366" cy="206" r="4"/></g></g>
+<circle class="ring" cx="388" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="388" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="388" cy="206" r="4"/></g></g>
+<circle class="ring" cx="402" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="402" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="402" cy="206" r="4"/></g></g>
+<g><circle class="ink halo" cx="355" cy="206" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="355" cy="206" r="5.5"/></g>
+<path class="ink-line" d="M600 193v6M600 213v6" stroke-width="2"/>
+<circle class="ring" cx="548" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="548" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="548" cy="206" r="4"/></g></g>
+<circle class="ring" cx="563" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="563" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="563" cy="206" r="4"/></g></g>
+<circle class="ring" cx="577" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="577" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="577" cy="206" r="4"/></g></g>
+<circle class="ring" cx="589" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="589" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="589" cy="206" r="4"/></g></g>
+<circle class="ring" cx="600" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="600" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="600" cy="206" r="4"/></g></g>
+<circle class="ring" cx="624" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="624" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="624" cy="206" r="4"/></g></g>
+<circle class="ring" cx="646" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="646" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="646" cy="206" r="4"/></g></g>
+<circle class="ring" cx="660" cy="206" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="660" cy="206" r="6" filter="url(#glow)"/><circle class="ink ring" cx="660" cy="206" r="4"/></g></g>
+<g><circle class="ink halo" cx="613" cy="206" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="613" cy="206" r="5.5"/></g>
+<text x="30" y="249">Benchmark 5</text>
+<path class="grid" d="M148 244H412M478 244H730"/>
+<path class="ink-line" d="M218 231v6M218 251v6" stroke-width="2"/>
+<circle class="ring" cx="160" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="160" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="160" cy="244" r="4"/></g></g>
+<circle class="ring" cx="173" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="173" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="173" cy="244" r="4"/></g></g>
+<circle class="ring" cx="194" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="194" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="194" cy="244" r="4"/></g></g>
+<circle class="ring" cx="205" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="205" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="205" cy="244" r="4"/></g></g>
+<circle class="ring" cx="218" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="218" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="218" cy="244" r="4"/></g></g>
+<circle class="ring" cx="229" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="229" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="229" cy="244" r="4"/></g></g>
+<circle class="ring" cx="241" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="241" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="241" cy="244" r="4"/></g></g>
+<circle class="ring" cx="288" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="288" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="288" cy="244" r="4"/></g></g>
+<g><circle class="ink halo" cx="275" cy="244" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="275" cy="244" r="5.5"/></g>
+<path class="ink-line" d="M600 231v6M600 251v6" stroke-width="2"/>
+<circle class="ring" cx="542" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="542" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="542" cy="244" r="4"/></g></g>
+<circle class="ring" cx="555" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="555" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="555" cy="244" r="4"/></g></g>
+<circle class="ring" cx="576" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="576" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="576" cy="244" r="4"/></g></g>
+<circle class="ring" cx="587" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="587" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="587" cy="244" r="4"/></g></g>
+<circle class="ring" cx="600" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="600" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="600" cy="244" r="4"/></g></g>
+<circle class="ring" cx="611" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="611" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="611" cy="244" r="4"/></g></g>
+<circle class="ring" cx="623" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="623" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="623" cy="244" r="4"/></g></g>
+<circle class="ring" cx="670" cy="244" r="2.8" style="fill:none;stroke-width:5.5"/><g class="half"><g><circle class="ink halo" cx="670" cy="244" r="6" filter="url(#glow)"/><circle class="ink ring" cx="670" cy="244" r="4"/></g></g>
+<g><circle class="ink halo" cx="657" cy="244" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="657" cy="244" r="5.5"/></g>
+<text class="num muted" x="600" y="304" text-anchor="middle">1×</text>
+<text x="634" y="304" text-anchor="middle"><tspan class="m"><tspan class="mi">ρ</tspan><tspan dy="5" font-size="0.72em"><tspan class="mi">m</tspan></tspan><tspan dy="-5">​</tspan></tspan></text>
+<text x="280" y="334" text-anchor="middle">Amount per task · log scale</text>
+<text x="604" y="334" text-anchor="middle">Relative to the median · log scale</text>
+</svg>

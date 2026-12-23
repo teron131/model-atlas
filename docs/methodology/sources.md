@@ -1,34 +1,26 @@
 # Sources
 
-A benchmark's results reach Model Atlas through one or more sources, and sources differ in which models they cover, which reasoning efforts they label, and how they account for cost and time. This page explains how their rows become one accepted result per benchmark and variant. [Benchmarks](../benchmarks.md#source-notes) lists the choices made for each benchmark.
+A benchmark's results reach Model Atlas through one or more sources, and sources differ in which models they cover, which reasoning efforts they label, and how they account for cost and time. This page explains how their rows become one accepted result per benchmark and [variant](overview.md#key-terms). [Benchmarks](../benchmarks.md#source-notes) lists the choices made for each benchmark.
 
 ## One Result per Benchmark and Variant
 
 Results are combined only when they describe the same thing: compatible tasks and versions, metrics, scoring protocols, units, aggregation, model identities, and reasoning efforts. Measurements made by different methods stay separate unless a benchmark's policy defines how they combine.
 
-A harness is the agent software a model is run inside. By default the harness label only describes how a result was produced: when a source later reports the same model and effort under a different harness label, the new result replaces the stored one. The exception is a source that publishes one model and effort under several harnesses at once, where each harness is a separate result. For coding benchmarks, rows from different harnesses stay distinct unless the benchmark defines how to aggregate them.
+A source can report one model and effort more than once, for example under several harnesses, the agent software a model is run inside. Different harnesses count as separate results only when the source itself lists one model and effort under several of them. A new harness name at such a source is then a new result too. The treatment depends on what the source publishes:
 
-A model's result includes any fallback or routing its provider applies, such as answering refused questions with another model, because choosing that model delivers that behavior. A combination an evaluator assembles from several models is not any one model's result.
+| What the source publishes | Treatment |
+| --- | --- |
+| One result per model and effort, later under another harness label | The new result replaces the stored one, because the label only describes how the result was produced. |
+| Several harnesses for one model and effort at once | Each harness is stored as a separate result. They are combined, or one is chosen, only by a rule stated in the benchmark's [source note](../benchmarks.md#source-notes). |
+| Several configurations of one model and effort, where neither the source nor the source note says which one represents the model | All are stored and none is scored. |
 
-## The Source-Default Variant
-
-Many sources report a model without naming a reasoning effort. Such an unlabelled observation belongs to the source-default variant: the model as the source ran it by default. The source-default variant is where a result reported for the model as a whole counts, including an [aggregate index result](intelligence-agentic.md#indexes-across-reasoning-efforts), and its evidence support sets the [shared coverage multiplier](speed-value.md#shared-coverage-multiplier) for all of the model's efforts.
-
-When every observation of a model names an effort, the observation at the highest reported effort other than `none` also serves as the source default. A reasoning-off observation never does, because a reasoning model's default configuration thinks. That one observation is taken whole, with its score and its resource amounts, so the default never mixes values from different efforts. Each labelled row still belongs to its own variant, and every reported effort is stored.
-
-Among named efforts, only the ordinary ones, from `low` through `max`, can be a source default. A setting outside them, such as `persistent`, which can work on one task for up to a day, stays a variant of its own and serves as the default only for a model that reports no ordinary effort. The same holds wherever the leaderboard takes a model's highest effort.
-
-Artificial Analysis can list a model both without an effort and at named efforts. Its unlabelled row is then not kept as a variant of its own: the source-default variant is the highest named effort other than `none`. Among a base model's variants, one matched to an Artificial Analysis listing is chosen as the source default before one that is not; among the rest, a variant without a named effort comes first, then the highest effort.
-
-A hybrid model's labelled thinking or reasoning mode is its default configuration, not an effort, and its no-thinking mode is effort `none`.
+A model's result includes any fallback or routing its provider applies, such as answering refused questions with another model, because that is what anyone who chooses the model gets. A combination an evaluator assembles from several models is not any one model's result.
 
 ## Combining Sources
 
 Sources can report the same benchmark with different methodologies and model coverage. Where a benchmark declares its sources comparable, their quality scores combine at equal weight, without assuming any source is better: the combined result is the [mean](operations.md#weighted-mean) of the sources' scores. A mirror, a second source that republishes the same results, follows the same rule, so identical scores stay unchanged.
 
-When a source publishes several configurations of one model and reasoning effort, Atlas stores them and scores none, unless the benchmark's own rule chooses among them, as Terminal-Bench's does by taking the strongest result. In a benchmark that combines sources, these configurations are left out before the sources combine, so the variant counts as missing from that source and can still receive a combined result through a [source crosswalk](#source-crosswalks).
-
-For a variant that one source lacks, a crosswalk supplies the missing counterpart, so that every model sits on the same combined scale.
+A variant that only one source reports cannot simply keep that source's score, because the sources may sit at different levels. A [crosswalk](#source-crosswalks) supplies the missing counterpart, so that every model sits on the same combined scale. Without one, that source's result is not scored. A source that publishes several configurations of a variant without saying which represents it counts as not reporting it.
 
 ## Source Crosswalks
 
@@ -46,9 +38,9 @@ The [weighted median](operations.md#weighted-median-and-quantiles) limits the in
 
 ### Validation on Withheld Models
 
-Validation asks whether the offset predicts a model it has not seen. For each paired result $i$, an offset $\delta^{\text{others}}_i$ is fitted on the other base models, leaving out every effort of its own, and used to predict the withheld source result.
+Validation asks whether the offset predicts a model it has not seen. For each paired result $i$, an offset $\delta^{\text{others}}_i$ is fitted on the other base models, leaving out every effort of its own, and used to predict the withheld source result. The prediction misses by $|B_i-A_i-\delta^{\text{others}}_i|$.
 
-The absolute prediction error is $|B_i-A_i-\delta^{\text{others}}_i|$. Only half of a two-source mean comes from the mapped counterpart, so the error in the combined result is half as large. The weighted median of those halved errors is the validation error $e$, in the benchmark's score units:
+Only half of a two-source mean comes from the mapped counterpart, so the combined result misses by half as much. The weighted median of those halved errors is the validation error $e$, in the benchmark's score units:
 
 $$
 e=\operatorname{weightedMedian}_i\left(\frac{\left|B_i-A_i-\delta^{\text{others}}_i\right|}{2};w^{\text{ref}}_i\right).
@@ -64,23 +56,27 @@ A crosswalk is accepted only if the paired observations and the usable validatio
 | A only | $\hat B=A+\delta$ | $(A+\hat B)/2$ |
 | B only | $\hat A=B-\delta$ | $(\hat A+B)/2$ |
 
-The combined value is [clamped](operations.md#linear-scaling-and-clamping) to the benchmark's permitted score range. Raw source results stay stored separately.
+The combined value is [clamped](operations.md#linear-scaling-and-clamping) to the benchmark's permitted score range.
 
 ![Each line is one model, from its Source A result to its Source B result. Models in both sources set the offset δ, the median difference, and its held-out error e, which must stay within the limit. A model in one source gets the other end of its line from δ, and its combined result carries a band of typical prediction error, not a confidence interval.](../assets/methodology/source-crosswalk.svg)
 
-Without an accepted crosswalk, a variant that only one source observed has no combined result, and that source's quality and resources for it are not scored. [Imputation](imputation.md) may still estimate the result, as for any missing benchmark; otherwise it stays missing. A benchmark can also declare that one source's results stand unchanged for as long as its other source has published no rows at all, when no offset can be fitted.
+Without an accepted crosswalk, a variant that only one source observed has no combined result, and that source's quality and resources for it are not scored. [Imputation](imputation.md) may still estimate the result, as for any missing benchmark. A benchmark can also declare that one source's results stand unchanged for as long as its other source has published nothing, because no offset can be fitted then.
 
 ### Three Sources
 
-Three sources of one benchmark combine at equal weight. Each pair of sources fits and accepts its own offset as above. A missing source is predicted from every observed counterpart whose pair crosswalk was accepted, as the mean of those predictions, and the combined result is the mean of the three values. Each combination of observed and missing sources is validated separately, on the results observed in all three sources. Each such result is withheld in turn. The offsets are refitted without any result of its base model, the sources that the combination treats as missing are hidden, and the three-source mean is predicted from the sources left visible. The error is the absolute difference between that prediction and the mean of the three observed results. The combination is accepted only when at least six base models yield predictions and their model-balanced median absolute error is within the limit.
+Three sources of one benchmark combine at equal weight, and each pair of sources fits and accepts its own offset as above. A missing source is predicted from every observed counterpart whose pair was accepted, as the mean of those predictions. The combined result is the mean of the three values.
+
+Good offsets between pairs do not show that the three-source mean is predicted well, so the mean has a check of its own. Each pattern of observed and missing sources, such as two observed and one missing, is tested separately on the results that all three sources report.
+
+Each of those results is withheld in turn, and the offsets are refitted without its base model. The sources that the pattern treats as missing are hidden, and the three-source mean is predicted from the rest. The error is the absolute difference from the mean of the three observed results.
+
+A pattern is accepted only when at least six base models yield predictions and their model-balanced median error is within the benchmark's limit.
 
 ### What an Accepted Crosswalk Counts As
 
-An accepted crosswalk contributes one benchmark result with [evidence factor](intelligence-agentic.md#evidence-support-and-score-retention) 1. It takes part in normalization, comparisons on shared benchmarks, capability scoring, inclusion, and every later calculation that uses benchmark quality. It is not imputation: a result that only one source observed stays that source's observed result, moved onto the combined scale by an offset that has passed validation on withheld models. The stored record keeps which results were observed, which counterparts were mapped, the validation error, and whether a mapped value lies outside the range the paired models covered.
+An accepted crosswalk contributes one benchmark result with [evidence factor](intelligence-agentic.md#evidence-factors) 1, in every calculation that uses benchmark quality and in dashboard inclusion. It is not imputation: a result that one source observed stays that observed result, moved onto the combined scale by an offset that has passed validation. Offsets themselves are fitted only from results both sources observed. A result moved from outside the range of those paired results is recorded as an extrapolation but still counts in full.
 
-Offsets are fitted only from results both sources observed: a mapped counterpart is not a new source observation, and combined values are never fed back into fitting.
-
-An accepted crosswalk for quality says nothing about cost, runtime, or tokens, which follow the separate rule below.
+A crosswalk for quality says nothing about cost, runtime, or tokens, which follow the separate rule below.
 
 ## Resources Across Sources
 
@@ -88,7 +84,7 @@ Averaging two sources' cost or time only makes sense when both measure the same 
 
 ### Agreement Check
 
-Cost, runtime, total tokens, and output tokens are checked separately, on amounts per task. The check pairs observed, positive amounts for the same model and reasoning effort. For pair $i$ with amounts $A_i$ and $B_i$, the absolute log ratio $|\ln(B_i/A_i)|$ measures disagreement the same way in both directions. The agreement share $a$ is the fraction of [reference weight](overview.md#reference-weight) whose larger amount is no more than 1.05 times its smaller amount:
+Cost, runtime, total tokens, and output tokens are checked separately, on positive observed amounts per task for the same model and reasoning effort. For pair $i$ with amounts $A_i$ and $B_i$, the absolute log ratio $|\ln(B_i/A_i)|$ measures disagreement the same way in both directions. The agreement share $a$ is the fraction of [reference weight](overview.md#reference-weight) whose larger amount is no more than 1.05 times its smaller amount:
 
 $$
 a=\frac{\sum_i w^{\text{ref}}_i\,\mathbf{1}\bigl[\,|\ln(B_i/A_i)|\le\ln 1.05\,\bigr]}{\sum_i w^{\text{ref}}_i}.
@@ -96,9 +92,9 @@ $$
 
 The indicator $\mathbf{1}[\cdot]$ is 1 when the condition holds and 0 otherwise. Two sources' amounts are comparable when at least 10 base models are paired and $a\ge0.90$. Runtime additionally requires both sources to report the same kind of time measurement.
 
-The check compares the original amounts without fitting an offset or rescaling either source, so a consistent gap fails and similar distribution shapes do not establish agreement.
+Neither source is rescaled first, so a consistent gap wider than that limit fails the check.
 
-![Illustrative paired amounts on log scales; the band marks agreement within 5%. A consistent gap still fails because no offset is fitted.](../assets/methodology/resource-agreement.svg)
+![Illustrative paired amounts on log scales; the band marks how close a pair must be to agree. A consistent gap wider than the band still fails because no offset is fitted.](../assets/methodology/resource-agreement.svg)
 
 ### When the Amounts Agree
 
@@ -108,38 +104,60 @@ When only one source reports a cost or token amount, that amount stands unchange
 
 ### When the Amounts Do Not Agree
 
-Each source's resources stay paired with that source's own quality observations and are scored against that source's own reference population. Amounts are neither averaged nor imputed from one source to another.
+Each source's resources stay paired with that source's own quality observations and are scored against that source's own reference population. Amounts are neither averaged nor imputed from one source to another. A benchmark with three sources is always treated this way.
 
-In :score[Speed] and :score[Value], each source then enters as its own input. With $n$ declared sources, each source's input carries $1/n$ of the benchmark's resource weight and its own evidence factor. A missing source has an evidence factor of zero; the sources that remain keep their shares and do not absorb it. The benchmark's full weight stays in the evidence-support denominator, and its sources still count as one benchmark for [resource score availability](leaderboard-rules.md#resource-score-availability). The [token-efficiency adjustment](intelligence-agentic.md#agentic-token-efficiency) follows the same split: each source supplies its share of the adjustment against its own quality and token references, and a missing or unsupported source stays neutral.
+In :score[Speed] and :score[Value], each source then enters as its own input. With $n$ declared sources, each carries $1/n$ of the benchmark's weight. A source that lacks the variant leaves its share uncovered instead of passing it to the others, so the variant's [evidence support](speed-value.md#evidence-support) falls. The sources still count as one benchmark for [resource score availability](leaderboard-rules.md#resource-score-availability).
 
-A benchmark with three sources always keeps resources separate by source.
+The [token-efficiency adjustment](intelligence-agentic.md#agentic-token-efficiency) splits the same way: each source supplies its share of the adjustment, and a source without the variant leaves its share at no adjustment.
+
+## The Source-Default Variant
+
+Some results describe a model as a whole rather than one of its reasoning efforts. Many sources report a model without naming an effort, and an [aggregate index](intelligence-agentic.md#indexes-across-reasoning-efforts) can give a model a single result. Such a result has to count somewhere, so one variant of each base model, the source-default variant, stands for the model as a source ran it by default. Its evidence support also sets the [shared coverage multiplier](speed-value.md#shared-coverage-multiplier) for all of the model's efforts.
+
+The source-default variant is the first of these that the model has:
+
+1. The variant without a named reasoning effort, unless its listing merges into a named one as described below.
+2. The variant at the highest effort from `low` through `max`.
+3. The variant at the highest other effort.
+
+A setting outside the range in the second rule, such as `persistent`, which can work on one task for up to a day, stays a variant of its own and stands for the model only when the first two rules find nothing. Variants matched to an Artificial Analysis listing are considered before those that are not.
+
+Artificial Analysis can list one model both without an effort and with named efforts. A listing without an effort is read as the model's default, highest-effort configuration. When a named effort other than `none` is listed too, the unlabelled listing therefore merges into the highest named one, and the second rule applies.
+
+A variant without a named effort has no result of its own on a benchmark whose source names an effort for every result. It then uses that source's result at the highest effort, ranked as in the rules above. The result is taken whole with its resource amounts, so the default never mixes values from different efforts. Two kinds of result are never used this way: one with reasoning off, because a reasoning model's default configuration thinks, and one [combined from several sources](#combining-sources), because it counts only for the variant with its own effort.
+
+A hybrid model can answer with or without thinking. Its labelled thinking or reasoning mode is its default configuration, not an effort, and its no-thinking mode is effort `none`.
 
 ## Version Changes and Withdrawn Results
 
-A benchmark's version follows its source, which publishes the version in its data or fixes it by its address. A refresh that shares no version with the stored rows is a new version: its rows replace the benchmark's stored rows instead of merging with them, so two versions never share one scale. Within one version, revised results replace earlier ones row by row. A refresh that fetches only part of a source still shares its version and merges as usual.
+A benchmark's version follows its source, which publishes the version in its data or fixes it by its address. Two versions never share one scale: a refresh that shares no version with the stored rows replaces them instead of merging. Within one version, revised results replace earlier ones row by row, and a refresh that fetches only part of a source merges as usual.
 
-Where a source publishes a version per run, only the runs in the newest major.minor version are kept. Its patch versions are pooled as one version, since they stay comparable. When the publisher scores its minor versions comparably and pools them on its own leaderboard, all runs in the newest major version are kept and pooled instead. A new version with a different structure, such as another component basket or subset layout, supplies no rows until Model Atlas's own definition of the benchmark is updated to read it. The same holds for a successor that the source publishes at a new address.
+Some sources publish a version per run. Only the runs in the newest major.minor version are then kept, with its patch versions pooled as one, since they stay comparable. When the publisher scores its minor versions comparably and pools them on its own leaderboard, all runs in the newest major version are pooled instead.
+
+A new version with a different structure, such as another set of components or subsets, supplies no rows until Model Atlas's own definition of the benchmark is updated to read it. The same holds for a successor that the source publishes at a new address. The Artificial Analysis Intelligence Index is the exception: its new results count at once, while its breadth and overlap still follow the [components on record](../benchmarks.md#aggregate-indexes).
 
 Tooltips, these pages, and the Timeline follow the version in the current snapshot. On the Timeline a new version starts a new benchmark identity, so its results are never read through the previous version's [conversion to the Intelligence Index scale](../timeline/calculation.md#connect-benchmark-generations).
 
-A result that a working refresh no longer lists keeps scoring for 24 hours, so one incomplete page cannot erase it, and is then dropped. A failed refresh, or a source address that returned nothing while the source's other addresses worked, leaves its results in place.
+A result that a working refresh no longer lists keeps scoring for at least 24 hours, so one incomplete page cannot erase it. The first working refresh after that drops it if it is still missing. A source that publishes its complete board each time can instead be replaced whole. A failed refresh, or a source address that returned nothing while the source's other addresses worked, leaves its results in place.
 
 ## Updated Releases
 
-A lab can replace a model with a dated update under the same name. Results published for the previous identity describe a different model, so each one needs fresh evidence before it counts for the replacement.
+A lab can replace a model with a dated update under the same name. Results published under that name may still describe the old model, so each one needs fresh evidence before it counts for the update.
 
-Artificial Analysis keeps listing such a model under its undated name. That name is read as the dated release only when the evidence agrees on a single dated release; [Dated Releases](../matching.md#dated-releases) gives the rule. The model then counts as an updated release for as long as that reading holds.
+Artificial Analysis keeps listing such a model under its undated name. [Dated Releases](../matching.md#dated-releases) explains when that name is read as one dated release. The model counts as an updated release for as long as that reading holds.
 
-For the replacement, an observation of a frontier benchmark or aggregate index is kept only when at least one condition holds:
+A result on a frontier benchmark or aggregate index is kept for the update when at least one of these holds:
 
-- Its value changed.
-- Its source identifies the new release. Artificial Analysis and Vals are the two sources whose listings confirm the dated release, and an observation of theirs that names no model, or names the undated identity being replaced, counts as identifying it.
-- Its observation date is newer than the previous result and no earlier than the release.
-- An earlier refresh already accepted it for the replacement.
+- An earlier refresh already accepted it for the update.
+- The previous model had a result there too, and this one differs from it.
+- It was observed on or after the update's release and after the previous model's result.
+- Its source names the new release. A result from Artificial Analysis or Vals, the two sources whose listings confirm the dated release, also passes when it names no model or names the undated one.
 
-An observation from any other source that names no model, or the undated identity, needs one of the other conditions: a missing old value or a reputable source alone does not establish freshness. Baseline benchmark results are kept without this check.
+A result that meets none of these does not count for the update. Baseline benchmark results are kept without this check.
 
-For as long as the model counts as an updated release, a benchmark or index carries twice its [base weight](intelligence-agentic.md#weights-and-the-benchmark-mean) in the replacement's :score[Intelligence] and :score[Agentic] when Artificial Analysis and Vals are its only sources, or when the replacement's result for it came from one of them. The doubling leaves [comparisons on shared benchmarks](intelligence-agentic.md#shared-benchmark-comparisons-for-intelligence) at their base weights. The replacement's benchmark results are not imputed, although its cost and time can be.
+Artificial Analysis and Vals also count double while the model is an updated release, so the sources that confirm the update have more influence on its capability scores. A benchmark or index carries twice its [base weight](intelligence-agentic.md#weights-and-the-benchmark-mean) in the update's :score[Intelligence] and :score[Agentic], including evidence support and score retention. This applies when those two are its only sources, or when the update's result for it came from one of them. [Comparisons on shared benchmarks](intelligence-agentic.md#shared-benchmark-comparisons-for-intelligence) keep the base weights.
+
+The update's benchmark results are not [imputed](imputation.md), although its cost and time can be.
 
 ## Parameter Choices
 
@@ -149,6 +167,6 @@ These values are scoring-policy choices, not fitted claims about model behavior.
 | --- | ---: | --- |
 | Source crosswalk models | 6 | Requires paired and held-out evidence from several base models before mapping a missing source. |
 | Source crosswalk error limit | Set per benchmark in its own score units | Keeps mapped counterparts close to observed results; [Benchmarks](../benchmarks.md#source-notes) lists each limit. |
-| Resource agreement | 10 paired base models; 90% of reference weight within a factor of 1.05 | Allows amounts from different sources to be averaged only when nearly all paired models agree. |
+| Resource agreement | 10 paired base models; 90% of reference weight within a factor of 1.05 | Averages amounts from different sources only when nearly all paired models agree. |
 | Withdrawn result grace period | 24 hours | Keeps one incomplete source page from erasing results. |
-| Updated-release source weight | 2× for kept Artificial Analysis and Vals observations | Gives the two sources that confirm the update more influence on an updated release's capability scores. |
+| Updated-release source weight | 2× for Artificial Analysis and Vals | Gives the two sources that confirm the update more influence on its capability scores. |

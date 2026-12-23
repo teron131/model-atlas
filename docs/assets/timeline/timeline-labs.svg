@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" role="img" aria-labelledby="title desc">
+<title id="title">How long after a record each lab's strongest model reached it</title>
+<desc id="desc">Four records rise along a lit edge in release order. The strongest model of Lab A set the newest record and stands on the edge. The strongest models of Labs B and C stand below the edge at their own release dates. From each, a path runs back to the latest record its score reaches: down from the record and across to the model, so its horizontal length is the delay between the two releases. Heights carry no scale.</desc>
+<style>
+text{font-family:"Avenir Next","Segoe UI",Arial,sans-serif;font-size:15px;fill:#202724}
+.num{font-family:"SFMono-Regular","SF Mono",Menlo,Consolas,monospace;font-size:14px}
+.small{font-size:12.5px}.big{font-size:18px}.strong{font-weight:600}
+.muted{fill-opacity:.62}.faint{opacity:.4}.half{opacity:.5}
+.grid{fill:none;stroke:#202724;stroke-opacity:.09}
+.guide{fill:none;stroke:#202724;stroke-opacity:.22}
+.axis{fill:none;stroke:#202724;stroke-opacity:.34}
+.ink{fill:#202724}.ink-line{fill:none;stroke:#202724}.ink-wash{fill:#202724;fill-opacity:.08}
+.ring{stroke:#f2f4f2;stroke-width:2;paint-order:stroke}.gap{stroke:#f2f4f2;stroke-width:2}
+.violet{fill:#6b47e0}.violet-line{fill:none;stroke:#6b47e0}.violet-wash{fill:#6b47e0;fill-opacity:.14}
+.rose{fill:#c93f78}.rose-line{fill:none;stroke:#c93f78}.rose-wash{fill:#c93f78;fill-opacity:.14}
+.amber{fill:#a8740c}.amber-line{fill:none;stroke:#a8740c}.amber-wash{fill:#a8740c;fill-opacity:.16}
+.h0{stop-color:#3557e6}.h1{stop-color:#6b47e0}.h2{stop-color:#d9467f}
+.land0{stop-color:#6b47e0;stop-opacity:.12}.land1{stop-color:#6b47e0;stop-opacity:.01}
+.halo{opacity:0}
+.m{font-size:1.12em}.mr,.mi,.mb{font-family:"KaTeX_Main","Latin Modern Roman","STIX Two Text","Cambria","Times New Roman",serif;font-style:normal;font-weight:400}.mb{font-weight:700}.mi{font-family:"KaTeX_Math","Latin Modern Math","STIX Two Text","Cambria Math","Times New Roman",serif;font-style:italic}
+@media (prefers-color-scheme:dark){
+text{fill:#f2f3ed}.muted{fill-opacity:.58}
+.grid{stroke:#f2f3ed;stroke-opacity:.08}.guide{stroke:#f2f3ed;stroke-opacity:.2}.axis{stroke:#f2f3ed;stroke-opacity:.3}
+.ink{fill:#f2f3ed}.ink-line{stroke:#f2f3ed}.ink-wash{fill:#f2f3ed;fill-opacity:.1}
+.ring{stroke:#0b1016}.gap{stroke:#0b1016}
+.violet{fill:#8f6bff}.violet-line{stroke:#8f6bff}.violet-wash{fill:#8f6bff;fill-opacity:.22}
+.rose{fill:#e06296}.rose-line{stroke:#e06296}.rose-wash{fill:#e06296;fill-opacity:.2}
+.amber{fill:#b98b24}.amber-line{stroke:#b98b24}.amber-wash{fill:#b98b24;fill-opacity:.22}
+.h0{stop-color:#4a72ff}.h1{stop-color:#8f6bff}.h2{stop-color:#ff92bd}
+.land0{stop-color:#6f8cff;stop-opacity:.16}.land1{stop-color:#6f8cff;stop-opacity:.02}
+.halo{opacity:.55}
+}
+</style>
+<defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter><marker id="tip-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ink" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="violet" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="rose" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="amber" d="M0 0L10 5L0 10Z"/></marker><linearGradient id="light" gradientUnits="userSpaceOnUse" x1="70" y1="0" x2="720" y2="0"><stop class="h0" offset="0"/><stop class="h1" offset=".58"/><stop class="h2" offset="1"/></linearGradient></defs>
+<path class="axis" d="M70 336H720"/>
+<text class="small muted" x="720" y="366" text-anchor="end">Release date →</text>
+<path d="M70 262L73.3 260.7L76.7 259.5L80 258.2L83.3 257L86.7 255.7L90 254.5L93.3 253.2L96.7 252L100 250.7L103.3 249.5L106.7 248.2L110 247L113.3 245.7L116.7 244.5L120 243.2L123.3 242L126.7 240.7L130 239.5L133.3 238.2L136.7 237L140 235.7L143.3 234.5L146.7 233.2L150 232L156.2 229.7L162.5 227.3L168.8 225L175 222.6L181.2 220.2L187.5 217.9L193.8 215.5L200 213.1L206.2 210.8L212.5 208.4L218.8 206L225 203.7L231.2 201.3L237.5 199L243.8 196.6L250 194.3L256.2 192L262.5 189.6L268.8 187.3L275 185L281.2 182.8L287.5 180.5L293.8 178.2L300 176L307.1 173.5L314.2 171L321.2 168.5L328.3 166L335.4 163.6L342.5 161.2L349.6 158.7L356.7 156.3L363.8 153.9L370.8 151.5L377.9 149.1L385 146.7L392.1 144.3L399.2 142L406.2 139.6L413.3 137.2L420.4 134.8L427.5 132.4L434.6 130.1L441.7 127.7L448.8 125.3L455.8 122.8L462.9 120.4L470 118L476.2 115.8L482.5 113.5L488.8 111.1L495 108.6L501.2 106.1L507.5 103.5L513.8 100.9L520 98.3L526.2 95.7L532.5 93.1L538.8 90.5L545 88L551.2 85.5L557.5 83.1L563.8 80.8L570 78.5L576.2 76.4L582.5 74.4L588.8 72.6L595 70.9L601.2 69.4L607.5 68.1L613.8 66.9L620 66L624.2 65.5L628.3 65L632.5 64.5L636.7 64.1L640.8 63.7L645 63.3L649.2 62.9L653.3 62.6L657.5 62.3L661.7 62L665.8 61.7L670 61.4L674.2 61.1L678.3 60.8L682.5 60.6L686.7 60.3L690.8 60L695 59.8L699.2 59.5L703.3 59.2L707.5 58.9L711.7 58.6L715.8 58.3L720 58" fill="none" stroke="url(#light)" stroke-width="2.5" stroke-linecap="round"/>
+<path class="violet-line" d="M470 130V268H627" stroke-width="1.5" marker-end="url(#tip-violet)"/>
+<path class="guide" d="M470 276V336M640 278V336" stroke-dasharray="4 4"/>
+<text class="small muted" x="555" y="259" text-anchor="middle">Delay</text>
+<g><circle class="violet halo" cx="640" cy="268" r="8" filter="url(#glow)"/><circle class="violet ring" cx="640" cy="268" r="6"/></g>
+<text x="654" y="273">Lab B</text>
+<path class="violet-line" d="M300 188V304H527" stroke-width="1.5" marker-end="url(#tip-violet)"/>
+<path class="guide" d="M300 312V336M540 314V336" stroke-dasharray="4 4"/>
+<text class="small muted" x="420" y="295" text-anchor="middle">Delay</text>
+<g><circle class="violet halo" cx="540" cy="304" r="8" filter="url(#glow)"/><circle class="violet ring" cx="540" cy="304" r="6"/></g>
+<text x="554" y="309">Lab C</text>
+<g><circle class="ink halo" cx="150" cy="232" r="7" filter="url(#glow)"/><circle class="ink ring" cx="150" cy="232" r="5"/></g>
+<g><circle class="ink halo" cx="300" cy="176" r="7" filter="url(#glow)"/><circle class="ink ring" cx="300" cy="176" r="5"/></g>
+<g><circle class="ink halo" cx="470" cy="118" r="7" filter="url(#glow)"/><circle class="ink ring" cx="470" cy="118" r="5"/></g>
+<g><circle class="violet halo" cx="620" cy="66" r="8" filter="url(#glow)"/><circle class="violet ring" cx="620" cy="66" r="6"/></g>
+<text x="620" y="48" text-anchor="middle">Lab A set this record</text>
+<g><circle class="ink halo" cx="76" cy="30" r="6.5" filter="url(#glow)"/><circle class="ink ring" cx="76" cy="30" r="4.5"/></g>
+<text class="muted" x="89" y="35">Record</text>
+<g><circle class="violet halo" cx="166" cy="30" r="6.5" filter="url(#glow)"/><circle class="violet ring" cx="166" cy="30" r="4.5"/></g>
+<text class="muted" x="179" y="35">A lab's strongest model</text>
+</svg>

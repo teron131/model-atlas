@@ -5,6 +5,8 @@ import { unstable_rethrow } from "next/navigation";
 
 import benchmarks from "../../docs/benchmarks.md";
 import matching from "../../docs/matching.md";
+import charts from "../../docs/methodology/charts.md";
+import community from "../../docs/methodology/community.md";
 import imputation from "../../docs/methodology/imputation.md";
 import intelligenceAgentic from "../../docs/methodology/intelligence-agentic.md";
 import leaderboardRules from "../../docs/methodology/leaderboard-rules.md";
@@ -19,7 +21,6 @@ import { readRevalidatedPayload } from "../../src/model-atlas/database/runtime-s
 import { NavigationLink } from "../shared/NavigationLink";
 import { CATALOG_VERSIONS, fillVersionMarkers, hasVersionMarkers } from "./catalog-markers";
 import {
-  documentGroup,
   documentHref,
   DOCUMENTS,
   type DocumentSlug,
@@ -43,9 +44,11 @@ const DOCUMENT_CONTENT = {
   timeline,
   "timeline/calculation": timelineCalculation,
   "intelligence-agentic": intelligenceAgentic,
+  community,
   imputation,
   "speed-value": speedValue,
   "leaderboard-rules": leaderboardRules,
+  charts,
   operations,
   sources,
 };
@@ -63,42 +66,35 @@ export async function DocumentPage({ document }: { document: DocumentSlug }) {
     ? fillVersionMarkers(markdown, { ...CATALOG_VERSIONS, ...(await servedVersions()) })
     : markdown;
   const outline = tableOfContents(markdown);
-  const parent = documentGroup(document);
-  const sequence = DOCUMENTS.filter((item) => item.slug === parent || item.parent === parent);
-  const index = sequence.findIndex((item) => item.slug === document);
-  const previous = sequence[index - 1];
-  const next = sequence[index + 1];
+  const index = DOCUMENTS.findIndex((item) => item.slug === document);
+  const { description } = DOCUMENTS[index]!;
+  const neighbours = [
+    { label: "Previous", rel: "prev", item: DOCUMENTS[index - 1] },
+    { label: "Next", rel: "next", item: DOCUMENTS[index + 1] },
+  ];
 
   return (
-    <DocumentShell activeDocument={document} outline={outline} titles={documentTitles}>
+    <DocumentShell
+      activeDocument={document}
+      description={description}
+      outline={outline}
+      titles={documentTitles}
+    >
       <article className={styles.article} data-document-hash={hash}>
         <MarkdownDocument markdown={content} document={document} />
-        {previous || next ? (
-          <nav className={styles.pageSequence} aria-label="Reading order">
-            {previous ? (
-              <NavigationLink href={documentHref(previous.slug)} rel="prev">
-                <small>Previous</small>
-                <span>
-                  <span className={styles.linkLabel}>
-                    <ScoreText>{documentTitles[previous.slug]}</ScoreText>
-                  </span>
-                </span>
+        <nav className={styles.pageSequence} aria-label="Reading order">
+          {neighbours.map(({ label, rel, item }) =>
+            item == null ? null : (
+              <NavigationLink key={rel} href={documentHref(item.slug)} rel={rel}>
+                <small>{label}</small>
+                <strong>
+                  <ScoreText>{documentTitles[item.slug]}</ScoreText>
+                </strong>
+                <span>{item.description}</span>
               </NavigationLink>
-            ) : (
-              <span />
-            )}
-            {next ? (
-              <NavigationLink href={documentHref(next.slug)} rel="next">
-                <small>Next</small>
-                <span>
-                  <span className={styles.linkLabel}>
-                    <ScoreText>{documentTitles[next.slug]}</ScoreText>
-                  </span>
-                </span>
-              </NavigationLink>
-            ) : null}
-          </nav>
-        ) : null}
+            ),
+          )}
+        </nav>
       </article>
     </DocumentShell>
   );

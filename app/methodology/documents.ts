@@ -14,7 +14,14 @@ export const DOCUMENTS = [
     slug: "intelligence-agentic",
     source: "methodology/intelligence-agentic.md",
     title: "Intelligence and Agentic",
-    description: "Benchmark weights, token efficiency, evidence support, and aggregate indexes.",
+    description: "Benchmark weights, aggregate indexes, evidence support, and token efficiency.",
+    parent: "methodology",
+  },
+  {
+    slug: "community",
+    source: "methodology/community.md",
+    title: "Community Indexes",
+    description: "How public reports of using models become a bounded correction to Intelligence.",
     parent: "methodology",
   },
   {
@@ -42,7 +49,14 @@ export const DOCUMENTS = [
     slug: "leaderboard-rules",
     source: "methodology/leaderboard-rules.md",
     title: "Leaderboard Rules",
-    description: "Model inclusion, score availability, frontier roles, and the Pareto chart.",
+    description: "Which models are listed, how they are ranked, and which scores are shown.",
+    parent: "methodology",
+  },
+  {
+    slug: "charts",
+    source: "methodology/charts.md",
+    title: "Charts",
+    description: "What each dashboard chart draws, and relative cost, time, and tokens per task.",
     parent: "methodology",
   },
   {
@@ -100,26 +114,27 @@ export type TableOfContentsItem = {
 
 const METHODOLOGY_ASSETS = {
   "linear-mapping.svg": { directory: "methodology", width: 760, height: 340 },
-  "reference-balance.svg": { directory: "methodology", width: 760, height: 310 },
+  "reference-balance.svg": { directory: "methodology", width: 760, height: 356 },
   "graph-laplacian.svg": { directory: "methodology", width: 760, height: 340 },
   "laplacian-link.svg": { directory: "methodology", width: 760, height: 268 },
   "fitted-ordering-mapping.svg": { directory: "methodology", width: 760, height: 344 },
-  "resource-publication-gate.svg": { directory: "methodology", width: 760, height: 244 },
   "resource-evidence-chain.svg": { directory: "methodology", width: 760, height: 444 },
   "resource-tier-shrinkage.svg": { directory: "methodology", width: 760, height: 350 },
+  "relative-task-resources.svg": { directory: "methodology", width: 760, height: 352 },
   "common-variant-basket.svg": { directory: "methodology", width: 760, height: 290 },
   "pareto-highlights.svg": { directory: "methodology", width: 760, height: 470 },
-  "matching-boundary.svg": { directory: "matching", width: 760, height: 360 },
+  "matching-boundary.svg": { directory: "matching", width: 760, height: 300 },
   "matching-relative-cutoff.svg": { directory: "matching", width: 760, height: 460 },
   "agentic-token-modifier.svg": { directory: "methodology", width: 760, height: 384 },
-  "token-rescale.svg": { directory: "methodology", width: 760, height: 296 },
+  "token-rescale.svg": { directory: "methodology", width: 760, height: 436 },
   "normal-mad.svg": { directory: "methodology", width: 760, height: 380 },
   "weighted-mad.svg": { directory: "methodology", width: 760, height: 453 },
   "weighted-mad-points.svg": { directory: "methodology", width: 760, height: 500 },
-  "confidence.svg": { directory: "methodology", width: 760, height: 430 },
+  "score-combination.svg": { directory: "methodology", width: 760, height: 326 },
+  "confidence.svg": { directory: "methodology", width: 760, height: 326 },
   "community-joint-target.svg": { directory: "methodology", width: 760, height: 450 },
   "index-overlap.svg": { directory: "methodology", width: 760, height: 238 },
-  "resource-coverage.svg": { directory: "methodology", width: 760, height: 294 },
+  "resource-coverage.svg": { directory: "methodology", width: 760, height: 376 },
   "resource-agreement.svg": { directory: "methodology", width: 760, height: 460 },
   "calculation-overview.svg": { directory: "methodology", width: 760, height: 288 },
   "imputation-overview.svg": { directory: "methodology", width: 760, height: 354 },
@@ -128,15 +143,16 @@ const METHODOLOGY_ASSETS = {
   "weighted-ranks.svg": { directory: "methodology", width: 760, height: 296 },
   "effective-count-curve.svg": { directory: "methodology", width: 760, height: 370 },
   "smoothstep.svg": { directory: "methodology", width: 760, height: 404 },
-  "quantile-imputation.svg": { directory: "methodology", width: 760, height: 362 },
-  "effort-imputation.svg": { directory: "methodology", width: 760, height: 396 },
-  "resource-effort-ratio.svg": { directory: "methodology", width: 760, height: 330 },
+  "quantile-imputation.svg": { directory: "methodology", width: 760, height: 388 },
+  "effort-imputation.svg": { directory: "methodology", width: 760, height: 390 },
+  "resource-effort-ratio.svg": { directory: "methodology", width: 760, height: 390 },
   "resource-residual.svg": { directory: "methodology", width: 760, height: 520 },
-  "comparison-support.svg": { directory: "methodology", width: 760, height: 384 },
-  "resource-efficiency-score.svg": { directory: "methodology", width: 760, height: 292 },
+  "comparison-support.svg": { directory: "methodology", width: 760, height: 346 },
+  "resource-efficiency-score.svg": { directory: "methodology", width: 760, height: 376 },
   "source-crosswalk.svg": { directory: "methodology", width: 760, height: 618 },
   "timeline-benchmark-links.svg": { directory: "timeline", width: 760, height: 294 },
-  "timeline-anchors.svg": { directory: "timeline", width: 760, height: 466 },
+  "timeline-labs.svg": { directory: "timeline", width: 760, height: 390 },
+  "timeline-anchors.svg": { directory: "timeline", width: 760, height: 442 },
   "timeline-reference-extension.svg": { directory: "timeline", width: 760, height: 380 },
   "timeline-standard-scores.svg": { directory: "timeline", width: 760, height: 450 },
   "timeline-validation.svg": { directory: "timeline", width: 760, height: 380 },
@@ -150,11 +166,6 @@ export const METHODOLOGY_ASSET_NAMES = Object.keys(METHODOLOGY_ASSETS) as Method
 
 export function isDocumentSlug(value: string): value is DocumentSlug {
   return DOCUMENTS.some((document) => document.slug === value);
-}
-
-/** The top-level document a document belongs to: its parent, or itself when it has none. */
-export function documentGroup(slug: DocumentSlug): DocumentSlug {
-  return documentEntry(slug).parent ?? slug;
 }
 
 export function isMethodologyAsset(value: string): value is MethodologyAsset {

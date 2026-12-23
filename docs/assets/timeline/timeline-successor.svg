@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 320" role="img" aria-labelledby="title desc">
 <title id="title">A dated successor cannot fall below an earlier estimate</title>
-<desc id="desc">Three illustrative releases of one model at one reasoning effort. The middle release's evidence-based estimate lies below its predecessor's, so it is raised to the predecessor's level; the last release's estimate lies above both and stays where it is. The plot shows the reconstruction assumption, not evidence that capability necessarily increased.</desc>
+<desc id="desc">Three illustrative releases of one model at one reasoning effort. A dashed line joins their evidence-based estimates and dips at the middle release, below its predecessor. An arrow raises that release to the predecessor's level, and a solid line joins the values after the assumption: level from the first release to the middle one, then rising to the last, whose estimate lies above both and stays where it is. The plot shows the reconstruction assumption, not evidence that capability necessarily increased.</desc>
 <style>
 text{font-family:"Avenir Next","Segoe UI",Arial,sans-serif;font-size:15px;fill:#202724}
 .num{font-family:"SFMono-Regular","SF Mono",Menlo,Consolas,monospace;font-size:14px}
@@ -32,14 +32,25 @@ text{fill:#f2f3ed}.muted{fill-opacity:.58}
 }
 </style>
 <defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter><marker id="tip-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ink" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="violet" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="rose" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="amber" d="M0 0L10 5L0 10Z"/></marker></defs>
-<g class="half"><circle class="ink halo" cx="46" cy="30" r="7" filter="url(#glow)"/><circle class="ink ring" cx="46" cy="30" r="5"/></g><text class="muted" x="60" y="35">Evidence-based estimate</text><g><circle class="violet halo" cx="266" cy="30" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="266" cy="30" r="5.5"/></g><text class="muted" x="280" y="35">After the successor assumption</text>
+<g class="half"><g><circle class="ink halo" cx="46" cy="30" r="7" filter="url(#glow)"/><circle class="ink ring" cx="46" cy="30" r="5"/></g></g>
+<text class="muted" x="60" y="35">Evidence-based estimate</text>
+<g><circle class="violet halo" cx="266" cy="30" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="266" cy="30" r="5.5"/></g>
+<text class="muted" x="280" y="35">After the successor assumption</text>
 <text class="muted" x="90" y="70">Index</text>
-<path class="axis" d="M90 250L700 250"/><path class="grid" d="M90 170L700 170"/><path class="grid" d="M90 90L700 90"/>
-<path class="violet-line" d="M200 170L420 170" stroke-width="1.5" stroke-dasharray="4 4"/>
-<path class="violet-line" d="M420 194L420 179" stroke-width="1.5" marker-end="url(#tip-violet)"/>
-<g class="half"><circle class="ink halo" cx="420" cy="202" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="420" cy="202" r="5.5"/></g>
-<g><circle class="violet halo" cx="200" cy="170" r="8" filter="url(#glow)"/><circle class="violet ring" cx="200" cy="170" r="6"/></g><g><circle class="violet halo" cx="420" cy="170" r="8" filter="url(#glow)"/><circle class="violet ring" cx="420" cy="170" r="6"/></g><g><circle class="violet halo" cx="640" cy="106" r="8" filter="url(#glow)"/><circle class="violet ring" cx="640" cy="106" r="6"/></g>
-<text class="small muted" x="434" y="166">Raised</text>
-<text x="200" y="280" text-anchor="middle">Earlier release</text><text x="420" y="280" text-anchor="middle">Dated successor</text><text x="640" y="280" text-anchor="middle">Later release</text>
+<path class="axis" d="M90 250L700 250"/>
+<path class="grid" d="M90 172L700 172"/>
+<path class="grid" d="M90 90L700 90"/>
+<path class="ink-line" d="M200 172L420 216L640 104" stroke-width="1.5" stroke-dasharray="4 4" stroke-opacity=".45"/>
+<path class="violet-line" d="M200 172L420 172L640 104" stroke-width="2"/>
+<path class="violet-line" d="M420 208L420 182" stroke-width="1.5" marker-end="url(#tip-violet)"/>
+<text class="small muted" x="408" y="197" text-anchor="end">Raised</text>
+<circle class="gap" cx="420" cy="216" r="3" fill="none" style="stroke-width:6.5"/>
+<g class="half"><g><circle class="ink halo" cx="420" cy="216" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="420" cy="216" r="5.5"/></g></g>
+<g><circle class="violet halo" cx="200" cy="172" r="8" filter="url(#glow)"/><circle class="violet ring" cx="200" cy="172" r="6"/></g>
+<g><circle class="violet halo" cx="420" cy="172" r="8" filter="url(#glow)"/><circle class="violet ring" cx="420" cy="172" r="6"/></g>
+<g><circle class="violet halo" cx="640" cy="104" r="8" filter="url(#glow)"/><circle class="violet ring" cx="640" cy="104" r="6"/></g>
+<text x="200" y="280" text-anchor="middle">Earlier release</text>
+<text x="420" y="280" text-anchor="middle">Middle release</text>
+<text x="640" y="280" text-anchor="middle">Later release</text>
 <text class="small muted" x="700" y="308" text-anchor="end">Release order →</text>
 </svg>

@@ -2,12 +2,13 @@
 
 /** Methodology figures: phones shrink each to the column's width, where its labels are too small to read, so a tap opens it full-screen. */
 
-import { Maximize2, X } from "lucide-react";
+import { Maximize2 } from "lucide-react";
 import Image from "next/image";
 import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useMediaQuery } from "../shared/use-media-query";
+import { ScreenDialog } from "./ScreenDialog";
 
 import styles from "./methodology.module.css";
 
@@ -46,7 +47,7 @@ export function DocumentFigure({
           <button
             type="button"
             className={styles.figureEnlarge}
-            aria-label="Enlarge illustration"
+            aria-label={`Enlarge illustration: ${alt}`}
             aria-haspopup="dialog"
             onClick={() => setOpen(true)}
           >
@@ -61,26 +62,14 @@ export function DocumentFigure({
       {/* Figures sit inside Markdown paragraphs, which cannot hold a dialog, so it opens at the end of the body. */}
       {open
         ? createPortal(
-            <dialog
-              ref={(dialog) => {
-                // Strict Mode attaches the ref twice, and the second attach finds the dialog already open.
-                if (dialog != null && !dialog.open) dialog.showModal();
-              }}
-              className={styles.figureDialog}
-              aria-label="Illustration"
-              onClose={() => setOpen(false)}
-            >
-              <form method="dialog">
-                <button
-                  type="submit"
-                  className="dashboard-action-button"
-                  aria-label="Close illustration"
-                  title="Close"
-                >
-                  <X aria-hidden="true" />
-                </button>
-              </form>
-              <span className={styles.figureDialogViewport}>
+            <ScreenDialog label="Illustration" onClose={() => setOpen(false)}>
+              {/* A figure wider than the screen pans here, so the keyboard needs a stop on it. */}
+              <span
+                className={styles.figureDialogViewport}
+                role="region"
+                aria-label="Enlarged illustration"
+                tabIndex={0}
+              >
                 <Image
                   src={src}
                   alt={alt}
@@ -91,7 +80,7 @@ export function DocumentFigure({
                 />
               </span>
               {figureCaption}
-            </dialog>,
+            </ScreenDialog>,
             document.body,
           )
         : null}

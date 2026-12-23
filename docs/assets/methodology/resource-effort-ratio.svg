@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" role="img" aria-labelledby="title desc">
-<title id="title">The median paired effort ratio imputes a missing high-effort cost</title>
-<desc id="desc">Schematic cost per task for one model at medium and high effort, on a log scale, so each arrow's length is that benchmark's high-to-medium cost ratio. Benchmarks A, B and C are measured at both efforts; B's ratio is the median of the three. Benchmark D is measured only at medium effort, and the same median ratio, drawn dashed, gives its estimated high-effort cost.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" role="img" aria-labelledby="title desc">
+<title id="title">The median ratio between two efforts places a missing cost</title>
+<desc id="desc">Cost per task at medium effort across and at high effort up, both on log scales, so a constant ratio is a constant height above the dashed diagonal of equal costs. Each point is a benchmark with a cost at both efforts. A solid line parallel to the diagonal passes through the point with the median ratio, leaving as many points above as below. The benchmark missing at high effort starts from its medium-effort cost on the horizontal axis and rises to that line, which gives its estimate.</desc>
 <style>
 text{font-family:"Avenir Next","Segoe UI",Arial,sans-serif;font-size:15px;fill:#202724}
 .num{font-family:"SFMono-Regular","SF Mono",Menlo,Consolas,monospace;font-size:14px}
@@ -31,12 +31,36 @@ text{fill:#f2f3ed}.muted{fill-opacity:.58}
 .halo{opacity:.55}
 }
 </style>
-<defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter><marker id="tip-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ink" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="violet" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="rose" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="amber" d="M0 0L10 5L0 10Z"/></marker></defs>
-<path class="ink ring" d="M46 24L52 30L46 36L40 30Z"/><text class="muted" x="60" y="35">Medium effort</text><g><circle class="ink halo" cx="186" cy="30" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="186" cy="30" r="5.5"/></g><text class="muted" x="200" y="35">High effort</text><g><circle class="rose halo" cx="312" cy="30" r="7.5" filter="url(#glow)"/><circle class="rose ring" cx="312" cy="30" r="5.5"/></g><text class="muted" x="326" y="35">Estimated high effort</text>
-<path class="axis" d="M240 272L650 272"/>
-<text x="40" y="97">Benchmark A</text><path class="ink-line" d="M434.1 92L458 92" stroke-width="1.5" stroke-opacity=".6" marker-end="url(#tip-ink)"/><path class="ink ring" d="M425.1 86L431.1 92L425.1 98L419.1 92Z"/><g><circle class="ink halo" cx="467" cy="92" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="467" cy="92" r="5.5"/></g>
-<text x="40" y="147">Benchmark B</text><path class="violet-line" d="M531.9 142L575.7 142" stroke-width="2" marker-end="url(#tip-violet)"/><path class="ink ring" d="M522.9 136L528.9 142L522.9 148L516.9 142Z"/><g><circle class="ink halo" cx="584.7" cy="142" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="584.7" cy="142" r="5.5"/></g><text class="small muted" x="553.8" y="130" text-anchor="middle">Median ratio</text>
-<text x="40" y="197">Benchmark C</text><path class="ink-line" d="M310.7 192L374.3 192" stroke-width="1.5" stroke-opacity=".6" marker-end="url(#tip-ink)"/><path class="ink ring" d="M301.7 186L307.7 192L301.7 198L295.7 192Z"/><g><circle class="ink halo" cx="383.3" cy="192" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="383.3" cy="192" r="5.5"/></g>
-<text x="40" y="247">Benchmark D</text><path class="violet-line" d="M495.8 242L539.6 242" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#tip-violet)"/><path class="ink ring" d="M486.8 236L492.8 242L486.8 248L480.8 242Z"/><g><circle class="rose halo" cx="548.6" cy="242" r="7.5" filter="url(#glow)"/><circle class="rose ring" cx="548.6" cy="242" r="5.5"/></g><text class="small muted" x="517.7" y="230" text-anchor="middle">Same ratio</text>
-<text x="445" y="302" text-anchor="middle">Cost per task · log scale</text>
+<defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter><marker id="tip-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ink" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="violet" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="rose" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="amber" d="M0 0L10 5L0 10Z"/></marker><linearGradient id="light" gradientUnits="userSpaceOnUse" x1="86" y1="0" x2="720" y2="0"><stop class="h0" offset="0"/><stop class="h1" offset=".58"/><stop class="h2" offset="1"/></linearGradient></defs>
+<text class="muted" x="30" y="40">Cost at high effort · log scale</text>
+<path class="axis" d="M86 322H720"/>
+<path class="axis" d="M86 66V322"/>
+<path class="guide" d="M86 322L720 66" stroke-dasharray="4 4"/>
+<text class="small muted" x="720" y="122" text-anchor="end">Equal costs</text>
+<path d="M86 288.7L637.6 66" fill="none" stroke="url(#light)" stroke-width="2.5" stroke-linecap="round"/>
+<path class="ink-line" d="M143.1 299V255.4" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M193.8 278.5V263.1" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M244.5 258V206.8" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M307.9 232.4V199.1" stroke-width="1" stroke-opacity=".45"/>
+<text class="strong" x="295.9" y="187.1" text-anchor="end">Median ratio</text>
+<path class="ink-line" d="M358.6 211.9V199.1" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M403 194V155.6" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M504.4 153V132.6" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M548.8 135.1V81.4" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M618.6 107V81.4" stroke-width="1" stroke-opacity=".45"/>
+<path class="violet-line" d="M453.7 322V150.2" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#tip-violet)"/>
+<text class="strong" x="441.7" y="128.2" text-anchor="end">Estimate</text>
+<text class="strong" x="453.7" y="344" text-anchor="middle">Missing at high effort</text>
+<text x="403" y="374" text-anchor="middle">Cost at medium effort · log scale</text>
+<g><circle class="ink halo" cx="143.1" cy="255.4" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="143.1" cy="255.4" r="5.5"/></g>
+<g><circle class="ink halo" cx="193.8" cy="263.1" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="193.8" cy="263.1" r="5.5"/></g>
+<g><circle class="ink halo" cx="244.5" cy="206.8" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="244.5" cy="206.8" r="5.5"/></g>
+<g><circle class="violet halo" cx="307.9" cy="199.1" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="307.9" cy="199.1" r="5.5"/></g>
+<g><circle class="ink halo" cx="358.6" cy="199.1" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="358.6" cy="199.1" r="5.5"/></g>
+<g><circle class="ink halo" cx="403" cy="155.6" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="403" cy="155.6" r="5.5"/></g>
+<g><circle class="ink halo" cx="504.4" cy="132.6" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="504.4" cy="132.6" r="5.5"/></g>
+<g><circle class="ink halo" cx="548.8" cy="81.4" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="548.8" cy="81.4" r="5.5"/></g>
+<g><circle class="ink halo" cx="618.6" cy="81.4" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="618.6" cy="81.4" r="5.5"/></g>
+<g><circle class="ink halo" cx="453.7" cy="322" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="453.7" cy="322" r="5.5"/></g>
+<g><circle class="rose halo" cx="453.7" cy="140.2" r="8.5" filter="url(#glow)"/><circle class="rose ring" cx="453.7" cy="140.2" r="6.5"/></g>
 </svg>

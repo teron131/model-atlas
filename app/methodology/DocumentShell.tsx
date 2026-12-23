@@ -1,159 +1,152 @@
 "use client";
 
-/** Documentation shell: the document title on the sky, then one research plane holding the navigation bar, the navigation it opens, and the text. */
+/** Documentation shell: the document title on the sky, then one research plane holding the bar, the contents, and the text. */
 
-import { ArrowUp, ChevronDown, ListTree } from "lucide-react";
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowUp, ListTree } from "lucide-react";
+import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 
 import { ModelAtlasHeader } from "../shared/ModelAtlasHeader";
+import { NavigationLink } from "../shared/NavigationLink";
 import { updateOverflowEdges } from "../shared/use-horizontal-choice";
 import { DocumentNavigation } from "./DocumentNavigation";
-import { readingSection } from "./DocumentOutline";
-import { documentGroup, type DocumentSlug, type TableOfContentsItem } from "./documents";
+import { DOCUMENT_TITLE_ID, sectionPath, useReading } from "./DocumentOutline";
+import type { DocumentSlug, TableOfContentsItem } from "./documents";
 import { ScoreText } from "./ScoreText";
+import { ScreenDialog } from "./ScreenDialog";
 
 import styles from "./methodology.module.css";
 
 const NAVIGATION_STORAGE_KEY = "model-atlas-document-navigation-open";
-// Matches the stylesheet breakpoint where shown navigation stacks above the text instead of sitting beside it.
-const STACKED_NAVIGATION_QUERY = "(max-width: 719px)";
-type Navigation = { mode: "wide" | "closed" } | { mode: "stacked"; section: number };
+const NAVIGATION_ID = "document-navigation";
 
 /**
- * The documentation has two modes, navigation shown or hidden, switched at every width by the bar above the text, which names the current page.
- * Shown navigation sits beside the text on wide screens and above it on phones; it never overlays the page.
+ * One bar stays over the text. Beneath the title it says what the page covers, and once the title has scrolled away it says where the reader is, so no heading has to stay pinned.
+ * Wide screens keep the contents beside the text and can hide them; phones open them over the page, which holds its place underneath.
  */
 export function DocumentShell({
   children,
   activeDocument,
+  description,
   outline,
   titles,
 }: {
   children: ReactNode;
   activeDocument: DocumentSlug;
+  description: string;
   outline: TableOfContentsItem[];
   titles: Record<DocumentSlug, string>;
 }) {
-  const activeGroup = documentGroup(activeDocument);
-  const [navigation, setNavigation] = useState<Navigation>({ mode: "wide" });
-  const navigationOpen = navigation.mode !== "closed";
-  const toggle = useRef<HTMLButtonElement>(null);
-  const resumeAt = useRef<number | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const { section, titleVisible } = useReading(outline);
+  const sections = sectionPath(outline, section);
+  const current = outline[section];
 
   useArticleOverflow(activeDocument);
 
-  const toggleNavigation = () => {
-    if (window.matchMedia(STACKED_NAVIGATION_QUERY).matches) {
-      if (navigationOpen) {
-        setNavigation({ mode: "closed" });
-      } else {
-        resumeAt.current = window.scrollY;
-        setNavigation({ mode: "stacked", section: readingSection(outline) });
-      }
-      return;
-    }
-    const next = !navigationOpen;
-    setNavigation({ mode: next ? "wide" : "closed" });
+  // The stored choice is read after hydration, before the first paint.
+  useLayoutEffect(() => {
     try {
-      window.localStorage.setItem(NAVIGATION_STORAGE_KEY, String(next));
+      setSidebarOpen(window.localStorage.getItem(NAVIGATION_STORAGE_KEY) !== "false");
+    } catch {}
+  }, []);
+
+  const toggleSidebar = () => {
+    setSidebarOpen(!sidebarOpen);
+    try {
+      window.localStorage.setItem(NAVIGATION_STORAGE_KEY, String(!sidebarOpen));
     } catch {}
   };
 
-  // Only the docked sidebar remembers its visibility across pages and orientation changes.
-  useLayoutEffect(() => {
-    const media = window.matchMedia(STACKED_NAVIGATION_QUERY);
-    const sync = () => {
-      resumeAt.current = null;
-      let stored: string | null = null;
-      try {
-        stored = window.localStorage.getItem(NAVIGATION_STORAGE_KEY);
-      } catch {}
-      setNavigation({ mode: media.matches || stored === "false" ? "closed" : "wide" });
-    };
-    sync();
-    media.addEventListener("change", sync);
-    return () => media.removeEventListener("change", sync);
-  }, [activeDocument]);
-
-  // The phone menu lives above the article. Dismissing it returns to the passage, while following a link leaves positioning to the browser.
-  useLayoutEffect(() => {
-    if (navigation.mode === "stacked") {
-      const menu = document.getElementById("document-navigation");
-      if (menu && menu.getBoundingClientRect().top < (toggle.current?.offsetHeight ?? 0)) {
-        menu.scrollIntoView({ block: "start", behavior: "instant" });
-      }
-    } else if (resumeAt.current != null) {
-      window.scrollTo({ top: resumeAt.current, behavior: "instant" });
-      resumeAt.current = null;
-    }
-  }, [navigation]);
+  const navigation = { activeDocument, outline, section, titles };
 
   return (
     <main className={`document-main ${styles.page}`}>
       <ModelAtlasHeader page="methodology" />
-      {/* The document opens on the sky like a dashboard region; its navigation and text share one plane below. */}
-      <h1 className={`dashboard-section-title ${styles.documentTitle}`}>
+      <h1
+        id={DOCUMENT_TITLE_ID}
+        className={`dashboard-section-title ${styles.documentTitle}`}
+        tabIndex={-1}
+      >
         <span>
           <ScoreText>{titles[activeDocument]}</ScoreText>
         </span>
       </h1>
       <div
-        data-navigation={navigation.mode}
-        onKeyDown={(event) => {
-          if (navigation.mode === "stacked" && event.key === "Escape") {
-            setNavigation({ mode: "closed" });
-            toggle.current?.focus({ preventScroll: true });
-          }
-        }}
         className={`research-plane ${styles.documentLayout}`}
+        data-sidebar={sidebarOpen ? "open" : "closed"}
       >
-        <div className={styles.documentNav}>
+        <div className={styles.bar}>
           <button
-            ref={toggle}
             type="button"
-            className={styles.contentsToggle}
-            title={navigationOpen ? "Hide navigation" : "Show navigation"}
-            aria-controls="document-navigation"
-            aria-expanded={navigationOpen}
-            onClick={toggleNavigation}
+            className={styles.sidebarToggle}
+            title={sidebarOpen ? "Hide contents" : "Show contents"}
+            aria-controls={sidebarOpen ? NAVIGATION_ID : undefined}
+            aria-expanded={sidebarOpen}
+            onClick={toggleSidebar}
           >
             <ListTree aria-hidden="true" />
-            <span className="visually-hidden">
-              {navigationOpen ? "Hide navigation: " : "Show navigation: "}
-            </span>
-            <span className={styles.crumb}>
-              {activeGroup === activeDocument ? null : (
-                <>
-                  <span>
-                    <ScoreText>{titles[activeGroup]}</ScoreText>
-                  </span>
-                  <span aria-hidden="true">›</span>
-                </>
-              )}
-              <span>
-                <ScoreText>{titles[activeDocument]}</ScoreText>
-              </span>
-            </span>
-            <ChevronDown className={styles.disclosure} aria-hidden="true" />
+            Contents
+          </button>
+          {titleVisible ? (
+            <p className={styles.place}>{description}</p>
+          ) : (
+            <>
+              <nav className={styles.place} aria-label="Current section">
+                <a href={`#${DOCUMENT_TITLE_ID}`}>
+                  <ScoreText>{titles[activeDocument]}</ScoreText>
+                </a>
+                {sections.map(({ id, label }) => (
+                  <a key={id} href={`#${id}`}>
+                    <ScoreText>{label}</ScoreText>
+                  </a>
+                ))}
+              </nav>
+              <NavigationLink className={styles.leaderboardLink} href="/">
+                Leaderboard
+              </NavigationLink>
+            </>
+          )}
+          <button
+            type="button"
+            className={styles.contentsButton}
+            aria-haspopup="dialog"
+            onClick={() => setDialogOpen(true)}
+          >
+            <ListTree aria-hidden="true" />
+            {current == null ? (
+              <span>Contents</span>
+            ) : (
+              <>
+                <span className="visually-hidden">Contents, now in </span>
+                <span>
+                  <ScoreText>{current.label}</ScoreText>
+                </span>
+              </>
+            )}
           </button>
         </div>
 
-        {navigationOpen ? (
-          <DocumentNavigation
-            activeDocument={activeDocument}
-            outline={outline}
-            titles={titles}
-            readingIndex={navigation.mode === "stacked" ? navigation.section : null}
-            onNavigate={() => {
-              if (navigation.mode === "stacked") {
-                resumeAt.current = null;
-                setNavigation({ mode: "closed" });
-              }
-            }}
-          />
-        ) : null}
+        {sidebarOpen && (
+          <aside className={styles.sidebar}>
+            <DocumentNavigation id={NAVIGATION_ID} {...navigation} />
+          </aside>
+        )}
         {children}
       </div>
+      {dialogOpen && (
+        <ScreenDialog
+          label="Contents"
+          actions={
+            <NavigationLink className="header-route" href="/">
+              Leaderboard
+            </NavigationLink>
+          }
+          onClose={() => setDialogOpen(false)}
+        >
+          <DocumentNavigation {...navigation} onNavigate={() => setDialogOpen(false)} />
+        </ScreenDialog>
+      )}
       <BackToTop />
     </main>
   );
@@ -206,7 +199,11 @@ function BackToTop() {
   }, []);
 
   // The page's scroll-behavior decides whether the return glides, so reduced motion jumps.
-  const scrollToPageTop = () => window.scrollTo({ top: 0 });
+  const scrollToPageTop = () => {
+    window.scrollTo({ top: 0 });
+    // The button hides at the top, so the keyboard continues from the title.
+    document.getElementById(DOCUMENT_TITLE_ID)?.focus({ preventScroll: true });
+  };
 
   return (
     <button

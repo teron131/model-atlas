@@ -66,15 +66,15 @@ typography:
     fontWeight: 500
   document-heading:
     fontFamily: '"Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif'
-    fontSize: "24px"
+    fontSize: "27px"
     fontWeight: 600
     lineHeight: 1.2
     letterSpacing: "-0.03em"
   document-subheading:
     fontFamily: '"Avenir Next", "Segoe UI", Helvetica, Arial, sans-serif'
-    fontSize: "18px"
+    fontSize: "19px"
     fontWeight: 600
-    lineHeight: 1.4
+    lineHeight: 1.35
     letterSpacing: "-0.02em"
 rounded:
   square: "0"
@@ -157,7 +157,7 @@ Dark is the default: blue-charcoal planes with chalk ink, kept neutral against t
 - **Label** (mono, 650, 12px, 0.035em, usually uppercase): parameters, axes, column headers, and compact controls.
 - **Caption** (mono, 650, 11px): secondary annotations.
 - **Micro** (mono, 650, 10px): the floor for dense annotations; nothing is set smaller.
-- **Document heading and subheading** (600, 24px and 18px): methodology sections inside the plane.
+- **Document heading and subheading** (600, 27px and 19px): methodology sections inside the plane, on the text's own left edge. A rule and a wide gap open a section.
 
 ### Named Rules
 
@@ -303,11 +303,11 @@ Frontier role stars carry rays and a small mixed-case name. Names stay clear of 
 
 ### Methodology
 
-The documentation sits under a still CSS sky, sparse stars over the dashboard's night gradient with a faint dawn at the top, in both themes. The title uses the shared region style on the sky and balances across lines when it wraps. One opaque plane holds a slim navigation bar, the docked navigation, and the Markdown text, so reading stays on one surface. The bar shows the current page in muted type, preceded on wide screens by its parent and a ›. Document tables read in the body face under measurement-label headers, and prose, tables, and figures share one right edge. Inline math is set at 1.1em, matching the text's x-height, and display formulas a step under it so long ones fit. The current document is lit in the tree by the selection star, and the on-page outline is the rail's flight path turned vertical, with one star gliding with the scroll.
+The documentation sits under a still CSS sky, sparse stars over the dashboard's night gradient with a faint dawn at the top, in both themes. The title uses the shared region style on the sky and balances across lines when it wraps. One opaque charcoal plane holds the bar, the contents, and the Markdown text, so reading stays on one surface. The bar is the only thing pinned over the text: under the title it says what the page covers, and once the title has scrolled away it names the page, section, and subsection being read as links, beside a way back to the leaderboard. Headings scroll with their text. Document tables read in the body face under measurement-label headers, which stay beneath the bar while a table that fits its column is read, and prose, tables, and figures share both edges. Inline math is set at 1.1em, matching the text's x-height, and display formulas a step under it so long ones fit.
 
-The whole bar toggles navigation. From 720px the document tree and outline sit beside the text, and the reader's choice to show or hide them carries across documents. Hiding navigation gives its space to the text within the same frame, up to an 860px reading column. On phones the menu starts closed and opens above the text, with On this page focused on the current section and Documents one tap away. Dismissing the menu returns to the same passage. Following a link closes it and takes the reader to the destination.
+The contents are one list of every page in reading order. The current page's sections open beneath its name, and only the section being read opens its subsections, so the list stays about one window tall. Its outline is the rail's flight path turned vertical, with one star gliding with the scroll. From 720px the contents sit beside the text, and the reader's choice to hide them carries across documents and gives their space to the text within the same frame. On phones the whole bar names the current section and opens the contents over the full screen, so dismissing them leaves the passage where it was. Each page ends on the previous and next pages with what they cover.
 
-On phones the text under a section heading runs the plane's full width, keeping only the subheadings' rails, and display formulas drop their side padding and step down to 90% so fewer scroll sideways. Narrow parameter tables pair each name with its value above a full-width explanation. Wide equations, tables and figures fade at the edges that still have content to scroll into view. Figures shrink to the column's width, and a tap opens one full-screen at three quarters of its size, its labels at about the caption size, scrolling sideways; a phone turned sideways shows it whole.
+On phones display formulas drop their side padding and step down to 90% so fewer scroll sideways. Narrow parameter tables pair each name with its value above a full-width explanation. Wide equations, tables and figures fade at the edges that still have content to scroll into view. Figures shrink to the column's width, and a tap opens one full-screen at three quarters of its size, its labels at about the caption size, scrolling sideways; a phone turned sideways shows it whole.
 
 ## Do's and Don'ts
 

@@ -104,27 +104,31 @@ try {
     await page.goto(url);
     await page.waitForSelector('[data-sky="webgl"]', { timeout: 30_000 });
     await page.waitForSelector('[aria-label="Frontier roles"] > li');
-    // Masked values blur past reading while keeping their shape; a number input's value is not text the highlight can reach, and a plot would cut off the blur of a value flush with its edge.
+    // Masked values blur past reading while keeping their shape; a number input's value is not text the highlight can reach, and a plot or a readout's figure would cut off the blur of a value flush with its edge.
     // Headless Chromium's software renderer drops the sky above a panel where a plot's opaque pinned strip lies, and a plot this wide never scrolls beneath its strip, so the strip goes without its background.
     await page.addStyleTag({
-      content: `::highlight(readme-mask), .dashboard-main input[type="number"] { color: transparent; text-shadow: 0 0 0.75em rgb(231 233 241 / 0.95); } [class*="__chartWrap"] { overflow: visible !important; } [class*="__pinned"] { background: none !important; }`,
+      content: `::highlight(readme-mask), .dashboard-main input[type="number"] { color: transparent; text-shadow: 0 0 0.75em rgb(231 233 241 / 0.95); } [class*="__chartWrap"] { overflow: visible !important; } [class*="__pinned"] { background: none !important; } [class*="__readout"] * { overflow: visible !important; }`,
     });
   };
-  const align = (id: string) =>
-    page.evaluate((id) => {
-      const section = document.getElementById(id)!;
-      section.scrollIntoView({ block: "start" });
-      return section.getBoundingClientRect().bottom;
-    }, id);
-  const capture = async (path: string) => {
-    // A resize re-renders text, which would escape a mask set earlier, so masking waits for the frame to settle.
-    await page.evaluate(
+  // The page answers a resize over the next frames: text re-renders, which would escape a mask set earlier, and the region being read is brought back to its place, which would undo an earlier scroll.
+  const settle = () =>
+    page.evaluate(
       () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
     );
+  const capture = async (path: string) => {
+    await settle();
     await page.evaluate(mask, Object.fromEntries(labLabels));
     await page.screenshot({ path, ...JPEG });
   };
 
+  const align = async (id: string) => {
+    await settle();
+    return page.evaluate((id) => {
+      const section = document.getElementById(id)!;
+      section.scrollIntoView({ block: "start" });
+      return section.getBoundingClientRect().bottom;
+    }, id);
+  };
   const captureSection = async (id: string) => {
     await page.setViewportSize(SCREEN);
     await page.waitForFunction(
@@ -258,7 +262,7 @@ function labIcon(mark: string) {
 
 /**
  * Runs in the page: blur every data value and rename lab labels.
- * Table ranks, the notes in a sheet section's heading, and thresholds after ≥, ≤, or "more than" are layout or policy rather than data, and a chart's axes stay readable, so in SVG only the values and notes beside marks are blurred.
+ * Table ranks, the notes in a sheet section's heading, and thresholds after ≥, ≤, "more than", "less than", or "with" are layout or policy rather than data, and a chart's axes stay readable, so of its SVG text only the values and notes beside marks are blurred.
  */
 function mask(labLabels: Record<string, string>) {
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -273,13 +277,13 @@ function mask(labLabels: Record<string, string>) {
     if (label != null) {
       node.textContent = label;
     } else if (
-      parent.closest("svg, td.rank, h3 small") == null &&
-      !/(?:[≥≤]|more than)\s*$/i.test(before.toString())
+      parent.closest("svg text, td.rank, h3 small") == null &&
+      !/(?:[≥≤]|more than|less than|with)\s*$/i.test(before.toString())
     ) {
-      // A readout sets its values among words: a date, "Nov 9, 2026", or a number with its sign and unit, "+2.1" or "1.6×". Elsewhere a value is a whole text that has a digit, opens with no letter, and holds no word: "$0.5–$1", but not "E2E" or "sudo L7".
+      // A readout and an annotation in a plot set their values among words: a date, "Nov 9, 2026", or a number with its sign and unit, "+2.1" or "1.6×". Elsewhere a value is a date with its time, "Dec 23, 2026, 18:31", or a whole text that has a digit, opens with no letter, and holds no word: "$0.5–$1", but not "E2E" or "sudo L7".
       const value =
-        parent.closest('[class*="__readout"]') == null
-          ? /^(?!\s*\p{L})(?!.*\p{L}{2}).*\d.*$/gsu
+        parent.closest('[class*="__readout"], [class*="__annotation"]') == null
+          ? /\p{L}{3} \d{1,2}, \d{4}(?:, \d{2}:\d{2})?|^(?!\s*\p{L})(?!.*\p{L}{2}).*\d.*$/gsu
           : /\p{L}{3} \d{1,2}, \d{4}|[+−-]?\d[\d.,]*[×%]?/gu;
       for (const match of content.matchAll(value)) {
         values.push(
@@ -297,7 +301,7 @@ function mask(labLabels: Record<string, string>) {
 
   // The highlight's blur is a text shadow, which SVG text does not paint, and a filter takes a whole text element, so a note's number moves to its own: "Model F 195.3" → "Model F " and "195.3".
   const notes = document.querySelectorAll<SVGTextElement>(
-    'svg text:is([class*="__plotNote"], [class*="__plotValue"])',
+    'svg text:is([class*="__plotNote"], [class*="__plotValue"], [class*="__score"], [class*="__podiumScore"])',
   );
   for (const note of Array.from(notes)) {
     const text = note.textContent ?? "";

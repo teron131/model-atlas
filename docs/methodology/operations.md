@@ -1,6 +1,6 @@
 # Shared Operations
 
-The scoring pages reuse a small set of operations. Each is defined once here, and every calculation that uses one states its own inputs, reference population, and weights.
+The scoring pages reuse a small set of operations. Each is defined once here, and every calculation that uses one states its own inputs, reference population, and weights. The weighted operations skip missing values and any weight that is zero, negative, or invalid. If nothing usable remains, they return missing rather than zero, except [effective count](#effective-count), which returns 0.
 
 ## Linear Scaling and Clamping
 
@@ -27,8 +27,6 @@ The subscript $i$ marks what the mean runs over, and the weight follows the semi
 
 ![A weight acts like a count: a point with several times the weight pulls the mean as that many equal points would. The weighted mean of the upper row is the ordinary mean of the lower row.](../assets/methodology/weighted-mean.svg)
 
-Weighted means, medians, quantiles, and ranks use only finite values with positive finite weights. Missing values and zero, negative, or invalid weights are skipped; if nothing usable remains, these operations return missing rather than zero. Effective count has a separate empty-input rule below.
-
 ## Weighted Median and Quantiles
 
 A weighted quantile at fraction $r$ is the value reached when the running total of weight first covers $r$ of the total weight. The weighted median is the quantile at $r=0.5$: half the weight lies at or below it. Medians resist extreme values, so they are used wherever one unusual model should not move a reference.
@@ -53,6 +51,24 @@ $$
 
 At $r=0$ the quantile is the smallest value, and at $r=1$ the largest. The weighted median is $\operatorname{weightedMedian}_i(x_i;w_i)=\operatorname{weightedQuantile}(0.5)$. The ordinary median $\operatorname{median}_i(x_i)$ uses equal weights, so an even number of values gives the mean of the two middle values. Taking the mean at an exact boundary is the convention used here; other weighted-quantile definitions exist.
 
+## Median Absolute Deviation
+
+The median absolute deviation (MAD) says how far values typically lie from their center. One weighted median finds the center $\tilde x$, and a second finds the median distance from it. Because both steps are medians, extreme values barely move the result:
+
+$$
+\tilde x=\operatorname{weightedMedian}_i(x_i;w_i),\qquad \operatorname{scaledMAD}_i(x_i;w_i)=1.4826\operatorname{weightedMedian}_i\bigl(|x_i-\tilde x|;w_i\bigr).
+$$
+
+![Center first; then fold into distances and find their median.](../assets/methodology/weighted-mad.svg)
+
+![The same fold on individual values: each moves to its distance from the median, and the weight laid end to end in order of distance passes 50% at the MAD.](../assets/methodology/weighted-mad-points.svg)
+
+Values equally far below and above the center fold onto the same distance and keep their weights. Both figures are illustrative.
+
+The factor 1.4826 puts the MAD on the scale of a standard deviation. In a normal distribution with standard deviation $\sigma$, half the values lie within $0.67449\sigma$ of the center, and $1/0.67449\approx1.4826$. The factor is a statistical convention: values that are not normally distributed can have a scaled MAD that differs from their standard deviation.
+
+![Normal-distribution illustration: the middle 50% lies within one MAD of the center.](../assets/methodology/normal-mad.svg)
+
 ## Weighted Ranks
 
 A weighted rank is the reverse of a quantile: it reports what share of the weight lies below a value $x$. The two rank operations differ only in how they count weight tied at $x$. The quantile rank counts half of it, placing tied values at the middle of their shared range:
@@ -69,7 +85,7 @@ $$
 
 ![Both ranks count all weight below x; the quantile rank adds half the weight tied at x, the percentile rank adds all of it.](../assets/methodology/weighted-ranks.svg)
 
-Both return 0–100; a calculation that needs a 0–1 fraction divides by 100. Rank-based imputation and the :score[Intelligence] calculations use the quantile rank, and resource efficiency scores use the percentile rank.
+Both return 0–100; a calculation that needs a 0–1 fraction divides by 100. The quantile rank is used wherever a standing in one distribution is read back as a value in another: for [index results](intelligence-agentic.md#index-results-on-the-benchmark-mean-scale), the [fitted order](intelligence-agentic.md#blending-the-fitted-order) of shared-benchmark comparisons, and [estimates from other benchmarks](imputation.md#benchmark-results-from-other-benchmarks). [Resource efficiency scores](speed-value.md#resource-efficiency-score) use the percentile rank, so the lowest resource use ranks at exactly 100.
 
 ## Effective Count
 
@@ -79,7 +95,7 @@ $$
 \operatorname{effectiveCount}_i(w_i)=\frac{(\sum_iw_i)^2}{\sum_iw_i^2}.
 $$
 
-Scaling every weight by the same factor leaves the count unchanged. Invalid or nonpositive weights are excluded; with none remaining, the count is 0. Effective count describes the distribution of influence, not prediction accuracy or independence between inputs.
+Scaling every weight by the same factor leaves the count unchanged. Effective count describes the distribution of influence, not prediction accuracy or independence between inputs.
 
 ![As the largest input’s share grows, the maximum count falls from n toward 1. The curve shares the rest of the weight equally; with the same largest share, an uneven rest gives a lower count.](../assets/methodology/effective-count-curve.svg)
 
@@ -93,6 +109,4 @@ $$
 
 ![Smoothstep leaves 0 and reaches 1 with flat ends. Its rate of change starts and ends at zero, where clamped linear scaling jumps at both thresholds, and peaks midway at 1.5 times the linear rate.](../assets/methodology/smoothstep.svg)
 
-It sets [score retention](intelligence-agentic.md#evidence-support-and-score-retention), [peer support](speed-value.md#peer-support), the [shared coverage multiplier](speed-value.md#shared-coverage-multiplier), and the Timeline's [evidence support](../timeline/overview.md#evidence-support), each with its own thresholds.
-
-The coefficients are not tuned: $3u^2-2u^3$ is the simplest polynomial that starts at 0, ends at 1, and is flat at both ends, since its slope $6u(1-u)$ is zero at $u=0$ and $u=1$ and positive between them.
+It sets [score retention](intelligence-agentic.md#evidence-support-and-score-retention), [peer support](speed-value.md#peer-support), the [shared coverage multiplier](speed-value.md#shared-coverage-multiplier), and the Timeline's [evidence support](../timeline/overview.md#evidence-support), each with its own thresholds. The coefficients are not tuned: this is the simplest polynomial that starts at 0, ends at 1, and is flat at both ends.

@@ -1,4 +1,4 @@
-/** Render repository Markdown with stable headings, subsection guides, responsive flow lists, content-versioned artwork, and plain domain tables drawn as the dashboard draws them: a chip for each Domain cell and a share bar for each Domain Shares cell. */
+/** Render repository Markdown with stable heading anchors, responsive flow lists, content-versioned artwork, and plain domain tables drawn as the dashboard draws them: a chip for each Domain cell and a share bar for each Domain Shares cell. */
 
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -15,7 +15,6 @@ import { NavigationLink } from "../shared/NavigationLink";
 import { DomainShareBar } from "../shared/ShareBar";
 import { DOMAIN_COLUMNS, domainShareList, namedDomain } from "./catalog-markers";
 import { DocumentFigure } from "./DocumentFigure";
-import { DocumentHeading } from "./DocumentHeading";
 import {
   documentAssetPath,
   documentImageSize,
@@ -53,7 +52,7 @@ export function MarkdownDocument({
           );
         },
       }}
-      rehypePlugins={[documentTables, scoreMentions, rehypeKatex, subsectionGuides]}
+      rehypePlugins={[documentTables, scoreMentions, rehypeKatex, withoutTitle]}
       remarkPlugins={[remarkGfm, remarkMath]}
       skipHtml
     >
@@ -126,46 +125,10 @@ function documentTables() {
   return visit;
 }
 
-/** Nest content guides below h2 and h3 headings, keeping each heading outside its own guide. */
-function subsectionGuides() {
-  type Node = {
-    type: string;
-    tagName?: string;
-    properties?: Record<string, string | undefined>;
-    children?: Node[];
-  };
-  return (tree: { children: Node[] }) => {
-    const children: Node[] = [];
-    let section: Node[] | undefined;
-    let subsection: Node[] | undefined;
-    for (const node of tree.children) {
-      if (node.type !== "element" || !/^h[1-3]$/.test(node.tagName ?? "")) {
-        (subsection ?? section ?? children).push(node);
-        continue;
-      }
-      subsection = undefined;
-      if (node.tagName !== "h3") section = undefined;
-      // The shell sets the document title on the sky, so the Markdown title is not repeated in the plane.
-      if (node.tagName === "h1") continue;
-      const content: Node[] = [];
-      (section ?? children).push({
-        type: "element",
-        tagName: "section",
-        properties: { className: styles.section },
-        children: [
-          node,
-          {
-            type: "element",
-            tagName: "div",
-            properties: { className: styles.subsection },
-            children: content,
-          },
-        ],
-      });
-      if (node.tagName === "h2") section = content;
-      else subsection = content;
-    }
-    tree.children = children;
+/** The shell sets the document title on the sky, so the Markdown title is not repeated in the plane. */
+function withoutTitle() {
+  return (tree: { children: { tagName?: string }[] }) => {
+    tree.children = tree.children.filter((node) => node.tagName !== "h1");
   };
 }
 
@@ -216,16 +179,8 @@ const markdownComponents: Components = {
       );
     return <span {...props}>{children}</span>;
   },
-  h2: ({ children }) => (
-    <DocumentHeading level={2} id={headingId(textContent(children))}>
-      {children}
-    </DocumentHeading>
-  ),
-  h3: ({ children }) => (
-    <DocumentHeading level={3} id={headingId(textContent(children))}>
-      {children}
-    </DocumentHeading>
-  ),
+  h2: ({ children }) => <h2 id={headingId(textContent(children))}>{children}</h2>,
+  h3: ({ children }) => <h3 id={headingId(textContent(children))}>{children}</h3>,
   h4: ({ children }) => <h4 id={headingId(textContent(children))}>{children}</h4>,
   table: ({ children, className }) => (
     <div className={styles.tableViewport} role="region" aria-label="Table">

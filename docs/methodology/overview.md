@@ -11,16 +11,17 @@ Model Atlas turns benchmark results, token use, prices, and runtimes into four s
 | **:score[Speed]** | Completing work quickly at comparable quality, with fast token generation, low first-token latency, and short total response times. |
 | **:score[Value]** | Delivering comparable-quality work at lower cost, combining cost per task with token prices assessed for affordability and efficiency at comparable capability. |
 
-- **One benchmark can count toward both capabilities.** Its allocation splits its weight between Intelligence and Agentic according to what success on it requires. Implementing a specification is mainly Agentic, while deriving a difficult algorithm or scientific solution also counts toward Intelligence.
-- **Efficiency accounts for quality.** :score[Speed] and :score[Value] compare resource use at similar quality, so a cheaper but much less capable model does not automatically score well on :score[Value].
-- **Resources barely touch capability.** :score[Agentic] includes a bounded adjustment for token efficiency. Price and latency affect neither capability score.
-- **Community judgment is bounded.** The [Trust Me Bro and Slop Indexes](intelligence-agentic.md#trust-me-bro-and-slop-indexes) move :score[Intelligence] by a limited amount where people's experience of overall practical work and of visual output contradicts the benchmark order.
+One benchmark can count toward both capabilities. Its weight is split between :score[Intelligence] and :score[Agentic] according to what success on it requires, and the split is called its allocation. Implementing a specification is mainly Agentic, while deriving a difficult algorithm or scientific solution also counts toward Intelligence.
+
+Capability and resource use are kept apart. :score[Speed] and :score[Value] compare resource use at similar quality, so a cheaper but much less capable model does not automatically score well on :score[Value]. Price and latency affect neither capability score. Token use affects only :score[Agentic], through a limited efficiency adjustment.
+
+Two [community indexes](community.md) correct :score[Intelligence] by at most five points where people's experience contradicts the benchmark order. The Trust Me Bro Index judges overall practical work, and the Slop Index judges visual output.
 
 ## Key Terms
 
 | Term | Meaning |
 | --- | --- |
-| Benchmark | An upstream evaluation with its own methodology and scoring rules. |
+| Benchmark | An evaluation published outside Model Atlas, with its own tasks, methodology, and scoring rules. |
 | Task | One unit of work within a benchmark. Resources per task are the cost, time, or tokens for that unit, in the source's reported task unit. |
 | Aggregate index | One published score that combines several benchmarks, called its components. |
 | Frontier and baseline benchmarks | Frontier benchmarks still separate current leading models, and only they carry weight in capability scores. Baseline benchmarks stay visible in the table and can help estimate a missing frontier result. |
@@ -29,51 +30,71 @@ Model Atlas turns benchmark results, token use, prices, and runtimes into four s
 | Observed result and estimate | An observed result is one a source published for that exact variant. An estimate fills a gap from other observed results; the method is called imputation. |
 | Quality and resources | Quality is how well a variant did on a benchmark, its result. Resources are what the run consumed: cost, time, and tokens. |
 
-Reasoning-effort labels include `none`, `low`, `medium`, `high`, `xhigh`, and `max`. An unspecified effort is stored as `null`, which is distinct from an explicit `none`. Available settings depend on the model and source.
+Reasoning-effort labels include `none`, `low`, `medium`, `high`, `xhigh`, and `max`, and the available settings depend on the model and source. `none` means the model ran without reasoning, while `null` means the source did not say which effort it used.
 
 ## How to Read the Scores
 
-Scores are relative to the models currently observed, so they can change when a new model or result arrives. On each benchmark, the weakest observed result maps to 0 and the strongest to 100, so equal improvements within the observed range give equal score changes; on a benchmark scored on a [log scale](intelligence-agentic.md#log-scale), equal ratios do. A benchmark score of 100 means the strongest observed result, not perfect task completion. A final capability score is not an accuracy percentage, and twice the score does not mean twice the capability.
+Scores are relative to the models currently observed, so they can change when a new model or result arrives. On each benchmark, the weakest observed result maps to 0 and the strongest to 100, so 100 means the strongest observed result, not perfect task completion. Equal improvements within that range give equal score changes, except on a benchmark scored on a [log scale](intelligence-agentic.md#log-scale), where equal ratios do.
 
-Each variant has its own four scores, and a model's scores are never averaged across its reasoning efforts into one.
+A final capability score combines many such benchmark scores. It is not an accuracy percentage, and twice the score does not mean twice the capability.
 
-The separate [Intelligence Index](../timeline/overview.md) keeps a saved scale for historical comparison and does not affect leaderboard scores or inclusion.
+Each variant has its own four scores, which are never averaged across a model's reasoning efforts.
 
-[Relative task resources](leaderboard-rules.md#relative-task-resources), shown in the table and the Pareto chart, are not scores. They compare the cost, runtime, and total tokens a model used with the median for the same benchmarks. Lower ratios mean less resource use, whatever quality was achieved. :score[Speed] and :score[Value] compare resources at similar quality and add provider speed or token prices, so their order can differ from these ratios.
-
-## How the Scores Are Calculated
-
-The four scores follow two paths from the same observed results, and each path ends by adjusting scores that rest on thin evidence. On each benchmark, a model's time and cost are compared with those of models that scored similarly on it. Token prices are compared among models with similar final capability scores.
-
-![Both paths start from the same observed results and end at the inclusion rules. Benchmark results decide each model's similar-quality peers, and final capability scores decide the price reading at comparable capability.](../assets/methodology/calculation-overview.svg)
-
-For :score[Intelligence] and :score[Agentic], each benchmark is [normalized](intelligence-agentic.md#normalization) so that its observed minimum maps to 0 and its maximum to 100. :score[Agentic] benchmark scores are then [adjusted for token efficiency](intelligence-agentic.md#agentic-token-efficiency) by up to ±15% and rescaled. [Benchmarks and indexes are combined](intelligence-agentic.md#combining-benchmarks-and-aggregate-indexes), with the benchmark part of :score[Intelligence] taking 20% from how models compare on the benchmarks they share. Thin evidence is [discounted](intelligence-agentic.md#evidence-support-and-score-retention): a score keeps 85–100%, more as more benchmark weight is backed by evidence.
-
-For :score[Speed] and :score[Value], each benchmark's [similar-quality peers](speed-value.md#similar-quality-peers) are the other models that scored close to the variant on it. The variant's time and cost per task are compared with the [expected use](speed-value.md#expected-resource-use) at that quality and [scored](speed-value.md#resource-efficiency-score), with few similar-quality peers pulling the score toward 50. The inputs are then [combined](speed-value.md#combining-the-inputs), and a score resting on thin evidence is [pulled toward 50](speed-value.md#shared-coverage-multiplier); benchmark resources carry 70% and provider speed or token price 30%, however few benchmarks measured the model's resources.
-
-[Dashboard inclusion](leaderboard-rules.md#dashboard-inclusion) and [resource score availability](leaderboard-rules.md#resource-score-availability) then decide which models are listed and which scores are shown. Inclusion is decided after scoring, so leaving a model off the dashboard does not change the benchmark scales the others are scored on. :score[Speed] and :score[Value] are scored among the models that have both capability scores.
-
-Benchmark, reasoning-effort, and resource coverage is uneven. Imputation fills supported gaps from relationships among observed results. **Estimates help calculate scores; they never count as direct evidence.** Only observed results set reference scales and satisfy the inclusion and resource score availability requirements. A validated [source crosswalk](sources.md#source-crosswalks) is not an estimate of this kind: it converts results between the sources of one benchmark so that they combine on a shared scale, and the combined result counts as an observed benchmark result. [Imputation](imputation.md#what-estimates-can-and-cannot-do) explains how each kind of estimate enters scoring and how its support is assessed.
-
-![Imputation fills a gap from an observed result at another effort of the same model, or from the model’s other benchmarks; a gap without enough evidence stays missing.](../assets/methodology/imputation-overview.svg)
+Two other numbers on the dashboard are not among the four scores. [Relative task resources](charts.md#relative-task-resources) compare the cost, time, and tokens a model used with the median for the same benchmarks. Lower ratios mean less resource use, whatever quality was achieved. :score[Speed] and :score[Value] compare resources at similar quality and add provider speed or token prices, so their order can differ from these ratios. The [Intelligence Index](../timeline/overview.md) on the Timeline keeps a saved scale for historical comparison and does not affect leaderboard scores or inclusion.
 
 ## Reference Weight
 
 Labs report different numbers of reasoning efforts, and a model with five reported variants would otherwise count five times wherever models are compared. Every base model therefore carries a total reference weight of 1, shared equally among its variants that have the observations a calculation needs. With $n$ such variants, each has weight $1/n$, and a variant without them has none. A calculation that uses these weights is called model-balanced.
 
-![One model’s reference weight, split among observed variants.](../assets/methodology/reference-balance.svg)
+![Counted per variant, models with more efforts pull the median toward themselves. Balanced, every model counts once, however many variants share its weight.](../assets/methodology/reference-balance.svg)
 
-Reference weights set how much each variant counts in a reference population: in medians and ranks, among similar-quality peers, in comparisons on shared benchmarks, in imputation, and in source crosswalks. They are never used to average a model's variants into one score.
+Reference weights apply wherever models are compared with each other: in medians and ranks, among models of similar quality, on shared benchmarks, and when an estimate or a conversion between sources is fitted.
+
+## How the Scores Are Calculated
+
+The four scores follow two paths from the same observed results, one for the two capability scores and one for the two resource scores. Each path then adjusts scores that rest on thin evidence, and a community correction is applied to :score[Intelligence] last.
+
+![Both paths start from the same observed results and end at the inclusion rules. Benchmark results decide each model's similar-quality peers, and capability scores decide the price reading at comparable capability.](../assets/methodology/calculation-overview.svg)
+
+The capability path asks how strong a variant's results are, and the resource path how little was used to achieve them:
+
+| Step | :score[Intelligence] and :score[Agentic] | :score[Speed] and :score[Value] |
+| --- | --- | --- |
+| Compare | Each benchmark is [normalized](intelligence-agentic.md#normalization), so its weakest observed result reads 0 and its strongest 100. | Time and cost per task are [scored](speed-value.md#resource-efficiency-score) against the [use expected](speed-value.md#expected-resource-use) from [similar-quality peers](speed-value.md#similar-quality-peers), the other models on that benchmark, each counting more the closer its result is to the variant's. |
+| Adjust | :score[Agentic] benchmark scores move by up to ±15% for [token efficiency](intelligence-agentic.md#agentic-token-efficiency) and are rescaled. | A comparison with few similar-quality peers is pulled toward 50. |
+| Combine | [Benchmarks and indexes](intelligence-agentic.md#combining-benchmarks-and-aggregate-indexes) form one weighted score. For :score[Intelligence], 20% of the benchmark part comes from how models compare on [the benchmarks they share](intelligence-agentic.md#shared-benchmark-comparisons-for-intelligence). | Benchmark resources count [70%](speed-value.md#combining-the-inputs), and provider speed or token price 30%, however few benchmarks measured the model's resources. Token price is read [two ways](speed-value.md#token-price): how cheap it is outright, and how cheap it is for the model's capability. |
+| Discount thin evidence | A score [keeps between 85% and 100%](intelligence-agentic.md#evidence-support-and-score-retention), more as more benchmark weight is backed by evidence. | The score is [pulled toward 50](speed-value.md#shared-coverage-multiplier), which claims neither efficient nor wasteful use. |
+| Correct | For :score[Intelligence] only, [community judgment](community.md#from-judgment-to-correction) moves the score by at most five points. | No further step. |
+
+Only models that have both capability scores are scored on :score[Speed] and :score[Value].
+
+### What the Dashboard Shows
+
+[Dashboard inclusion](leaderboard-rules.md#dashboard-inclusion) and [resource score availability](leaderboard-rules.md#resource-score-availability) then decide which models are listed and which scores are shown. Inclusion is decided after scoring, so leaving a model off the dashboard does not change the benchmark scales the others are scored on.
+
+### How Gaps Are Filled
+
+Benchmark, reasoning-effort, and resource coverage is uneven. Imputation estimates a missing value from observed ones, but only where enough of them back the estimate; other gaps stay missing. **Estimates help calculate scores, but they never count as observed results.** Only observed results set a benchmark's scale and satisfy the evidence requirements for listing a model and showing its resource scores. One kind of estimate does add to a score's [evidence support](intelligence-agentic.md#evidence-support), at a discount. [Imputation](imputation.md#what-estimates-can-and-cannot-do) explains how each kind of estimate enters scoring and how it is tested.
+
+A validated [source crosswalk](sources.md#source-crosswalks) is not an estimate of this kind. It converts results between the sources of one benchmark so that they combine on a shared scale, and the combined result counts as observed.
+
+![Imputation fills a gap from an observed result at another effort of the same model, or from the model’s other benchmarks; a gap without enough evidence stays missing.](../assets/methodology/imputation-overview.svg)
 
 ## Where the Details Are
 
 | Page | What it explains |
 | --- | --- |
-| [Intelligence and Agentic](intelligence-agentic.md) | Benchmark scores and weights, token efficiency, comparisons on shared benchmarks, aggregate indexes, and the discount for thin evidence. |
+| [Intelligence and Agentic](intelligence-agentic.md) | Benchmark scores and weights, aggregate indexes, the discount for thin evidence, comparisons on shared benchmarks, and token efficiency. |
+| [Community Indexes](community.md) | How the Trust Me Bro and Slop Indexes are built from public reports and how they move :score[Intelligence]. |
 | [Speed and Value](speed-value.md) | Resource use at similar quality, provider speed, token prices, and how they combine. |
 | [Imputation](imputation.md) | How gaps are estimated and what estimates may count toward. |
 | [Sources](sources.md) | How results from several sources become one result per benchmark and variant, and how version changes, withdrawn results, and updated releases are handled. |
-| [Leaderboard Rules](leaderboard-rules.md) | Which models are listed, which scores are shown, and what the table and the leaderboard's charts present. |
+| [Leaderboard Rules](leaderboard-rules.md) | Which models are listed, how they are ranked, and which scores are shown. |
+| [Charts](charts.md) | What each chart draws, and the relative task resources that several of them share. |
 | [Shared Operations](operations.md) | The scaling, weighted means, medians, ranks, and curves the other pages reuse. |
+| [Standards](../standards.md) | How benchmarks are selected and reviewed. |
+| [Benchmarks](../benchmarks.md) | Which benchmarks and indexes count, their allocations, and notes on each source. |
+| [Model Matching](../matching.md) | How names from different sources are recognized as the same model. |
+| [Timeline](../timeline/overview.md) | How the Intelligence Index compares models released years apart. |
 
-Policy parameters are listed with the calculations they control: [capability scores](intelligence-agentic.md#parameter-choices), [imputation](imputation.md#parameter-choices), [resource scores](speed-value.md#parameter-choices), [sources](sources.md#parameter-choices), and [leaderboard rules](leaderboard-rules.md#parameter-choices).
+Policy parameters are listed at the end of the page whose calculations they control.

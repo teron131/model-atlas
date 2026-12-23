@@ -32,7 +32,7 @@ export type Placement = {
   name: string;
   provider: string;
   date: number;
-  /** Reference-score points within which the position typically lies of where more benchmarks would settle it; `null` when no checked benchmark places the model. */
+  /** How far off the position is likely to be in reference-score points, judged by how much benchmarks disagree about the same model; `null` when no checked benchmark places the model. */
   miss: number | null;
   /** Reference-score points beyond every range its benchmarks were checked at. */
   beyond: number;
@@ -153,7 +153,7 @@ export function buildRelay(data: HistoricalDataset, prepared: Prepared, models: 
   const unpathed = placements.length - pathed.length;
   const signal = `${pathed.length} of ${placements.length} models reach the reference scale through ${threads.length} benchmarks and indexes${unpathed ? `; ${unpathed} have no recorded path` : ""}.`;
   const details = [
-    `A placed model sits typically within ±${median(placements, (placement) => placement.miss)?.toFixed(1) ?? "n/a"} reference-score points of where more benchmarks would settle it: each benchmark is checked by leaving it out and comparing it with the other benchmarks of the models it measured, more benchmarks narrow a model's range, and sitting far from where its benchmarks were checked widens it.`,
+    `A placed model is typically off by no more than ${median(placements, (placement) => placement.miss)?.toFixed(1) ?? "n/a"} reference-score points, judged by how much benchmarks disagree about the same model: each benchmark is checked by leaving it out and comparing it with the other benchmarks of the models it measured, more benchmarks usually narrow a model's range, and sitting far from where its benchmarks were checked widens it.`,
     `Accepted predictors, each translating one benchmark's results into another's, predict withheld results within a median ${median(acceptedErrors)?.toFixed(1) ?? "n/a"} normalized points, each a percent of the predicted benchmark's range.`,
   ];
 

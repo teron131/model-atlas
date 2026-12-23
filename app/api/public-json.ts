@@ -45,14 +45,14 @@ const METHODOLOGY = [
   "Intelligence blends a 20% pairwise comparison on shared benchmarks into its frontier mean and takes a bounded Trust Me Bro and Slop correction.",
   "Agentic multiplies each benchmark contribution by 0.85-1.15 for token use versus similar-quality peers.",
   "A missing benchmark result can be estimated from another effort of the same model plus their weighted gap on at least three shared benchmarks, and enters the benchmark mean; validated estimates from the model's other benchmarks affect evidence support and score retention, but do not enter the benchmark mean.",
-  "Estimates never fill raw benchmark fields or count toward admission.",
+  "Estimates never fill raw benchmark fields or count as evidence for admission.",
   "Scores keep 85% through 1.2 supported benchmark weight, rising smoothly to 100% at 12.",
   "Confidence fields report the supported share of portfolio weight, not statistical intervals.",
   "Speed and Value compare time and cost per task with nearby-quality models, weighting benchmark task resources 70% and provider speed or price 30%.",
   "Speed needs observed time coverage and Value observed cost coverage, each representing four benchmarks at the exact effort; otherwise the score is null.",
-  "Missing resources use validated same-model effort ratios, then a shrunken global, lab, release-proximity, and model fallback; these estimates are discounted and never satisfy evidence thresholds.",
+  "Missing resources use other models' ratio between the same efforts, shrunken toward the lab, nearby releases, and the model itself, then validated same-model effort ratios as a fallback; these estimates are discounted and never satisfy evidence thresholds.",
   "Weak peer support pulls a comparison toward 50, and thin coverage pulls the whole score toward 50: the source-default variant's coverage sets a shared multiplier on the score's distance from 50, zero through 10% and full at 60%.",
-  "Resource ratios (task_cost_ratio, task_time_ratio, total_token_ratio, and a model's resource_ratios) are descriptive and do not feed Speed or Value: each is the weighted median of observed cost, runtime, or total tokens relative to each benchmark's median, so 1 is typical and lower means less use.",
+  "Resource ratios (task_cost_ratio, task_time_ratio, total_token_ratio, and a model's resource_ratios) are descriptive and do not feed Speed or Value: each is the weighted median of cost, runtime, or total tokens, observed or estimated at a discount, relative to each benchmark's observed median, so 1 is typical and lower means less use.",
   "Listed models need a qualified, named text-model identity; observed benchmark weight reaching the smallest known index breadth, with each index counting its represented benchmarks and known overlap counted once; observed evidence in both capabilities; two observed indexes or one AA Intelligence or Epoch Capabilities index; and Intelligence and Agentic above 10.",
   "Ranked slices rank each model's strongest-Intelligence effort from low through max, or among all its efforts when it has none there, filling missing benchmark fields from its highest available effort, or with efforts=all rank every reasoning effort separately, and hide OpenAI Pro, OpenAI Healthcare, Gemini Deep Think, and Claude Mythos configurations.",
   "A model's own slice keeps every effort, unranked.",
@@ -525,7 +525,7 @@ export function benchmarkJsonPayload(
   };
 }
 
-/** A ranked slice lists one row per reasoning effort when asked with `efforts=all`, as the dashboard table's Variants view does. */
+/** A ranked slice lists one row per reasoning effort when asked with `efforts=all`, as the dashboard table does with its All efforts choice. */
 export function leaderboardDisplay(request: Request): LeaderboardDisplay {
   return new URL(request.url).searchParams.get("efforts") === "all" ? "variants" : "models";
 }

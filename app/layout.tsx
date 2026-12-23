@@ -18,7 +18,13 @@ export default function RootLayout({
   children: ReactNode;
 }>) {
   return (
-    <html lang="en" data-model-atlas-theme="dark" suppressHydrationWarning>
+    // The scroll attribute tells Next to open another page at its top at once; links within a page still glide.
+    <html
+      lang="en"
+      data-model-atlas-theme="dark"
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <head>
         <ThemeBootstrap />
       </head>

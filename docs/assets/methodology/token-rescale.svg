@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 296" role="img" aria-labelledby="title desc">
-<title id="title">Clamping would tie scores pushed past 100; rescaling keeps them apart</title>
-<desc id="desc">Three rulers on one scale. In the middle, token-adjusted scores: two with a neutral multiplier, M equals 1, and two that multipliers above 1 push past 100 by different amounts, the larger reaching the upper bound U. Above, what clamping would do: both land on 100 and tie. Below, the rescaled scores: 100 times linearScale maps the lower bound L to 0 and U to 100, so the two stay apart and every score moves, including those with a neutral multiplier.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 436" role="img" aria-labelledby="title desc">
+<title id="title">Rescaling keeps results past 100 apart where clamping would tie them</title>
+<desc id="desc">Final score from 0 to 100 against the token-adjusted score, which runs from L past 100 to U. A dashed line shows clamping: it rises to 100 and stays flat, so two results past 100 would tie. A solid line shows rescaling: it runs straight from 0 at L to 100 at U, so the two results stay apart, and every other result moves down from the dashed line to the solid one.</desc>
 <style>
 text{font-family:"Avenir Next","Segoe UI",Arial,sans-serif;font-size:15px;fill:#202724}
 .num{font-family:"SFMono-Regular","SF Mono",Menlo,Consolas,monospace;font-size:14px}
@@ -31,30 +31,34 @@ text{fill:#f2f3ed}.muted{fill-opacity:.58}
 .halo{opacity:.55}
 }
 </style>
-<defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter><marker id="tip-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ink" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="violet" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="rose" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="amber" d="M0 0L10 5L0 10Z"/></marker></defs>
-<text class="muted" x="40" y="75">If clamped</text><text x="40" y="165">Token-adjusted score</text><text x="40" y="255">Rescaled score</text><text class="num small muted" x="40" y="274">linearScale</text>
-<path class="axis" d="M250 70L690.0 70"/><path class="axis" d="M250 160L690.0 160"/><path class="axis" d="M250 250L690.0 250"/>
-<path class="axis" d="M610.0 154L610.0 166"/><text x="250" y="186" text-anchor="middle"><tspan class="m"><tspan class="mi">L</tspan></tspan></text><text x="676.0" y="186"><tspan class="m"><tspan class="mi">U</tspan></tspan></text>
-<text class="small muted" x="448.0" y="144" text-anchor="middle"><tspan class="m"><tspan class="mi">M</tspan></tspan><tspan class="m"><tspan class="mr"> = 1</tspan></tspan></text><text class="small muted" x="680.0" y="146"><tspan class="m"><tspan class="mi">M</tspan></tspan><tspan class="m"><tspan class="mr"> &gt; 1</tspan></tspan></text>
-<path class="axis" d="M250 64L250 70"/><text class="num muted" x="250" y="56" text-anchor="middle">0</text><text class="small muted" x="610.0" y="54" text-anchor="middle">Tie at 100</text>
-<path class="axis" d="M250 250L250 256"/><path class="axis" d="M610.0 250L610.0 256"/><text class="num muted" x="250" y="276" text-anchor="middle">0</text><text class="num muted" x="610.0" y="276" text-anchor="middle">100</text>
-<path class="guide" d="M394 160L394 70"/>
-<path class="guide" d="M394 160L375.217 250"/>
-<path class="guide" d="M502 160L502 70"/>
-<path class="guide" d="M502 160L469.13 250"/>
-<path class="guide" d="M628 160L610 70"/>
-<path class="violet-line" d="M628 160L578.696 250" stroke-width="1.5" stroke-opacity=".75"/>
-<path class="guide" d="M664 160L610 70"/>
-<path class="violet-line" d="M664 160L610 250" stroke-width="1.5" stroke-opacity=".75"/>
-<g><circle class="ink halo" cx="394" cy="160" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="394" cy="160" r="5.5"/></g>
-<g><circle class="violet halo" cx="375.217" cy="250" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="375.217" cy="250" r="5.5"/></g>
-<g><circle class="ink halo" cx="394" cy="70" r="7" filter="url(#glow)"/><circle class="ink ring" cx="394" cy="70" r="5"/></g>
-<g><circle class="ink halo" cx="502" cy="160" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="502" cy="160" r="5.5"/></g>
-<g><circle class="violet halo" cx="469.13" cy="250" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="469.13" cy="250" r="5.5"/></g>
-<g><circle class="ink halo" cx="502" cy="70" r="7" filter="url(#glow)"/><circle class="ink ring" cx="502" cy="70" r="5"/></g>
-<g><circle class="ink halo" cx="628" cy="160" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="628" cy="160" r="5.5"/></g>
-<g><circle class="violet halo" cx="578.696" cy="250" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="578.696" cy="250" r="5.5"/></g>
-<g><circle class="ink halo" cx="664" cy="160" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="664" cy="160" r="5.5"/></g>
-<g><circle class="violet halo" cx="610" cy="250" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="610" cy="250" r="5.5"/></g>
-<g><circle class="ink halo" cx="610" cy="70" r="7" filter="url(#glow)"/><circle class="ink ring" cx="610" cy="70" r="5"/></g>
+<defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter><marker id="tip-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ink" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="violet" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="rose" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="amber" d="M0 0L10 5L0 10Z"/></marker><linearGradient id="light" gradientUnits="userSpaceOnUse" x1="86" y1="0" x2="720" y2="0"><stop class="h0" offset="0"/><stop class="h1" offset=".58"/><stop class="h2" offset="1"/></linearGradient></defs>
+<text class="muted" x="30" y="40">Score</text>
+<path class="axis" d="M86 366H720"/>
+<path class="axis" d="M86 76V366"/>
+<path class="guide" d="M637.3 76V366" stroke-dasharray="4 4"/>
+<path class="ink-line" d="M86 366L637.3 76H720" stroke-width="1.5" stroke-dasharray="7 5" stroke-opacity=".6"/>
+<path d="M86 366L720 76" fill="none" stroke="url(#light)" stroke-width="2.5" stroke-linecap="round"/>
+<text class="num muted" x="74" y="370.5" text-anchor="end">0</text>
+<text class="num muted" x="74" y="80.5" text-anchor="end">100</text>
+<text x="86" y="390" text-anchor="middle"><tspan class="m"><tspan class="mi">L</tspan></tspan></text>
+<text class="num muted" x="637.3" y="388" text-anchor="middle">100</text>
+<text x="720" y="390" text-anchor="middle"><tspan class="m"><tspan class="mi">U</tspan></tspan></text>
+<path class="violet-line" d="M273.4 273.4V273.3" stroke-width="1.5"/>
+<circle class="ring" cx="273.4" cy="267.4" r="3" style="fill:none;stroke-width:6"/><g class="half"><g><circle class="ink halo" cx="273.4" cy="267.4" r="6.5" filter="url(#glow)"/><circle class="ink ring" cx="273.4" cy="267.4" r="4.5"/></g></g>
+<g><circle class="violet halo" cx="273.4" cy="280.3" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="273.4" cy="280.3" r="5.5"/></g>
+<path class="violet-line" d="M400.2 206.7V215.3" stroke-width="1.5" marker-end="url(#tip-violet)"/>
+<circle class="ring" cx="400.2" cy="200.7" r="3" style="fill:none;stroke-width:6"/><g class="half"><g><circle class="ink halo" cx="400.2" cy="200.7" r="6.5" filter="url(#glow)"/><circle class="ink ring" cx="400.2" cy="200.7" r="4.5"/></g></g>
+<g><circle class="violet halo" cx="400.2" cy="222.3" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="400.2" cy="222.3" r="5.5"/></g>
+<path class="violet-line" d="M527 140V157.3" stroke-width="1.5" marker-end="url(#tip-violet)"/>
+<circle class="ring" cx="527" cy="134" r="3" style="fill:none;stroke-width:6"/><g class="half"><g><circle class="ink halo" cx="527" cy="134" r="6.5" filter="url(#glow)"/><circle class="ink ring" cx="527" cy="134" r="4.5"/></g></g>
+<g><circle class="violet halo" cx="527" cy="164.3" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="527" cy="164.3" r="5.5"/></g>
+<path class="violet-line" d="M659.4 82V96.7" stroke-width="1.5" marker-end="url(#tip-violet)"/>
+<circle class="ring" cx="659.4" cy="76" r="3" style="fill:none;stroke-width:6"/><g class="half"><g><circle class="ink halo" cx="659.4" cy="76" r="6.5" filter="url(#glow)"/><circle class="ink ring" cx="659.4" cy="76" r="4.5"/></g></g>
+<g><circle class="violet halo" cx="659.4" cy="103.7" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="659.4" cy="103.7" r="5.5"/></g>
+<g><circle class="violet halo" cx="720" cy="76" r="7.5" filter="url(#glow)"/><circle class="violet ring" cx="720" cy="76" r="5.5"/></g>
+<path class="ink-line" d="M659.4 62v-6H720v6" stroke-width="1.5" stroke-opacity=".6"/>
+<text class="small" x="689.7" y="48" text-anchor="middle">Tied if clamped</text>
+<text class="muted" x="460.9" y="154.8" text-anchor="end">Clamped</text>
+<text class="strong" x="460.9" y="224.5">Rescaled</text>
+<text x="403" y="418" text-anchor="middle">Token-adjusted score</text>
 </svg>

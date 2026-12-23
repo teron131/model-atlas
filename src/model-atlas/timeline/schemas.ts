@@ -173,7 +173,7 @@ export type HistoricalEstimate = {
   disagreement: number | null;
   /** `null` for a position its own reference score sets and for one no checked benchmark places; a stored estimate without the field reads the same. */
   uncertainty?: {
-    /** Reference-scale points within which the position typically lies of where more benchmarks would settle it, plus any version adjustment. */
+    /** How far off the position is likely to be in reference-scale points, judged by how much benchmarks disagree about the same model, plus any version adjustment. */
     typicalMiss: number;
     /** Reference-scale points between the position and the nearest range a placing benchmark was checked at; 0 inside one. */
     beyondChecked: number;

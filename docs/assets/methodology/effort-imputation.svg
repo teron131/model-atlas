@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 396" role="img" aria-labelledby="title desc">
-<title id="title">The weighted gap on shared benchmarks fills the missing one</title>
-<desc id="desc">The same model at medium and high effort. On three shared benchmarks, high effort scores higher on two and lower on one; point area shows each shared benchmark's weight, labelled higher or lower: Benchmark B counts twice as much as A and C. Below, each benchmark's gap is redrawn from one zero at the same areas; the weighted mean gap, delta, is their balance point. Benchmark D is observed only at medium effort, so its high-effort estimate is its medium result shifted by delta, directly under the balance point. The values are illustrative.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" role="img" aria-labelledby="title desc">
+<title id="title">The weighted mean difference between two efforts places a missing result</title>
+<desc id="desc">Scores at medium effort across and at high effort up, both from 0 to 100. Each point is a benchmark observed at both efforts, with its area showing its weight, and a thin line shows its difference from the dashed diagonal of equal scores. Most points lie above the diagonal. A solid line runs parallel to it, higher by the weighted mean difference, delta, and flattens at 100. The benchmark missing at high effort starts from its medium-effort score on the horizontal axis and rises to that line, which gives its estimate.</desc>
 <style>
 text{font-family:"Avenir Next","Segoe UI",Arial,sans-serif;font-size:15px;fill:#202724}
 .num{font-family:"SFMono-Regular","SF Mono",Menlo,Consolas,monospace;font-size:14px}
@@ -31,14 +31,41 @@ text{fill:#f2f3ed}.muted{fill-opacity:.58}
 .halo{opacity:.55}
 }
 </style>
-<defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter><marker id="tip-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ink" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="violet" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="rose" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="amber" d="M0 0L10 5L0 10Z"/></marker></defs>
-<path class="ink ring" d="M46 24L52 30L46 36L40 30Z"/><text class="muted" x="60" y="35">Medium effort</text><g><circle class="ink halo" cx="186" cy="30" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="186" cy="30" r="5.5"/></g><text class="muted" x="200" y="35">High effort</text><g><circle class="rose halo" cx="312" cy="30" r="7.5" filter="url(#glow)"/><circle class="rose ring" cx="312" cy="30" r="5.5"/></g><text class="muted" x="326" y="35">Estimated high effort</text><text class="small muted" x="690" y="35" text-anchor="end">Point area = weight</text>
-<text x="40" y="101">Benchmark A</text><text class="small muted" x="150" y="101">Lower weight</text><path class="ink-line" d="M522.3 96L595.4 96" stroke-width="1.5" stroke-opacity=".6" marker-end="url(#tip-ink)"/><path class="ink ring" d="M513.3 90L519.3 96L513.3 102L507.3 96Z"/><g><circle class="ink halo" cx="604.4" cy="96" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="604.4" cy="96" r="5.5"/></g><text x="40" y="151">Benchmark B</text><text class="small muted" x="150" y="151">Higher weight</text><path class="ink-line" d="M433.7 146L456.5 146" stroke-width="1.5" stroke-opacity=".6" marker-end="url(#tip-ink)"/><path class="ink ring" d="M422.2 137.5L430.7 146L422.2 154.5L413.7 146Z"/><g><circle class="ink halo" cx="467.8" cy="146" r="9.778174593052023" filter="url(#glow)"/><circle class="ink ring" cx="467.8" cy="146" r="7.778174593052023"/></g><text x="40" y="201">Benchmark C</text><text class="small muted" x="150" y="201">Lower weight</text><path class="ink-line" d="M322.1 196L294.6 196" stroke-width="1.5" stroke-opacity=".6" marker-end="url(#tip-ink)"/><path class="ink ring" d="M331.1 190L337.1 196L331.1 202L325.1 196Z"/><g><circle class="ink halo" cx="285.6" cy="196" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="285.6" cy="196" r="5.5"/></g>
-<text class="muted" x="40" y="274">Gap</text>
-<path class="guide" d="M513.3 242L513.3 308"/>
-<path class="ink-line" d="M513.3 252L596.9 252" stroke-width="1.5" stroke-opacity=".6"/><g><circle class="ink halo" cx="604.4" cy="252" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="604.4" cy="252" r="5.5"/></g><text class="small muted" x="505.3" y="256.5" text-anchor="end">A</text><path class="ink-line" d="M513.3 270L549.1 270" stroke-width="1.5" stroke-opacity=".6"/><g><circle class="ink halo" cx="558.9" cy="270" r="9.778174593052023" filter="url(#glow)"/><circle class="ink ring" cx="558.9" cy="270" r="7.778174593052023"/></g><text class="small muted" x="505.3" y="274.5" text-anchor="end">B</text><path class="ink-line" d="M513.3 288L475.3 288" stroke-width="1.5" stroke-opacity=".6"/><g><circle class="ink halo" cx="467.8" cy="288" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="467.8" cy="288" r="5.5"/></g><text class="small muted" x="521.3" y="292.5">C</text>
-<path class="axis" d="M404 308L640.9 308"/><text class="num muted" x="513.3" y="330" text-anchor="middle">0</text>
-<path class="violet" d="M547.5 311l7 12h-14z"/><text class="num" x="559.5" y="323"><tspan class="m"><tspan class="mi">Δ</tspan></tspan></text>
-<path class="ink-line" d="M547.5 325L547.5 353" stroke-width="1.5" stroke-dasharray="0.5 4" stroke-linecap="round" stroke-opacity=".55"/>
-<text x="40" y="367">Benchmark D</text><path class="violet-line" d="M522.3 362L539.5 362" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#tip-violet)"/><path class="ink ring" d="M513.3 356L519.3 362L513.3 368L507.3 362Z"/><g><circle class="rose halo" cx="547.5" cy="362" r="7.5" filter="url(#glow)"/><circle class="rose ring" cx="547.5" cy="362" r="5.5"/></g>
+<defs><filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter><marker id="tip-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ink" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="violet" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="rose" d="M0 0L10 5L0 10Z"/></marker><marker id="tip-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="amber" d="M0 0L10 5L0 10Z"/></marker><linearGradient id="light" gradientUnits="userSpaceOnUse" x1="86" y1="0" x2="720" y2="0"><stop class="h0" offset="0"/><stop class="h1" offset=".58"/><stop class="h2" offset="1"/></linearGradient></defs>
+<text class="muted" x="30" y="40">Score at high effort</text>
+<path class="axis" d="M86 322H720"/>
+<path class="axis" d="M86 66V322"/>
+<path class="guide" d="M86 322L720 66" stroke-dasharray="4 4"/>
+<text class="small muted" x="720" y="122" text-anchor="end">Equal scores</text>
+<path class="grid" d="M86 66H720"/>
+<text class="num muted" x="74" y="70.5" text-anchor="end">100</text>
+<text class="num muted" x="74" y="326.5" text-anchor="end">0</text>
+<text class="num muted" x="86" y="344" text-anchor="middle">0</text>
+<text class="num muted" x="720" y="344" text-anchor="middle">100</text>
+<text class="small muted" x="720" y="40" text-anchor="end">Point area = weight</text>
+<path d="M86 293.1L648.4 66L720 66" fill="none" stroke="url(#light)" stroke-width="2.5" stroke-linecap="round"/>
+<path class="ink-line" d="M174.8 286.2V252.9" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M231.8 263.1V250.3" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M282.5 242.6V194" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M339.6 219.6V196.6" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M384 201.7V209.4" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M517.1 147.9V109.5" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M561.5 130V119.8" stroke-width="1" stroke-opacity=".45"/>
+<path class="ink-line" d="M612.2 109.5V78.8" stroke-width="1" stroke-opacity=".45"/>
+<path class="violet-line" d="M118 306.6h6V277.7h-6" stroke-width="1.5"/>
+<text x="133" y="297.2"><tspan class="m"><tspan class="mi">Δ</tspan></tspan></text>
+<path class="violet-line" d="M447.4 322V157.2" stroke-width="2" stroke-dasharray="4 4" marker-end="url(#tip-violet)"/>
+<text class="strong" x="435.4" y="135.2" text-anchor="end">Estimate</text>
+<text class="strong" x="447.4" y="344" text-anchor="middle">Missing at high effort</text>
+<text x="403" y="374" text-anchor="middle">Score at medium effort</text>
+<g><circle class="ink halo" cx="174.8" cy="252.9" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="174.8" cy="252.9" r="5.5"/></g>
+<g><circle class="ink halo" cx="231.8" cy="250.3" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="231.8" cy="250.3" r="5.5"/></g>
+<g><circle class="ink halo" cx="282.5" cy="194" r="10.2" filter="url(#glow)"/><circle class="ink ring" cx="282.5" cy="194" r="8.2"/></g>
+<g><circle class="ink halo" cx="339.6" cy="196.6" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="339.6" cy="196.6" r="5.5"/></g>
+<g><circle class="ink halo" cx="384" cy="209.4" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="384" cy="209.4" r="5.5"/></g>
+<g><circle class="ink halo" cx="517.1" cy="109.5" r="11.2" filter="url(#glow)"/><circle class="ink ring" cx="517.1" cy="109.5" r="9.2"/></g>
+<g><circle class="ink halo" cx="561.5" cy="119.8" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="561.5" cy="119.8" r="5.5"/></g>
+<g><circle class="ink halo" cx="612.2" cy="78.8" r="9" filter="url(#glow)"/><circle class="ink ring" cx="612.2" cy="78.8" r="7"/></g>
+<g><circle class="ink halo" cx="447.4" cy="322" r="7.5" filter="url(#glow)"/><circle class="ink ring" cx="447.4" cy="322" r="5.5"/></g>
+<g><circle class="rose halo" cx="447.4" cy="147.2" r="8.5" filter="url(#glow)"/><circle class="rose ring" cx="447.4" cy="147.2" r="6.5"/></g>
 </svg>

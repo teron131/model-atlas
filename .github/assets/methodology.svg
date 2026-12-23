@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1240" height="600" viewBox="0 0 1240 600" role="img" aria-labelledby="title desc">
 <!--
 Evidence for each part, relative to the repository root:
-- Observed results per model and reasoning effort: docs/methodology/overview.md (Observed inputs), src/model-atlas/identity/matching, src/model-atlas/sources.
+- Observed results per model and reasoning effort: docs/methodology/overview.md#how-the-scores-are-calculated, src/model-atlas/identity/matching, src/model-atlas/sources.
 - Estimates from another effort or other benchmarks, never direct evidence: docs/methodology/imputation.md, src/model-atlas/pipeline/scores/imputation.
-- Rescale each benchmark (observed minimum to 0, maximum to 100): docs/methodology/intelligence-agentic.md#benchmark-scores-and-dimension-weights.
+- Rescale each benchmark (observed minimum to 0, maximum to 100): docs/methodology/intelligence-agentic.md#benchmark-scores.
 - Intelligence head to head: pairwiseIntelligenceWeight in src/model-atlas/config/stage.ts.
 - Agentic token efficiency: agenticTokenModifierCap in src/model-atlas/config/stage.ts.
 - Pale tops, thin evidence: qualityCoverageMinimumRetention in src/model-atlas/config/stage.ts and the shared coverage multiplier in docs/methodology/speed-value.md.
