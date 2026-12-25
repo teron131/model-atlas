@@ -10,32 +10,30 @@ import {
   type BenchmarkDisplayGroup,
   benchmarkDisplayGroup,
 } from "../../../src/model-atlas/benchmarks/catalog";
-import { DomainChip, type DomainShare, domainShares } from "../../shared/DomainShares";
-import { columnMedianNote } from "../../shared/resource-ratio-display";
-import { GraphToggle } from "../graphs/GraphToggle";
+import { DomainChip, type DomainShare, primaryDomain } from "../../shared/DomainShares";
+import { ChartToggle } from "../graphs/ChartToggle";
 import { benchmarkLabels } from "../shared/benchmark-display";
+import { displayedGap } from "../shared/format";
 import { providerBrandColor } from "../shared/provider-theme";
+import { columnMedianNote } from "../shared/resource-ratio";
 import {
   benchmarkMetricColumns,
   isAmountColumn,
   TABLE_COLUMN_GROUP_LABELS,
   type TableColumnKey,
 } from "../table/column-registry";
-import { displayedGap } from "../table/format";
 import type { DashboardUrlState } from "../url-state";
 import { useUrlState } from "../use-url-state";
-import { comparedNames, type SheetEntry } from "./entries";
-import { arrangeModelSheetComparison } from "./open";
 import {
   type BenchmarkCards,
   type BenchmarkResult,
   benchmarkResult,
   BenchmarkRow,
   BenchmarkTrack,
-  BetterNote,
-  compareValues,
-  SheetSection,
-} from "./Sections";
+} from "./Benchmarks";
+import { comparedNames, type SheetEntry } from "./entries";
+import { arrangeModelSheetComparison } from "./open";
+import { BetterNote, compareValues, SheetSection } from "./Sections";
 
 import styles from "./model-sheet.module.css";
 
@@ -47,7 +45,6 @@ type Pair<T> = readonly [T, T];
 type Row = {
   key: TableColumnKey;
   name: string;
-  /** Its primary label; an index mixes every label and has none. */
   label: DomainShare | undefined;
   group: BenchmarkDisplayGroup;
   results: Pair<BenchmarkResult | null>;
@@ -102,7 +99,7 @@ export function BenchmarkComparison({
       }
     >
       <div className={styles.compareArrange} data-capture-exclude>
-        <GraphToggle
+        <ChartToggle
           legend="Arrange benchmarks by"
           options={ARRANGEMENTS}
           selectedKey={arrangement}
@@ -230,7 +227,7 @@ function comparedRows(entries: Pair<SheetEntry>): Row[] {
       {
         key: column.key,
         name: benchmarkLabels[column.benchmark] ?? column.label,
-        label: domainShares(column.benchmark)[0],
+        label: primaryDomain(column.benchmark),
         group: benchmarkDisplayGroup(column.benchmark),
         results,
         leader: firstMark?.lead === "better" ? 0 : secondMark?.lead === "better" ? 1 : undefined,

@@ -14,15 +14,12 @@ import { type ChecklistSort, SortButton, useChecklistSort } from "../../shared/C
 import { modelName } from "../../shared/model-display";
 import { providerChartColor } from "../../shared/provider-theme";
 import { ProviderLogo } from "../../shared/ProviderLogo";
-import {
-  type FrontierBenchmarkAxisKey,
-  type FrontierBenchmarkOption,
-  isScoreAxis,
-} from "./analysis";
+import { type BenchmarkOption, isScoreAxis, type ParetoAxisKey } from "./analysis";
 import type { CommonBenchmarkComparison } from "./common-evidence";
-import { frontierBenchmarkAxisConfig } from "./presentation";
+import { paretoAxisConfig } from "./presentation";
 
 import styles from "../graphs.module.css";
+import pareto from "./pareto.module.css";
 
 const BROAD_SHARE = 0.9;
 
@@ -50,9 +47,9 @@ export function CommonEvidence({
   publishedPerformance,
 }: {
   comparison: CommonBenchmarkComparison;
-  benchmarkOptions: readonly FrontierBenchmarkOption[];
+  benchmarkOptions: readonly BenchmarkOption[];
   activeBenchmarkKeys: readonly string[];
-  axisKey: FrontierBenchmarkAxisKey;
+  axisKey: ParetoAxisKey;
   publishedPerformance: boolean;
 }) {
   const [sort, sortBy] = useChecklistSort((key: SortKey) => SORT_DIRECTIONS[key], {
@@ -192,7 +189,7 @@ export function CommonEvidence({
             {publishedPerformance
               ? `Each model's variants share ${resourceLabel} evidence; Y keeps the published score.`
               : isScoreAxis(axisKey)
-                ? `Each model's variants share performance evidence; X keeps the published ${frontierBenchmarkAxisConfig[axisKey].label}.`
+                ? `Each model's variants share performance evidence; X keeps the published ${paretoAxisConfig[axisKey].label}.`
                 : `Each model's variants share quality and ${resourceLabel} evidence, with the same weights on both axes.`}
           </p>
           {showIndex ? (
@@ -203,7 +200,7 @@ export function CommonEvidence({
           ) : null}
           {ranked.length > 0 ? (
             <>
-              <p className={styles.evidenceLegend}>
+              <p className={pareto.evidenceLegend}>
                 <span>
                   <i data-common aria-hidden="true" />
                   Measured on every variant
@@ -212,7 +209,7 @@ export function CommonEvidence({
                   <i aria-hidden="true" />
                   Not on every variant
                 </span>
-                <span className={styles.evidenceFilter} aria-live="polite">
+                <span className={pareto.evidenceFilter} aria-live="polite">
                   {picked.length === 0
                     ? null
                     : `${shownCount} of ${ranked.length} models share ${new Intl.ListFormat("en").format(picked.map(label))}`}
@@ -226,7 +223,7 @@ export function CommonEvidence({
                 tabIndex={0}
               >
                 <table
-                  className={`${styles.evidenceTable} ${styles.evidenceField}`}
+                  className={`${styles.evidenceTable} ${pareto.evidenceField}`}
                   style={{ "--rank-digits": String(ranked.length).length } as CSSProperties}
                   onPointerOver={trackColumn}
                   onPointerLeave={() => setHoveredColumn(null)}
@@ -240,7 +237,7 @@ export function CommonEvidence({
                   <thead ref={headRef}>
                     <tr>
                       <SortHeader sortKey="rank" sort={order} onSort={sortBy}>
-                        <span className={styles.evidenceSharing}>Models sharing</span>
+                        <span className={pareto.evidenceSharing}>Models sharing</span>
                       </SortHeader>
                       {columns.map((key) => (
                         <th
@@ -252,12 +249,12 @@ export function CommonEvidence({
                         >
                           <button
                             type="button"
-                            className={styles.evidenceHead}
+                            className={pareto.evidenceHead}
                             aria-pressed={picked.includes(key)}
                             onClick={() => togglePick(key)}
                           >
-                            <span className={styles.evidenceUpright}>{label(key)}</span>
-                            <span className={styles.evidenceCount}>
+                            <span className={pareto.evidenceUpright}>{label(key)}</span>
+                            <span className={pareto.evidenceCount}>
                               <span className="visually-hidden">shared by </span>
                               {sharedBy(key)}
                             </span>
@@ -293,8 +290,8 @@ export function CommonEvidence({
                           }
                         >
                           <th scope="row">
-                            <div className={styles.evidenceModel}>
-                              <span className={styles.evidenceRank}>{rank + 1}</span>
+                            <div className={pareto.evidenceModel}>
+                              <span className={pareto.evidenceRank}>{rank + 1}</span>
                               <ProviderLogo model={group.model} />
                               <span>{modelName({ ...group.model, reasoning_effort: null })}</span>
                             </div>
@@ -313,7 +310,7 @@ export function CommonEvidence({
                           {summaryColumns.map((column) => (
                             <td
                               key={column}
-                              className={styles.evidenceSummary}
+                              className={pareto.evidenceSummary}
                               data-column={column}
                             >
                               {figures[column]}
@@ -352,19 +349,19 @@ function SortHeader({
     <SortButton
       direction={direction}
       onSort={() => onSort(sortKey)}
-      className={styles.evidenceSort}
+      className={pareto.evidenceSort}
     >
       {sortKey === "rank" ? (
         SORT_LABELS[sortKey]
       ) : (
-        <span className={styles.evidenceUpright}>{SORT_LABELS[sortKey]}</span>
+        <span className={pareto.evidenceUpright}>{SORT_LABELS[sortKey]}</span>
       )}
     </SortButton>
   );
   return (
     <th
       scope="col"
-      className={sortKey === "rank" ? undefined : styles.evidenceSummary}
+      className={sortKey === "rank" ? undefined : pareto.evidenceSummary}
       aria-sort={direction}
       data-column={sortKey === "rank" ? undefined : sortKey}
       data-hover={hovered}
@@ -372,7 +369,7 @@ function SortHeader({
       {children == null ? (
         button
       ) : (
-        <div className={styles.evidenceRankHead}>
+        <div className={pareto.evidenceRankHead}>
           {button}
           {children}
         </div>

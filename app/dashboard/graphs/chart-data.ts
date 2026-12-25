@@ -7,13 +7,17 @@ import {
 } from "../../../src/model-atlas/benchmarks/catalog";
 import type { BenchmarkGroup } from "../../../src/model-atlas/benchmarks/factory";
 import { BASELINE_BENCHMARKS } from "../../../src/model-atlas/benchmarks/registry";
-import { reasoningEffortRank } from "../../../src/model-atlas/identity/normalization";
+import {
+  canonicalModelKey,
+  reasoningEffortRank,
+} from "../../../src/model-atlas/identity/normalization";
 import { type MinMaxRange, minMaxRange } from "../../../src/model-atlas/math-utils";
+import { modelVariantKey } from "../../../src/model-atlas/stats/model-variants";
 import type { ResourceRatioKind } from "../../../src/model-atlas/stats/resource-ratios";
 import type { ModelAtlasModel, ModelAtlasPayload } from "../../../src/model-atlas/stats/types";
 import { benchmarkLabels, compareBenchmarkDisplayKeys } from "../shared/benchmark-display";
+import { displayedNumber } from "../shared/format";
 import { shortLabel } from "../shared/model-display";
-import type { ModelSuggestionRow } from "../shared/ModelSuggestions";
 import { providerLogo } from "../shared/provider-theme";
 import type { SearchDocument } from "../shared/search";
 import {
@@ -21,7 +25,7 @@ import {
   benchmarkMetricColumns,
   isAmountColumn,
 } from "../table/column-registry";
-import { displayedNumber, formatDashboardMetric } from "../table/format";
+import { formatDashboardMetric } from "../table/format";
 import {
   benchmarkDisplayValue,
   benchmarkMeterValue,
@@ -29,10 +33,14 @@ import {
   type TableRow,
 } from "../table/leaderboard-rows";
 import { columnCard, type DashboardColumnTooltip } from "../table/tooltips";
+import type { FindableModels } from "./ChartFind";
 
 type ChartModel = {
-  /** One reasoning variant: its family's id and its effort. */
+  /** One reasoning variant: its id and its effort. */
   key: string;
+  /** The published id, which a family's efforts need not share. */
+  id: string;
+  /** The model whose efforts the leaderboard collapses into one row. */
   family: string;
   name: string;
   provider: string;
@@ -97,7 +105,7 @@ export function prepareChartData(payload: ModelAtlasPayload) {
   // The leaderboard's rows hold every model whatever the filters, with variants collapsed as these charts show them.
   const results = new Map(
     leaderboardRows(payload, false).map((row) => [
-      familyOf(row.model),
+      canonicalModelKey(row.model),
       Object.fromEntries(
         charted.flatMap(({ key, column }) => {
           const value = chartedResult(row, column);
@@ -127,7 +135,7 @@ export function prepareChartData(payload: ModelAtlasPayload) {
   // The leaderboard's variant rows carry every variant's ratios, measured across the whole snapshot.
   const ratios = new Map(
     leaderboardRows(payload, true).map(({ model, resourceRatios }) => [
-      variantKey(model),
+      modelVariantKey(model),
       {
         cost: resourceRatios.cost.ratio,
         time: resourceRatios.time.ratio,
@@ -144,7 +152,7 @@ export function prepareChartData(payload: ModelAtlasPayload) {
       .map(
         (model): ChartVariant => ({
           ...chartModel(model),
-          ratios: ratios.get(variantKey(model)) ?? NO_RATIOS,
+          ratios: ratios.get(modelVariantKey(model)) ?? NO_RATIOS,
         }),
       )
       .sort(
@@ -156,7 +164,7 @@ export function prepareChartData(payload: ModelAtlasPayload) {
     rows: models.map(
       (model): ChartRow => ({
         ...chartModel(model),
-        benchmarks: results.get(familyOf(model)) ?? {},
+        benchmarks: results.get(canonicalModelKey(model)) ?? {},
       }),
     ),
     benchmarks,
@@ -181,23 +189,17 @@ function chartedResult(row: TableRow, column: BenchmarkMetricColumn): number | n
 }
 
 function chartModel(model: ModelAtlasModel): ChartModel {
+  const id = model.id ?? model.name ?? "";
   return {
-    key: variantKey(model),
-    family: familyOf(model),
+    key: `${id}::${model.reasoning_effort ?? ""}`,
+    id,
+    family: canonicalModelKey(model),
     name: shortLabel({ ...model, reasoning_effort: null }),
     provider: model.provider ?? "",
     effort: model.reasoning_effort,
     intelligence: model.scores.intelligence_score,
     agentic: model.scores.agentic_score,
   };
-}
-
-function familyOf(model: ModelAtlasModel): string {
-  return model.id ?? model.name ?? "";
-}
-
-function variantKey(model: ModelAtlasModel): string {
-  return `${familyOf(model)}::${model.reasoning_effort ?? ""}`;
 }
 
 // A ranked chart shows this many of the strongest models at every width; the find field brings in any others.
@@ -213,23 +215,18 @@ export function topAndFound<T>(
 
 /** The rows a find field searches, by name, model id, and lab. */
 export function findDocuments(rows: readonly ChartRow[]): SearchDocument<ChartRow>[] {
-  return rows.map((row) => ({ value: row, primary: [row.name, row.family, row.provider] }));
+  return rows.map((row) => ({ value: row, primary: [row.name, row.id, row.provider] }));
 }
 
-export function findSuggestion(row: ChartRow): ModelSuggestionRow {
-  return {
+/** How the find field reads a chart's rows, each lit by its own key. */
+export const FINDABLE_ROWS: FindableModels<ChartRow> = {
+  describe: (row) => ({
     key: row.key,
     name: row.name,
     provider: row.provider,
     logo: providerLogo(row.provider),
     intelligence: row.intelligence,
-  };
-}
-
-/** A row's published model id, which a find pill naming it keeps in the URL. */
-export function findId(row: ChartRow): string {
-  return row.family;
-}
-
-// The find field searches only the rows the dashboard's filters admit.
-export const NOTHING_FOUND = "No model matches the dashboard's filters.";
+  }),
+  publishedId: (row) => row.id,
+  matchKey: (row) => row.key,
+};

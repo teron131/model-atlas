@@ -41,7 +41,7 @@ const variant = (name: string, effort: string | null, score: number | null) => (
   score,
   coverage: 0.8,
   listedScore: null,
-  representativeScore: score,
+  estimatedScore: score,
 });
 const models = [
   variant("GPT-5.5", null, 135),
@@ -54,8 +54,8 @@ const models = [
 assert.deepEqual(modelRepresentatives(models), [models[2], models[3], models[4]]);
 for (const current of [false, true]) {
   const variants = [
-    { ...variant("Model", "high", 90), current, representativeScore: 70 },
-    { ...variant("Model", "max", 60), current, coverage: 0.3, representativeScore: 80 },
+    { ...variant("Model", "high", 90), current, estimatedScore: 70 },
+    { ...variant("Model", "max", 60), current, coverage: 0.3, estimatedScore: 80 },
   ];
   assert.deepEqual(
     modelRepresentatives(variants),

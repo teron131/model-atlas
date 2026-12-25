@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 
 import {
-  frontierBenchmarkCorrelationByBenchmark,
-  frontierBenchmarkOptions,
-  frontierBenchmarkRows,
+  benchmarkCorrelations,
+  paretoBenchmarkOptions,
+  paretoRows,
 } from "../app/dashboard/graphs/pareto/analysis";
 import { commonBenchmarkComparison } from "../app/dashboard/graphs/pareto/common-evidence";
 import { STAGE_CONFIG } from "../src/model-atlas/config/stage";
@@ -32,12 +32,13 @@ const correlationModels = [3, 1, 2].map((score, index) => {
   model.benchmarks = { hle: (index + 1) / 10 };
   return model;
 });
-const correlationRows = frontierBenchmarkRows(
+const correlationRows = paretoRows(
   correlationModels,
   STAGE_CONFIG.scoring.benchmarkPortfolio,
+  "cost",
 );
-assert.equal(frontierBenchmarkCorrelationByBenchmark(correlationRows.slice(0, 2)).get("hle"), null);
-assert.equal(frontierBenchmarkCorrelationByBenchmark(correlationRows).get("hle"), -0.5);
+assert.equal(benchmarkCorrelations(correlationRows.slice(0, 2)).get("hle"), null);
+assert.equal(benchmarkCorrelations(correlationRows).get("hle"), -0.5);
 
 const majority = [
   { value: 0, weight: 9 },
@@ -152,13 +153,13 @@ const missingBenchmarkCost = {
   benchmarks: { arc_agi_2: 0.5 },
   task_metrics: { artificial_analysis: { cost: 0.8, seconds: 20, output_tokens: 1_000 } },
 };
-const [missingCostPoint] = frontierBenchmarkRows(
+const [missingCostPoint] = paretoRows(
   [missingBenchmarkCost],
   STAGE_CONFIG.scoring.benchmarkPortfolio,
+  "cost",
 );
 assert.equal(missingCostPoint?.cost, null);
 assert.equal(missingCostPoint?.seconds, null);
-assert.equal(missingCostPoint?.outputTokens, null);
 
 const sourceLabelledModel = {
   ...minimalModelAtlasModel({ id: "test/source-labelled", name: "Source Labelled" }),
@@ -169,9 +170,10 @@ const sourceLabelledModel = {
     terminal_bench__source_b: { quality: 0.9, cost: 20 },
   },
 };
-const sourceLabelledRows = frontierBenchmarkRows(
+const sourceLabelledRows = paretoRows(
   [sourceLabelledModel],
   STAGE_CONFIG.scoring.benchmarkPortfolio,
+  "cost",
 ).filter((row) => row.baseBenchmarkKey === "terminal_bench");
 assert.deepEqual(
   sourceLabelledRows.map((row) => [row.benchmarkLabel, row.score, row.cost, row.weight]),
@@ -181,7 +183,7 @@ assert.deepEqual(
   ],
 );
 assert.deepEqual(
-  frontierBenchmarkOptions(sourceLabelledRows).map((option) => [
+  paretoBenchmarkOptions(sourceLabelledRows).map((option) => [
     option.key,
     option.label,
     option.count,

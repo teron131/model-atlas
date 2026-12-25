@@ -239,11 +239,10 @@ export function methodologyAsset(source: string): MethodologyAsset | null {
   return asset != null && isMethodologyAsset(asset) ? asset : null;
 }
 
-export function documentImageSize(source: string): {
+export function documentImageSize(asset: MethodologyAsset | null): {
   width: number;
   height: number;
 } {
-  const asset = methodologyAsset(source);
   return asset == null ? { width: 720, height: 420 } : METHODOLOGY_ASSETS[asset];
 }
 

@@ -13,7 +13,7 @@ export const LOGO_CACHE_HEADERS = publicCacheHeaders({
   staleWhileRevalidateSeconds: 604800,
 });
 
-/** Responses that must reach the origin every time: error replies and community data that changes on submission. */
+/** For replies no cache may keep: a request's failure, and community data that changes on submission. */
 export const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
 /** GET accepts lists and the wildcard, ignoring the weak prefix only for comparison: `W/"v1"` → `"v1"`. */

@@ -41,7 +41,7 @@ export function TableScrollRail({
   pinnedWidth: number;
 }) {
   const snapshot = useTableScrollSnapshot(tableScrollRef, tableRef);
-  // Each group's stretch of rail follows what its name counts: benchmarks for the benchmark groups, so Frontier 40 runs twice as far as Baseline 20 whatever resource columns ride with them, and columns for the rest; the shape then holds across column views.
+  // Each group's stretch of rail follows what its name counts: benchmarks for the benchmark groups, so a group of twice the benchmarks runs twice as far whatever resource columns ride with them, and columns for the rest; the shape then holds across column views.
   const weights = runs.map((run, index) =>
     run.benchmarks > 0
       ? run.benchmarks
@@ -284,7 +284,7 @@ function railLabelPlacements(
   gap: number,
 ) {
   const anchors = starts.map((start, index) =>
-    Math.max(0, Math.min(start * railWidth, railWidth - widths[index]!)),
+    clamp(start * railWidth, 0, railWidth - widths[index]!),
   );
   const center = (left: number, index: number) =>
     railWidth > 0 ? (left + widths[index]! / 2) / railWidth : 0;

@@ -1,0 +1,834 @@
+/* The cards that explain a column or a benchmark: their text and rows, the weights map, the domain shares the methodology pages show too, the blended price's mix, the benchmark card, and the comparison graph. */
+
+.column-tooltip {
+  position: fixed;
+  z-index: 30;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 36px));
+  max-width: calc(100vw - 36px);
+  max-height: min(480px, calc(100dvh - 36px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 13px 13px;
+  border: 1px solid rgb(var(--ink-rgb) / 0.2);
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 1s ease,
+    visibility 0s linear 1s;
+  box-shadow: var(--tooltip-shadow);
+  backdrop-filter: blur(10px);
+  -webkit-overflow-scrolling: touch;
+}
+
+.column-tooltip.visible {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  transition:
+    opacity 160ms ease,
+    visibility 0s linear;
+}
+
+/* A fading card lets the pointer through to the headers and rows beneath it. */
+.column-tooltip.visible.leaving {
+  opacity: 0;
+  pointer-events: none;
+  visibility: visible;
+  transition:
+    opacity 400ms ease,
+    visibility 0s linear 400ms;
+}
+
+.column-tooltip-title {
+  margin: 0 0 9px;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--mono-label);
+  font-weight: var(--type-label-weight);
+  letter-spacing: 0;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+
+.column-tooltip-body {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--sans-note);
+  font-weight: var(--type-body-weight);
+  letter-spacing: 0;
+  line-height: 1.45;
+  text-transform: none;
+}
+
+.column-tooltip-rule {
+  height: 1px;
+  margin: 11px 0 10px;
+  background: rgb(var(--ink-rgb) / 0.14);
+}
+
+.column-tooltip-rows {
+  display: grid;
+  gap: 7px;
+}
+
+.column-tooltip-row {
+  display: grid;
+  grid-template-columns: minmax(118px, 0.38fr) minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--mono-label);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.28;
+}
+
+.column-tooltip-label,
+.column-tooltip-value {
+  min-width: 0;
+}
+
+.column-tooltip-label {
+  color: var(--faint);
+  white-space: normal;
+}
+
+.column-tooltip-value {
+  color: var(--ink);
+  text-align: left;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.column-tooltip-sections {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.column-tooltip-rows + .column-tooltip-sections {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.column-tooltip-section {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: 9px 0 10px;
+}
+
+.column-tooltip-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--mono-label);
+  font-weight: var(--type-label-weight);
+  letter-spacing: 0;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.column-tooltip-section-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.column-tooltip-section-weight {
+  margin-left: auto;
+  color: var(--ink);
+  font-size: var(--mono-label);
+  font-weight: var(--type-label-weight);
+  white-space: nowrap;
+}
+
+.column-tooltip-section-title::before {
+  display: none;
+}
+
+.column-tooltip-section .column-tooltip-row {
+  gap: 14px;
+  min-width: 0;
+  font-size: var(--mono-label);
+}
+
+.column-tooltip-section .column-tooltip-label {
+  color: var(--muted);
+  white-space: normal;
+}
+
+.column-tooltip-section .column-tooltip-value {
+  text-align: right;
+  white-space: normal;
+}
+
+.column-tooltip-section > .column-tooltip-row .column-tooltip-value {
+  line-height: 1.45;
+  text-align: left;
+}
+
+.column-tooltip-nested-section {
+  display: grid;
+  gap: 6px;
+  justify-self: stretch;
+  min-width: 0;
+  margin: 7px 0 10px;
+  padding: 0;
+}
+
+.column-tooltip-nested-section .column-tooltip-row {
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 14px;
+  justify-content: stretch;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+.column-tooltip-nested-body {
+  box-sizing: border-box;
+  display: grid;
+  gap: 6px;
+  max-width: 100%;
+  margin-left: 0;
+  padding-left: 0;
+}
+
+.column-tooltip-nested-section .column-tooltip-section-title {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 14px;
+  color: var(--muted);
+  font-size: var(--mono-label);
+  line-height: 1.2;
+}
+
+.column-tooltip-nested-section .column-tooltip-section-title::before {
+  display: none;
+}
+
+.column-tooltip-nested-section .column-tooltip-section-label {
+  padding-left: 0;
+}
+
+.column-tooltip-nested-section .column-tooltip-section-weight {
+  margin-left: auto;
+  color: var(--ink);
+  font-size: var(--mono-label);
+}
+
+.column-tooltip-nested-section > .column-tooltip-row {
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+/* A block of inputs other than benchmarks, such as Speed's provider speed, takes a grey that no label uses, so a colour on the map always names a label. */
+.column-weights {
+  min-width: 0;
+  --input-tone: color-mix(in srgb, var(--ink) 72%, var(--paper));
+  --input-ink: var(--paper);
+}
+
+/* The blend bar's new input and output tones: a light and a deep amber on dark paper, swapped on light paper so the first stands out most from either. */
+.blend-mix {
+  --blend-input-tone: #eed780;
+  --blend-output-tone: #a66b29;
+}
+
+html[data-model-atlas-theme="light"] .blend-mix {
+  --blend-input-tone: #824c11;
+  --blend-output-tone: #caa647;
+}
+
+.column-weights-caption,
+.column-weights-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-label-weight);
+  line-height: 1.3;
+}
+
+.column-weights-caption {
+  margin-bottom: 4px;
+  color: var(--muted);
+}
+
+.column-weights-caption > :last-child {
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.column-weights-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  margin: 0 0 9px;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: var(--type-micro-size);
+  font-weight: var(--type-label-weight);
+  line-height: 1.3;
+  list-style: none;
+}
+
+.column-weights-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.column-weights-legend li::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--tile-tone);
+  content: "";
+}
+
+.column-weights-legend li > :last-child {
+  color: var(--faint);
+}
+
+/* A pointed benchmark's domain bar and the legend share one place, only one of them visible. */
+.column-weights-key {
+  display: grid;
+}
+
+.column-weights-key > * {
+  grid-area: 1 / 1;
+}
+
+.column-weights-key > [data-shown="false"] {
+  visibility: hidden;
+}
+
+/* A benchmark's domains as one bar of their colours, each named beneath as the legend names blocks. */
+.domain-shares-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  background: var(--score-track);
+}
+
+/* Pointing a share's segment or its legend entry lights the pair and dims the rest, as the graphs dim what is not pointed; a segment answers the pointer a few pixels above and below its thin bar. */
+.domain-shares-bar > span {
+  position: relative;
+}
+
+.domain-shares-bar > span::before {
+  position: absolute;
+  inset: -5px 0;
+  content: "";
+}
+
+:is(.domain-shares-bar, .column-weights-legend) > * {
+  transition: opacity 160ms ease;
+}
+
+:is(.domain-shares-bar, .column-weights-legend) > [data-state="dim"] {
+  opacity: 0.22;
+}
+
+.column-weights-legend > [data-state="lit"] > :not(.column-weights-chip) {
+  color: var(--ink);
+}
+
+.domain-shares .column-weights-legend {
+  margin-top: 7px;
+}
+
+/* A domain block's legend entry is a small tile of its own: the label's colour carrying its icon. */
+.column-weights-legend li[data-domain]::before {
+  content: none;
+}
+
+.column-weights-chip {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--tile-tone);
+  color: var(--tile-ink);
+}
+
+.column-tooltip-title .column-weights-chip {
+  margin-right: 7px;
+  vertical-align: -2px;
+}
+
+.column-weights-chip .column-weights-icon {
+  width: 10px;
+  height: 10px;
+}
+
+.column-weights-label .column-weights-icon {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.25em;
+  vertical-align: -0.125em;
+}
+
+.column-weights-map {
+  position: relative;
+}
+
+.column-weights-tile {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--tile-tone);
+  text-align: center;
+}
+
+.column-weights-tile:hover {
+  outline: 1px solid var(--tile-ink);
+  outline-offset: -1px;
+}
+
+.column-weights-label {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--tile-ink);
+  font-family: var(--font-mono);
+  font-size: var(--label-size);
+  font-weight: var(--type-label-weight);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.column-weights-share {
+  margin-top: 2px;
+  color: color-mix(in srgb, var(--tile-ink) 80%, transparent);
+  font-family: var(--font-mono);
+  font-size: min(var(--type-micro-size), var(--label-size));
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.column-weights-tile[data-share="beside"] {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 5px;
+  text-align: left;
+}
+
+.column-weights-tile[data-share="beside"] .column-weights-share {
+  margin-top: 0;
+}
+
+.column-weights-heading {
+  margin-bottom: 2px;
+  color: var(--faint);
+}
+
+.column-weights-unweighted {
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.column-weights-unweighted + .column-weights-unweighted {
+  margin-top: 9px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.column-weights-count {
+  color: var(--muted);
+}
+
+.column-weights-names {
+  margin: 2px 0 0;
+  color: var(--faint);
+  font-family: var(--font-sans);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-body-weight);
+  line-height: 1.4;
+}
+
+/* A blended price's token mix, new input and output in their own tones: a thin bar of every token over a faint wedge that opens its remainder into a fuller bar beneath. */
+.blend-mix-legend {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption-size);
+  font-weight: var(--type-label-weight);
+  line-height: 1.3;
+}
+
+.blend-mix-value {
+  color: var(--ink);
+}
+
+.blend-mix-bar {
+  display: flex;
+  gap: 1px;
+  height: 6px;
+  margin-top: 5px;
+}
+
+.blend-mix-bar > span {
+  border-radius: 1px;
+}
+
+.blend-mix-cache {
+  background: rgb(var(--ink-rgb) / 0.2);
+}
+
+.blend-mix-input,
+.blend-mix-input-key::before {
+  background: var(--blend-input-tone);
+}
+
+.blend-mix-output,
+.blend-mix-output-key::before {
+  background: var(--blend-output-tone);
+}
+
+.blend-mix-zoom {
+  display: block;
+  width: 100%;
+  height: 18px;
+  fill: color-mix(in srgb, var(--blend-input-tone) 13%, transparent);
+}
+
+.blend-mix-rest {
+  height: 12px;
+  margin: 0 0 6px;
+}
+
+.blend-mix-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.blend-mix-key::before {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  content: "";
+}
+
+/* A benchmark's card stands on the night its edge is lit against, with more room at its sides than a card of rows. */
+.column-tooltip[data-card="benchmark"] {
+  --card-inset: 22px;
+  padding: 19px var(--card-inset) 17px;
+  border-color: var(--research-edge);
+  background: var(--card-night, var(--paper));
+}
+
+html[data-model-atlas-theme="dark"] .column-tooltip[data-card="benchmark"] {
+  --card-night: #03040b;
+}
+
+.benchmark-tooltip-title {
+  display: block;
+  color: var(--ink);
+  font: var(--type-heading-weight) 23px / 1.12 var(--font-sans);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.benchmark-tooltip-version {
+  margin-left: 8px;
+  color: var(--faint);
+  font: 500 var(--type-label-size) var(--font-mono);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* The canvas lies behind the text on this card's own ground. */
+.benchmark-tooltip {
+  position: relative;
+  isolation: isolate;
+  margin-top: 8px;
+  font: 500 var(--type-label-size) / 1.45 var(--font-sans);
+}
+
+.benchmark-tooltip .column-tooltip-body {
+  text-wrap: pretty;
+}
+
+.benchmark-tooltip-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin: 8px 0 0;
+}
+
+.benchmark-tooltip-details div {
+  display: flex;
+  gap: 6px;
+}
+
+.benchmark-tooltip-details dt {
+  flex: none;
+  color: var(--faint);
+}
+
+.benchmark-tooltip-details dd {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.benchmark-tooltip-note {
+  margin: 8px 0 0;
+  color: var(--faint);
+}
+
+.benchmark-tooltip-alert {
+  margin: 9px 0 0;
+  color: var(--status-warning);
+  font-family: var(--font-mono);
+  font-size: var(--mono-label);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* The stage reaches the card's sides, where its edge leaves, and reads its text's inset back from this margin. The first star's rays rise beside the facts above it, so only the rows below take the pointer. */
+.benchmark-tooltip-edge {
+  margin: -12px calc(-1 * var(--card-inset)) 0;
+  pointer-events: none;
+}
+
+.leaders-row {
+  pointer-events: all;
+}
+
+.leaders-value {
+  fill: var(--ink);
+  font: 700 13px var(--font-mono);
+}
+
+.leaders-name {
+  fill: var(--ink);
+  font: var(--type-heading-weight) 14px var(--font-sans);
+}
+
+.leaders-note {
+  fill: var(--faint);
+}
+
+.benchmark-tooltip .domain-shares-bar {
+  height: 4px;
+}
+
+.benchmark-tooltip-note + .domain-shares {
+  margin-top: 14px;
+}
+
+.benchmark-tooltip .column-weights-legend {
+  gap: 5px 12px;
+  margin: 10px 0 0;
+  font: 500 var(--type-label-size) / 1.4 var(--font-sans);
+}
+
+.benchmark-tooltip .column-weights-legend li > :last-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.benchmark-tooltip-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 10px 0 0;
+  color: var(--faint);
+}
+
+/* A narrow card breaks this line between the scores, never between a score and its share. */
+.benchmark-tooltip .benchmark-tooltip-foot strong {
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.benchmark-tooltip-class {
+  margin-left: auto;
+}
+
+/* A tall graph, a score column's model graph, a score's weights map or a benchmark's lit edge, may grow its card past the usual cap on wider screens rather than scroll. */
+@media (min-width: 561px) {
+  .column-tooltip.has-graph {
+    max-height: min(760px, calc(100dvh - 36px));
+  }
+}
+
+/* A wide graph keeps its size and scrolls sideways on narrow screens instead of shrinking its text. */
+.column-tooltip-graph {
+  margin-top: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+}
+
+.column-tooltip-graph svg {
+  display: block;
+  overflow: visible;
+}
+
+.column-tooltip-graph g,
+.column-tooltip-graph-link,
+.column-tooltip-graph-sign {
+  transition: opacity 160ms ease;
+}
+
+.column-tooltip-graph [data-state="dim"] {
+  opacity: 0.22;
+}
+
+.column-tooltip-graph-hit {
+  fill: transparent;
+}
+
+/* A provider without an icon gets a star like the leaderboard's score star, its glow strong enough to stand among the icons. */
+.column-tooltip-graph-star {
+  fill: color-mix(in srgb, var(--star) 45%, #fff);
+  filter: drop-shadow(0 0 1.5px var(--star)) drop-shadow(0 0 3.5px var(--star))
+    drop-shadow(0 0 7px color-mix(in srgb, var(--star) 70%, transparent));
+}
+
+html[data-model-atlas-theme="light"] .column-tooltip-graph-star {
+  fill: oklch(from var(--star) min(l, var(--mark-lightness-limit)) c h);
+  filter: none;
+}
+
+/* The same treatment as the table's provider logos. */
+.column-tooltip-graph-icon {
+  filter: saturate(0.96) contrast(1.08);
+}
+
+.column-tooltip-graph-link {
+  fill: none;
+  stroke: rgb(var(--ink-rgb) / 0.32);
+  stroke-width: 1;
+}
+
+.column-tooltip-graph-link.is-close {
+  stroke: rgb(var(--ink-rgb) / 0.2);
+}
+
+.column-tooltip-graph-link.is-large {
+  stroke: rgb(var(--ink-rgb) / 0.5);
+  stroke-width: 1.4;
+}
+
+.column-tooltip-graph-link[data-state="lit"] {
+  stroke: rgb(var(--ink-rgb) / 0.72);
+}
+
+.column-tooltip-graph-sign,
+.column-tooltip-graph-name,
+.column-tooltip-graph-place text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  dominant-baseline: central;
+}
+
+.column-tooltip-graph-sign {
+  fill: var(--ink);
+  font-size: 12px;
+  text-anchor: middle;
+}
+
+.column-tooltip-graph-sign.is-close,
+.column-tooltip-graph-sign.is-tie {
+  fill: var(--faint);
+}
+
+.column-tooltip-graph-sign.is-large {
+  font-size: 14px;
+}
+
+.column-tooltip-graph-sign[data-state="lit"] {
+  fill: var(--ink);
+}
+
+.column-tooltip-graph-place text {
+  fill: var(--faint);
+}
+
+.column-tooltip-graph-place rect {
+  fill: var(--paper);
+}
+
+.column-tooltip-graph-name {
+  fill: var(--ink);
+}
+
+/* Items wrap between each other, never inside a short value such as the ranked time. */
+.column-tooltip-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 14px;
+  margin: 10px 0 0;
+  padding-top: 9px;
+  border-top: 1px solid rgb(var(--ink-rgb) / 0.14);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+@media (max-width: 560px) {
+  .column-tooltip {
+    max-height: min(72dvh, calc(100dvh - 36px));
+    pointer-events: auto;
+    touch-action: pan-y;
+  }
+
+  .column-tooltip[data-card="benchmark"] {
+    --card-inset: 16px;
+    padding-top: 15px;
+  }
+
+  .column-tooltip-row,
+  .column-tooltip-section .column-tooltip-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .column-tooltip-nested-section .column-tooltip-row {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 8px;
+  }
+}

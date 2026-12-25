@@ -18,19 +18,19 @@ import { flushSync } from "react-dom";
 
 import { clamp } from "../../../src/model-atlas/math-utils";
 import { modelVariantKey } from "../../../src/model-atlas/stats/model-variants";
-import { Horizon } from "../graphs/plot/Horizon";
-import { EdgeBar } from "../graphs/plot/RowChart";
-import { MUTED_EDGE_STAR_GLOW } from "../graphs/plot/sky-renderer";
-import { type FigureStar, StarMarks } from "../graphs/plot/SkyFigure";
-import { SkyPlot } from "../graphs/plot/SkyPlot";
 import { openModelSheet } from "../model-sheet/open";
+import { Horizon } from "../plot/Horizon";
+import { EdgeBar } from "../plot/RowChart";
+import { MUTED_EDGE_STAR_GLOW } from "../plot/sky-renderer";
+import { SkyPlot } from "../plot/SkyPlot";
+import { type FigureStar, StarMarks } from "../plot/Stars";
 import { mix, REORDER_MS, useGlide } from "../shared/motion";
 import { providerChartColor } from "../shared/provider-theme";
-import { axisPlace, axisScale, type BarColumn, barColumn } from "./bar-panels";
+import { axisPlace, axisScale, type MeasuredColumn, measuredColumn } from "./column-readings";
 import type { TableRow } from "./leaderboard-rows";
 import type { SortState } from "./sort";
 
-import graphs from "../graphs/graphs.module.css";
+import plotStyles from "../plot/plot.module.css";
 
 // Rows drawn beyond each end of the table's window, which a scroll carries into view before the page can redraw.
 const ROWS_AHEAD = 6;
@@ -76,7 +76,7 @@ export const LeaderboardEdge = memo(function LeaderboardEdge({
   const [hovered, setHovered] = useHoveredRow(tableScrollRef);
   // The rank is the Intelligence order, so it reads on that score's scale.
   const column = useMemo(
-    () => barColumn(sort.key === "rank" ? "intelligence" : sort.key),
+    () => measuredColumn(sort.key === "rank" ? "intelligence" : sort.key),
     [sort.key],
   );
   const places = useMemo(() => (column == null ? [] : columnPlaces(rows, column)), [rows, column]);
@@ -151,7 +151,7 @@ export const LeaderboardEdge = memo(function LeaderboardEdge({
       {frame == null ? null : (
         <>
           <div className="table-edge-sky">
-            <div className={graphs.skyStage}>
+            <div className={plotStyles.skyStage}>
               <Horizon
                 stars={edge}
                 from={top - EDGE_ABOVE}
@@ -197,7 +197,7 @@ export const LeaderboardEdge = memo(function LeaderboardEdge({
               : scaleFigures(column, scale, outer - inner).map(({ label, share }) => (
                   <text
                     key={label}
-                    className={graphs.axisLabel}
+                    className={plotStyles.axisLabel}
                     x={x(share)}
                     y={top - 14}
                     textAnchor="middle"
@@ -228,7 +228,7 @@ export const LeaderboardEdge = memo(function LeaderboardEdge({
 const EMPTY_FRAME: EdgeFrame = { width: 0, height: 0, top: 0, view: 0, scrollTop: 0 };
 
 /** Each measured row's place on the column's scale, up to the first row without a value; an amount of zero, which has no log, takes the lowest place. */
-function columnPlaces(rows: readonly TableRow[], column: BarColumn): number[] {
+function columnPlaces(rows: readonly TableRow[], column: MeasuredColumn): number[] {
   const places: number[] = [];
   for (const row of rows) {
     const reading = column.read(row);
@@ -263,7 +263,7 @@ function visibleScale(places: readonly number[], scrolled: number, inView: numbe
 }
 
 /** Round values on the scale in view, from the innermost out, dropping any that would crowd its neighbour or the outermost star; `length` is the scale's in pixels. */
-function scaleFigures(column: BarColumn, scale: EdgeScale, length: number) {
+function scaleFigures(column: MeasuredColumn, scale: EdgeScale, length: number) {
   const figures: { label: string; share: number }[] = [];
   const { ticks } = axisScale([scale.outermost, scale.innermost], column, 7);
   for (const { place, label } of ticks) {

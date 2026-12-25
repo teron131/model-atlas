@@ -1,7 +1,9 @@
 /** Sort semantics for leaderboard rows: each column's sort direction and value, header-click toggling, and the stable row sort. */
 
-import { modelDisplayName } from "../shared/model-display";
+import type { ModelAtlasScoreKey } from "../../../src/model-atlas/stats/types";
+import { modelName } from "../shared/model-display";
 import { allMetricColumns, type DashboardMetricColumn, type SortKey } from "./column-registry";
+import { resourceRatioColumns, scoreMetricColumns } from "./Columns";
 import {
   contextWindowValue,
   dashboardMetricValue,
@@ -21,6 +23,24 @@ type Sorter = {
   type: "number" | "text";
   get: (row: TableRow) => number | string | null | undefined;
 };
+
+const scoreSorters = Object.fromEntries(
+  scoreMetricColumns.map(({ key, score }) => [
+    key,
+    { direction: "descending", type: "number", get: (row: TableRow) => score(row.model) },
+  ]),
+) as Record<ModelAtlasScoreKey, Sorter>;
+
+const resourceRatioSorters = Object.fromEntries(
+  resourceRatioColumns.map(({ key, kind }) => [
+    key,
+    {
+      direction: "ascending",
+      type: "number",
+      get: (row: TableRow) => row.resourceRatios[kind].ratio,
+    },
+  ]),
+) as Record<(typeof resourceRatioColumns)[number]["key"], Sorter>;
 
 const dashboardMetricSorters = Object.fromEntries(
   allMetricColumns.map((column) => [
@@ -44,43 +64,10 @@ export const sorters: Record<SortKey, Sorter> = {
   model: {
     direction: "ascending",
     type: "text",
-    get: (row) => modelDisplayName(row.model),
+    get: (row) => modelName(row.model),
   },
-  intelligence: {
-    direction: "descending",
-    type: "number",
-    get: (row) => row.model.scores.intelligence_score,
-  },
-  agentic: {
-    direction: "descending",
-    type: "number",
-    get: (row) => row.model.scores.agentic_score,
-  },
-  speed: {
-    direction: "descending",
-    type: "number",
-    get: (row) => row.model.scores.speed_score,
-  },
-  value: {
-    direction: "descending",
-    type: "number",
-    get: (row) => row.model.scores.value_score,
-  },
-  taskCostRatio: {
-    direction: "ascending",
-    type: "number",
-    get: (row) => row.resourceRatios.cost.ratio,
-  },
-  totalTokenRatio: {
-    direction: "ascending",
-    type: "number",
-    get: (row) => row.resourceRatios.tokens.ratio,
-  },
-  taskTimeRatio: {
-    direction: "ascending",
-    type: "number",
-    get: (row) => row.resourceRatios.time.ratio,
-  },
+  ...scoreSorters,
+  ...resourceRatioSorters,
   context: {
     direction: "descending",
     type: "number",
@@ -98,7 +85,7 @@ export function toggledSort(current: SortState, key: SortKey): SortState {
 
 /** Sort a copy of the visible rows, preserving source order as the final stable tie-breaker. */
 export function sortedRows(rows: readonly TableRow[], sortState: SortState) {
-  const sorter = sorters[sortState.key] ?? sorters.rank;
+  const sorter = sorters[sortState.key];
   const direction = sortState.direction === "descending" ? -1 : 1;
   return [...rows].sort((left, right) => {
     const leftValue = sorter.get(left);

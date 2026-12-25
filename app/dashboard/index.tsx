@@ -14,22 +14,21 @@ import { EffortPanel } from "./graphs/effort/Panel";
 import { ParetoPanel } from "./graphs/pareto/Panel";
 import { SpectraPanel } from "./graphs/spectra/Panel";
 import { TimelinePanel } from "./graphs/timeline/Panel";
+import { Hero, ModelSearchButton } from "./hero/Hero";
+import { heroPopulation } from "./hero/models";
 import { useLivePayload } from "./live-payload";
 import { ModelSheet } from "./model-sheet/ModelSheet";
 import { ResearchRail, useRegionChart } from "./ResearchRegions";
 import {
-  filterByEfforts,
   filterByGlobalModelFilters,
   type GlobalModelFilters,
   listsEfforts,
   providerOptions,
 } from "./shared/model-filters";
-import { signaturePopulation } from "./signature/models";
-import { ModelSearchButton, ModelSignature } from "./signature/ModelSignature";
 import { leaderboardRows } from "./table/leaderboard-rows";
 import { useUrlState } from "./use-url-state";
 
-import graphStyles from "./graphs/graphs.module.css";
+import plotStyles from "./plot/plot.module.css";
 
 export function Dashboard() {
   const [q] = useUrlState("q");
@@ -53,8 +52,8 @@ export function Dashboard() {
   const chartPayload = regions.payload == null ? null : payload;
   const chartsFor = useMemo(() => chartPayload && prepareChartData(chartPayload), [chartPayload]);
   const charts = useMemo(
-    () => chartsFor && chartsFor(regions.modelRows, regions.variantModels),
-    [chartsFor, regions.modelRows, regions.variantModels],
+    () => chartsFor && chartsFor(regions.bestEffortModels, regions.variantModels),
+    [chartsFor, regions.bestEffortModels, regions.variantModels],
   );
 
   // Mount the sky while rankings download so the shaders can compile in parallel. Each region mounts directly in its chosen view.
@@ -64,11 +63,11 @@ export function Dashboard() {
         Model Atlas is taking longer than usual. <a href="">Reload</a>
       </p>
       <ModelAtlasHeader page="dashboard">
-        {regions.signature.referenceModels.length > 0 && <ModelSearchButton />}
+        {regions.hero.referenceModels.length > 0 && <ModelSearchButton />}
       </ModelAtlasHeader>
-      <div className={graphStyles.atlas} data-capture-theme>
-        <ModelSignature
-          {...regions.signature}
+      <div className={plotStyles.atlas}>
+        <Hero
+          {...regions.hero}
           loading={isInitialLoading}
           retry={payload == null && errorMessage != null ? refreshPayload : null}
         />
@@ -77,7 +76,7 @@ export function Dashboard() {
             <GlobalModelControls
               filters={filters}
               models={referenceModels}
-              fetchedAt={payload.fetched_at_epoch_seconds}
+              observedAt={payload.fetched_at_epoch_seconds}
               providerChoices={providerChoices}
             />
           </ResearchRail>
@@ -118,40 +117,36 @@ function useRegionPopulations(snapshot: ModelAtlasPayload | null, filters: Globa
   const showVariants = listsEfforts(deferredFilters.efforts);
   const observedAt = payload?.fetched_at_epoch_seconds ?? null;
   // Spectra and Duels always plot the leaderboard's best-effort rows, even when the table lists efforts.
-  const modelRows = useMemo(
+  const bestEffortModels = useMemo(
     () =>
       filterByGlobalModelFilters(
         leaderboardRows(payload, false),
         (row) => row.model,
-        deferredFilters,
+        { ...deferredFilters, efforts: "best" },
         observedAt,
       ).map((row) => row.model),
     [payload, deferredFilters, observedAt],
   );
-  // Pareto's evidence and Effort always list the chosen variants, with the effort selection applied before the rank limit.
+  // Pareto's evidence and Effort always list the chosen variants.
   const variantModels = useMemo(
     () =>
       filterByGlobalModelFilters(
-        filterByEfforts(
-          leaderboardRows(payload, true),
-          (row) => row.model,
-          deferredFilters.efforts,
-        ),
+        leaderboardRows(payload, true),
         (row) => row.model,
         deferredFilters,
         observedAt,
       ).map((row) => row.model),
     [payload, deferredFilters, observedAt],
   );
-  const models = showVariants ? variantModels : modelRows;
-  const signature = useMemo(
-    () => signaturePopulation({ shownModels: models, referenceModels: reference, showVariants }),
+  const models = showVariants ? variantModels : bestEffortModels;
+  const hero = useMemo(
+    () => heroPopulation({ shownModels: models, referenceModels: reference, showVariants }),
     [models, reference, showVariants],
   );
-  return { payload, referenceModels: reference, models, modelRows, variantModels, signature };
+  return { payload, referenceModels: reference, models, bestEffortModels, variantModels, hero };
 }
 
-/** A failed initial request leaves the error in the table until the reader retries from the hero. */
+/** The table stands in for whichever chart is chosen until the charts' data is ready, and carries the error of a failed request until the next attempt. */
 function LeaderboardRegion({
   charts,
   ...table

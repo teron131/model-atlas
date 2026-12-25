@@ -3,15 +3,12 @@
 import assert from "node:assert/strict";
 
 import {
-  aggregateFrontierBenchmarkRows,
-  type FrontierBenchmarkRow,
-  frontierBenchmarkRows,
+  aggregateParetoRows,
+  type ParetoRow,
+  paretoRows,
 } from "../app/dashboard/graphs/pareto/analysis";
 import { commonBenchmarkComparison } from "../app/dashboard/graphs/pareto/common-evidence";
-import {
-  frontierBenchmarkAxisConfigFor,
-  frontierXAxisScale,
-} from "../app/dashboard/graphs/pareto/presentation";
+import { paretoAxisConfigFor, paretoXAxisScale } from "../app/dashboard/graphs/pareto/presentation";
 import { INDEX_POLICIES, residualIndexBreadth } from "../src/model-atlas/benchmarks/index-policy";
 import { minimalModelAtlasModel } from "./model-atlas-fixtures";
 
@@ -26,7 +23,7 @@ function row(
   score: number,
   cost: number | null,
   seconds: number | null = null,
-): FrontierBenchmarkRow {
+): ParetoRow {
   return {
     model,
     benchmarkKey: key,
@@ -37,8 +34,6 @@ function row(
     score,
     cost,
     seconds,
-    inputTokens: null,
-    outputTokens: null,
     totalTokens: null,
   };
 }
@@ -146,11 +141,15 @@ const policy = {
   group: "baseline",
   dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
 } as const;
-const proxyRows = frontierBenchmarkRows([proxyModel], {
-  aa_intelligence_index: policy,
-  epoch_capabilities_index: policy,
-  arc_agi_2: { ...policy, group: "frontier" },
-});
+const proxyRows = paretoRows(
+  [proxyModel],
+  {
+    aa_intelligence_index: policy,
+    epoch_capabilities_index: policy,
+    arc_agi_2: { ...policy, group: "frontier" },
+  },
+  "cost",
+);
 assert.equal(
   proxyRows.find((r) => r.benchmarkKey === indexKey)?.score,
   0.5,
@@ -168,7 +167,7 @@ assert.equal(
   "Individual tasks cannot borrow index telemetry",
 );
 
-const breadthMean = aggregateFrontierBenchmarkRows([
+const breadthMean = aggregateParetoRows([
   row(low, "aa_intelligence_index", 100, 10, 20),
   row(low, "a", 0, 1, 2),
 ])[0]!;
@@ -181,20 +180,16 @@ assert.equal(
 assert.equal(breadthMean.cost, 10, "Median resource use retains the index’s represented breadth");
 assert.equal(breadthMean.seconds, 20, "Runtime also uses a breadth-weighted median");
 
-const normalizedCostAxis = frontierXAxisScale(
+const normalizedCostAxis = paretoXAxisScale(
   [0.25, 1, 3, 5],
   "cost",
-  frontierBenchmarkAxisConfigFor("cost", true),
+  paretoAxisConfigFor("cost", true),
 );
 assert.ok(
   normalizedCostAxis.domain[1] >= 5 && normalizedCostAxis.domain[1] < 10,
   "Ratio axes reflect measured multipliers, rather than a fixed 0–100 scale",
 );
-const outlierCostAxis = frontierXAxisScale(
-  [0, 150],
-  "cost",
-  frontierBenchmarkAxisConfigFor("cost", true),
-);
+const outlierCostAxis = paretoXAxisScale([0, 150], "cost", paretoAxisConfigFor("cost", true));
 assert.ok(
   outlierCostAxis.domain[1] >= 150,
   "An actual resource observation beyond the reference maximum stays visible",
@@ -214,9 +209,10 @@ const graphKeys = [
   "frontierphysics",
 ];
 const allEvidenceKeys = [...graphKeys, "arena_agent", "analyst_agent", "vending_bench"];
-const restrictedRows = frontierBenchmarkRows(
+const restrictedRows = paretoRows(
   [{ ...low, benchmarks: Object.fromEntries(allEvidenceKeys.map((key) => [key, 0.5])) }],
   Object.fromEntries(allEvidenceKeys.map((key) => [key, { ...policy, group: "frontier" }])),
+  "cost",
 );
 assert.deepEqual(
   restrictedRows.map((row) => row.benchmarkKey).sort(),
@@ -235,7 +231,7 @@ assert.equal(
   aaBreadth - 1,
   "Only the exact current Terminal-Bench component reduces AA breadth",
 );
-const residualMean = aggregateFrontierBenchmarkRows([
+const residualMean = aggregateParetoRows([
   row(low, "aa_intelligence_index", 100, 10, 20),
   row(low, "frontierphysics", 0, 0, 0),
 ])[0]!;
@@ -275,7 +271,7 @@ for (const axis of ["cost", "time", "tokens"] as const) {
     intelligence: { intelligence_index: 50 },
     task_metrics: { artificial_analysis: telemetry },
   }));
-  const projected = frontierBenchmarkRows(variantModels, { aa_intelligence_index: policy }, axis);
+  const projected = paretoRows(variantModels, { aa_intelligence_index: policy }, axis);
   const population = [
     ...projected,
     { ...projected[0]!, model: { ...low, name: "Reference", id: "test/reference" } },
@@ -301,7 +297,7 @@ const totalTokenPolicy = {
   },
 };
 const tokensFor = (metrics: Record<string, number>) =>
-  frontierBenchmarkRows(
+  paretoRows(
     [{ ...low, benchmarks: { arc_agi_2: 0.5 }, task_metrics: { arc_agi_2: metrics } }],
     { arc_agi_2: totalTokenPolicy },
     "tokens",

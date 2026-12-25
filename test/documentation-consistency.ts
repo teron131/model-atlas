@@ -18,6 +18,7 @@ import {
   DOCUMENTS,
   headingId,
   METHODOLOGY_ASSET_NAMES,
+  methodologyAsset,
 } from "../app/methodology/documents";
 import { domainShares } from "../app/shared/DomainShares";
 import { BENCHMARK_DOMAINS, BENCHMARK_LABELS } from "../src/model-atlas/benchmarks/catalog";
@@ -73,7 +74,7 @@ for (const file of files) {
       join(DOCS_DIR, documentAssetPath(asset as (typeof METHODOLOGY_ASSET_NAMES)[number])),
     );
     const [, width, height] = /viewBox="0 0 (\d+) (\d+)"/.exec(svg) ?? [];
-    const size = documentImageSize(source!);
+    const size = documentImageSize(methodologyAsset(source!));
     if (Number(width) !== size.width || Number(height) !== size.height) {
       problems.push(
         `${asset}: registered size ${size.width}×${size.height} differs from viewBox ${width}×${height}`,

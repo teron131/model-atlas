@@ -1,4 +1,4 @@
-/* A model search's suggestions hang beneath its positioned container on a floating surface shared by the rail and model sheet. */
+/* Every dashboard search field's suggestions, on a surface that hangs beneath the field's positioned container. */
 .suggestions {
   position: absolute;
   z-index: 30;
@@ -16,7 +16,6 @@
   list-style: none;
 }
 
-/* The chosen match carries the same trace of its provider colour as a hovered leaderboard row. */
 .suggestions li {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;
@@ -27,6 +26,7 @@
   cursor: pointer;
 }
 
+/* The chosen match carries a trace of its provider colour, as a hovered leaderboard row does. */
 .suggestions li[aria-selected="true"] {
   background: color-mix(in srgb, var(--row-provider, var(--ink)) 8%, var(--hover));
 }

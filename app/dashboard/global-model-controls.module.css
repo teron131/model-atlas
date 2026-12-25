@@ -108,7 +108,7 @@
   color: var(--ink);
   font: 500 12px / 1.4 var(--font-mono);
 }
-/* The menu's own rows: profiles, their actions, and the filter choices; the provider checklist styles its own controls. */
+/* The menu's own rows, the profiles and their actions; the provider checklist styles its own controls. */
 .menu button:where(:not(.providers *)) {
   min-width: 0;
   border: 0;

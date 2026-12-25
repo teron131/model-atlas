@@ -6,20 +6,22 @@ import { type CSSProperties, memo, useLayoutEffect, useRef, useState } from "rea
 import { communityPlaceLabel } from "../../../src/model-atlas/community/catalog";
 import { finiteNumber } from "../../../src/model-atlas/math-utils";
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
-import { ModalityIcons, RatioTrack, scoreMeterStyle } from "../../shared/DashboardMarks";
-import {
-  columnMedianNote,
-  formatResourceRatio,
-  isDrawableRatio,
-} from "../../shared/resource-ratio-display";
 import {
   chooseModelSheetComparison,
   openModelSheet,
   openModelSheetChanges,
 } from "../model-sheet/open";
+import { formatContext, formatEvidenceSupport, formatScore } from "../shared/format";
+import { ModalityIcons, RatioTrack, scoreMeterStyle } from "../shared/Marks";
 import { modelName } from "../shared/model-display";
 import { providerBrandColor } from "../shared/provider-theme";
 import { ProviderLogo } from "../shared/ProviderLogo";
+import {
+  columnMedianNote,
+  formatResourceRatio,
+  isDrawableRatio,
+  ratioCoverageNote,
+} from "../shared/resource-ratio";
 import {
   type DashboardMetricColumn,
   dashboardMetricColumns,
@@ -28,15 +30,16 @@ import {
   type TableColumnKey,
 } from "./column-registry";
 import { resourceRatioColumns, scoreColumnsByKey, scoreMetricColumns } from "./Columns";
-import { formatContext, formatDashboardMetric, formatEvidenceSupport, formatScore } from "./format";
+import { formatDashboardMetric } from "./format";
 import {
   benchmarkCellResult,
   contextWindowValue,
   dashboardMetricValue,
   estimatedMetricValue,
+  shownAmount,
   type TableRow,
 } from "./leaderboard-rows";
-import { changeScores, changeShortDate, headlineMove, moveDirection } from "./ScoreChange";
+import { changeScores, changeShortDate, headlineMove, moveDirection } from "./score-change";
 
 const HIDDEN_MODEL_DISPLAY_TOKENS = new Set(["instruct", "preview"]);
 // A recent-change bar reaches full height at this many score points, on a square-root scale so sub-point moves stay visible.
@@ -135,13 +138,9 @@ export const ModelRow = memo(function ModelRow({
               return (
                 <RatioCell
                   key={column.key}
-                  ratio={summary?.ratio}
-                  className={`resource-ratio ${tableCellClassName(column.key, ruledColumnKeySet)}`}
-                  title={
-                    summary == null
-                      ? undefined
-                      : `${summary.benchmarkCount} measured benchmarks · ${summary.sourceCount} source measurements`
-                  }
+                  ratio={summary.ratio}
+                  className={`resource-ratio ${dataCellClassName(ruledColumnKeySet.has(column.key))}`}
+                  title={ratioCoverageNote(summary)}
                 />
               );
             })}
@@ -151,7 +150,7 @@ export const ModelRow = memo(function ModelRow({
               rowData={rowData}
               columnKey="context"
               text={formatContext(contextWindowValue(model))}
-              className={tableCellClassName("context", ruledColumnKeySet)}
+              className={dataCellClassName(ruledColumnKeySet.has("context"))}
             />
           ) : null}
           {dashboardMetricColumns.map(metricCell)}
@@ -279,16 +278,15 @@ const DashboardMetricCell = memo(function DashboardMetricCell({
   if (column.group === "profile" && column.field === "modalities") {
     return <ModalityInputCell inputs={model.modalities?.input} hasRuleAfter={hasRuleAfter} />;
   }
-  const value = dashboardMetricValue(model, column);
-  const className = `data-cell${hasRuleAfter ? " column-group-end" : ""}`;
+  const className = dataCellClassName(hasRuleAfter);
   if (isAmountColumn(column)) {
-    const estimate = estimatedMetricValue(model, column);
+    const shown = shownAmount(model, column);
     return (
       <AmountCell
         rowData={rowData}
         columnKey={column.key}
-        text={formatDashboardMetric(value ?? estimate, column)}
-        estimated={estimate != null}
+        text={formatDashboardMetric(shown?.value, column)}
+        estimated={shown?.estimated === true}
         className={className}
       />
     );
@@ -316,7 +314,12 @@ const DashboardMetricCell = memo(function DashboardMetricCell({
       />
     );
   }
-  return <TableCell text={formatDashboardMetric(value, column)} className={className} />;
+  return (
+    <TableCell
+      text={formatDashboardMetric(dashboardMetricValue(model, column), column)}
+      className={className}
+    />
+  );
 }, metricCellPropsEqual);
 
 function metricCellPropsEqual(
@@ -339,11 +342,8 @@ function metricCellPropsEqual(
   );
 }
 
-function tableCellClassName(
-  key: TableColumnKey,
-  ruledColumnKeySet: ReadonlySet<TableColumnKey>,
-): string {
-  return `data-cell${ruledColumnKeySet.has(key) ? " column-group-end" : ""}`;
+function dataCellClassName(hasRuleAfter: boolean): string {
+  return hasRuleAfter ? "data-cell column-group-end" : "data-cell";
 }
 
 function metricCellValue(rowData: TableRow, column: DashboardMetricColumn) {
@@ -510,12 +510,11 @@ function TableCell({
   title,
 }: {
   text: string;
-  className?: string;
+  className: string;
   title?: string;
 }) {
-  const missingClass = text === "-" ? " missing" : "";
   return (
-    <td className={`${className ?? ""}${missingClass}`.trim()} title={title}>
+    <td className={text === "-" ? `${className} missing` : className} title={title}>
       {text}
     </td>
   );

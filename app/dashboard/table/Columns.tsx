@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 import type { ModelAtlasModel, ModelAtlasScoreKey } from "../../../src/model-atlas/stats/types";
-import { SCORE_ICONS } from "../../shared/DashboardMarks";
+import { SCORE_ICONS } from "../../shared/ScoreIcons";
 import { resourceMetricColumns, type SortKey } from "./column-registry";
 
 type SortableColumnDefinition = {

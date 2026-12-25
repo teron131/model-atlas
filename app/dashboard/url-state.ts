@@ -2,8 +2,8 @@
 
 import { BENCHMARK_COLUMNS } from "../../src/model-atlas/benchmarks/catalog";
 import {
-  FRONTIER_AXIS_KEYS,
-  type FrontierBenchmarkAxisKey,
+  PARETO_AXIS_KEYS,
+  type ParetoAxisKey,
   PERFORMANCE_METRICS,
   type PerformanceMetric,
 } from "./graphs/pareto/analysis";
@@ -64,7 +64,7 @@ export type DashboardUrlState = {
   "timeline-provider": string[] | null;
   performance: PerformanceMetric;
   benchmark: string[] | null;
-  axes: FrontierBenchmarkAxisKey;
+  axes: ParetoAxisKey;
   /** The model sheet's model, by short id, `claude-opus-5.5`; with `effort`, one reasoning variant, otherwise the collapsed model. */
   model: string | null;
   effort: string | null;
@@ -145,7 +145,6 @@ const KEY_SECTIONS = new Map<DashboardUrlKey, DashboardSection>(
     sectionNames(section).map(([, key]) => [key, section] as const),
   ),
 );
-// The keys holding the chart each stacked region shows.
 const CHART_KEYS = new Set<DashboardUrlKey>(
   STACKED_REGIONS.map((region) => `${region}-chart` as const),
 );
@@ -164,7 +163,7 @@ const tableColumnPresetKeys = TABLE_COLUMN_PRESETS.map((preset) => preset.key);
 const PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9._-]*$/;
 const EFFORT_PATTERN = /^[a-z]+$/;
 
-// How a control's values decode, `values` holding every value a URL gives its key, none when the key is absent; `write` encodes a value only where `defaultWrite` does not, an empty list leaving the key absent.
+// How a control's values decode, `values` holding every value a URL gives its key, none when the key is absent; `write` encodes a value where `defaultWrite` would not do; the empty list it may return leaves the key absent.
 type UrlCodec<T> = { read(values: string[]): T; write?(value: T): string[] };
 
 const textCodec: UrlCodec<string> = { read: ([value]) => value ?? "" };
@@ -237,15 +236,15 @@ const CODECS: { [K in DashboardUrlKey]: UrlCodec<DashboardUrlState[K]> } = {
         : null,
   },
   performance: { read: ([value]) => choice(value, PERFORMANCE_METRICS, "intelligence") },
-  // Every benchmark, `null`, is written "all" and also read from an absent or unknown value; no benchmark, `[]`, is written "none".
+  // Every benchmark, `null`, leaves the key absent, as an unknown value also reads; no benchmark, `[]`, is written "none".
   benchmark: {
     read: (values) => {
       const valid = [...new Set(values.filter((item) => benchmarkKeys.has(item)))];
       return values.includes("none") ? [] : valid.length > 0 ? valid : null;
     },
-    write: (value) => (value == null ? ["all"] : value.length === 0 ? ["none"] : value),
+    write: (value) => (value == null ? [] : value.length === 0 ? ["none"] : value),
   },
-  axes: { read: ([value]) => choice(value, FRONTIER_AXIS_KEYS, "cost") },
+  axes: { read: ([value]) => choice(value, PARETO_AXIS_KEYS, "cost") },
   model: modelCodec,
   effort: effortCodec,
   compare: modelCodec,
@@ -285,17 +284,15 @@ export function readGlobalModelFilters(params: URLSearchParams): GlobalModelFilt
 /** The URL fields that select `filters`, as an address holds them, which `readGlobalModelFilters` reads back; a saved profile is checked by that round trip. */
 export function globalModelFilterParams(filters: GlobalModelFilters): URLSearchParams {
   const params = new URLSearchParams();
-  writeUrlValue(params, "q", filters.q);
-  writeUrlValue(params, "provider", filters.provider);
-  writeUrlValue(params, "max-cost", filters["max-cost"]);
-  writeUrlValue(params, "rank", filters.rank);
-  writeUrlValue(params, "days", filters.days);
-  writeUrlValue(params, "efforts", filters.efforts);
+  for (const key of GLOBAL_MODEL_FILTER_KEYS) writeUrlValue(params, key, filters[key]);
   return params;
 }
 
 /** The global model filters of a URL that selects none: every model released in the default recency window. */
 export const DEFAULT_GLOBAL_MODEL_FILTERS = readGlobalModelFilters(new URLSearchParams());
+export const GLOBAL_MODEL_FILTER_KEYS = Object.keys(
+  DEFAULT_GLOBAL_MODEL_FILTERS,
+) as (keyof GlobalModelFilters)[];
 
 /** `state` with `patch` applied and defaults dropped, its section moved to the one that owns a patched control: a chart choice to the chart, and a section's control to its section; a page-wide control leaves it. */
 export function patchDashboardState(
@@ -378,16 +375,6 @@ export function dashboardHistoryEntry({ params, section }: DashboardState) {
   return { search: params.toString(), section };
 }
 
-/** A model's name in a link, its published id without the lab, which no two labs' models share: "google/gemini-3.7-flash" → "gemini-3.7-flash". */
-export function modelLinkId(id: string): string {
-  return id.slice(id.indexOf("/") + 1);
-}
-
-/** A model as a link names it: by its link id, or by name for a model without an id. */
-export function modelLinkName(model: { id: string | null; name: string | null }): string | null {
-  return model.id == null ? model.name : modelLinkId(model.id);
-}
-
 // A section's own names, each with the control it holds, a find section's `find` last.
 function sectionNames(section: DashboardSection): [string, DashboardUrlKey][] {
   const names: [string, DashboardUrlKey][] = Object.entries(SECTION_KEYS[section]);
@@ -426,10 +413,9 @@ function writeUrlValue<K extends DashboardUrlKey>(
   for (const item of values) params.append(key, item);
 }
 
-// A list one value per item, an empty list as one empty value so it stays apart from an absent one; a flag as "true" or "false"; `null` as no value.
+// A list one value per item, an empty list as one empty value so it stays apart from an absent one; `null` as no value.
 function defaultWrite(value: DashboardUrlState[DashboardUrlKey]): string[] {
   if (Array.isArray(value)) return value.length === 0 ? [""] : value;
-  if (typeof value === "boolean") return [String(value)];
   return value == null ? [] : [String(value)];
 }
 

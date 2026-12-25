@@ -261,7 +261,7 @@
   background: var(--hover);
 }
 
-/* Every choice it rules out sits below it, so a stronger rule sets the All row apart from the list. */
+/* Every choice it rules out sits below it, so a stronger rule sets the All and preset rows apart from the list. */
 .all {
   border-bottom-color: var(--line-strong);
 }

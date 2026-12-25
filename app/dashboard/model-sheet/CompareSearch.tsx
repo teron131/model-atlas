@@ -11,10 +11,10 @@ import { useMediaQuery } from "../../shared/use-media-query";
 import {
   catalogSuggestions,
   MAX_SUGGESTIONS,
-  ModelSuggestionList,
   modelSuggestionRow,
   SuggestionField,
-  useModelSuggestions,
+  SuggestionList,
+  useSuggestions,
 } from "../shared/ModelSuggestions";
 import { hasSearchQuery } from "../shared/search";
 import { familyName, type SheetEntry } from "./entries";
@@ -50,9 +50,9 @@ export function CompareSearch({
     if (!hasSearchQuery(query)) return nearestModels(models.filter(offered), keptModel);
     return catalogSuggestions(models, query).filter(offered);
   }, [models, query, keptModel, partnerModel]);
-  const suggestion = useModelSuggestions(SUGGESTIONS_ID, suggestions, (model) => {
+  const suggestion = useSuggestions(SUGGESTIONS_ID, suggestions, (model) => {
     setQuery("");
-    onPick({ ...model, reasoning_effort: null });
+    onPick(model);
   });
   const name = familyName(kept);
   const prompt = compact ? "Compare…" : `Compare ${name} with…`;
@@ -77,7 +77,7 @@ export function CompareSearch({
           } else suggestion.inputProps.onKeyDown(event);
         }}
       />
-      <ModelSuggestionList
+      <SuggestionList
         suggestion={suggestion}
         describe={modelSuggestionRow}
         empty="No other models match."

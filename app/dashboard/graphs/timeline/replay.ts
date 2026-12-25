@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { easeOut } from "../../../../src/model-atlas/math-utils";
 import { prefersReducedMotion } from "../../../shared/use-media-query";
 import { mix } from "../../shared/motion";
+import { easeShare } from "../../shared/sky-light";
 import { type TimelinePoint, timelineScoreDomain } from "./chart-data";
 
 // The reveal crosses the window in this long, holding briefly on each new record, then the camera settles back to the window.
@@ -223,5 +224,5 @@ function easeInOut(progress: number) {
 
 /** Move one sampling step toward `goal`, closing the gap with time constant `ms`. */
 function approach(value: number, goal: number, ms: number) {
-  return value + (goal - value) * (1 - Math.exp(-STEP_MS / ms));
+  return value + (goal - value) * easeShare(STEP_MS, ms);
 }

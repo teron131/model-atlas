@@ -4,17 +4,18 @@
 
 import { type CSSProperties, type MouseEvent, useId, useState } from "react";
 
-import { formatResourceRatio } from "../../shared/resource-ratio-display";
-import { GraphToggle } from "../graphs/GraphToggle";
-import { linearAxisScale } from "../graphs/plot/axis-scale";
-import { calloutLabelPlacements } from "../graphs/plot/label-placement";
-import { TextPointLabel, useLabelSizes } from "../graphs/plot/Primitives";
-import type { SkyPlotScene } from "../graphs/plot/sky-renderer";
-import { SkyPlot } from "../graphs/plot/SkyPlot";
-import { starConnectorSegments } from "../graphs/plot/star-marks";
+import { ChartToggle } from "../graphs/ChartToggle";
+import { linearAxisScale } from "../plot/axis-scale";
+import { starConnectorSegments } from "../plot/geometry";
+import { pointerPosition } from "../plot/Interaction";
+import { calloutLabelPlacements } from "../plot/label-placement";
+import { TextPointLabel, useLabelSizes } from "../plot/PointLabels";
+import type { SkyPlotScene } from "../plot/sky-renderer";
+import { SkyPlot } from "../plot/SkyPlot";
+import { formatScore, signedDelta } from "../shared/format";
 import { providerChartColor } from "../shared/provider-theme";
-import { formatScore } from "../table/format";
-import { type EffortPoint, entryEffort, familyName, type SheetEntry } from "./entries";
+import { formatResourceRatio } from "../shared/resource-ratio";
+import { bestEffort, type EffortPoint, entryEffort, familyName, type SheetEntry } from "./entries";
 import { type ModelSheetSlot, selectModelSheetEffort } from "./open";
 import { SheetSection } from "./Sections";
 import {
@@ -25,15 +26,13 @@ import {
   useSheetPlot,
 } from "./SheetPlot";
 
-import graphStyles from "../graphs/graphs.module.css";
+import plotStyles from "../plot/plot.module.css";
 import styles from "./model-sheet.module.css";
 
 const BEST = "best";
 const BEST_TITLE =
   "The leaderboard's best-effort row: the strongest variant, with other efforts' direct results filling its gaps";
 const CURVE_HEIGHT = 168;
-// Efforts other than the lit one sit a little smaller than its star.
-const STAR_RADIUS = 2.4;
 // A star answers the pointer this far from its centre, so small, close efforts stay easy to find.
 const STAR_REACH = 11;
 
@@ -193,17 +192,15 @@ function EffortPlot({
   };
   const pointAt = (mark: Mark) => onPreview({ slot: mark.entry.slot, effort: mark.point.effort });
   const leave = () => onPreview(null);
-  // Along a curve, the pointer answers for the curve's nearest effort, as a Timeline lab line answers for its nearest release.
+  // Along a curve, the pointer answers for the curve's nearest effort.
   const nearestMark = (event: MouseEvent<SVGPathElement>, anchors: Mark[]) => {
-    const rect = event.currentTarget.ownerSVGElement!.getBoundingClientRect();
-    const px = ((event.clientX - rect.left) * plot.width) / rect.width;
-    const py = ((event.clientY - rect.top) * plot.height) / rect.height;
-    const distance = (mark: Mark) => Math.hypot(mark.cx - px, mark.cy - py);
+    const at = pointerPosition(event);
+    const distance = (mark: Mark) => Math.hypot(mark.cx - at.x, mark.cy - at.y);
     return anchors.reduce((best, mark) => (distance(mark) < distance(best) ? mark : best));
   };
 
   return (
-    <div {...plot.plotHost} className={`${graphStyles.chartTokens} ${styles.plot}`}>
+    <div {...plot.plotHost} className={`${plotStyles.chartTokens} ${styles.plot}`}>
       <SkyPlot
         scene={scene}
         underlay={
@@ -216,7 +213,7 @@ function EffortPlot({
               </linearGradient>
             </defs>
             <rect
-              className={graphStyles.rankSky}
+              className={plotStyles.rankSky}
               x={plot.bounds.left}
               y={plot.bounds.top}
               width={plot.bounds.right - plot.bounds.left}
@@ -247,7 +244,6 @@ function EffortPlot({
               key={mark.key}
               cx={mark.cx}
               cy={mark.cy}
-              radius={mark.lit ? LIT_STAR_RADIUS : STAR_RADIUS}
               color={mark.color}
               lit={mark.lit}
               muted={mark.muted}
@@ -255,7 +251,7 @@ function EffortPlot({
           ))}
           {focused ? (
             <path
-              className={graphStyles.guideDots}
+              className={plotStyles.guideDots}
               color={focused.color}
               fill="none"
               pointerEvents="none"
@@ -357,7 +353,7 @@ function EffortChoices({
       {entry.variants.length < 2 ? (
         <p className={styles.effortNone}>One effort</p>
       ) : (
-        <GraphToggle
+        <ChartToggle
           legend={named ? `${name} reasoning effort` : "Reasoning effort"}
           options={[
             { key: BEST, label: "Best", title: BEST_TITLE },
@@ -381,7 +377,7 @@ function EffortChoices({
                 ? null
                 : {
                     slot: entry.slot,
-                    effort: key === BEST ? entryEffort({ ...entry, effort: null }) : key,
+                    effort: key === BEST ? bestEffort(entry) : key,
                   },
             )
           }
@@ -395,15 +391,14 @@ function EffortChoices({
 function effortStep(points: readonly EffortPoint[], index: number) {
   const [from, to] =
     index > 0 ? [points[index - 1]!, points[index]!] : [points[0]!, points.at(-1)!];
-  const gain = to.intelligence - from.intelligence;
   return (
     <>
       <span>
         {from.effort} → {to.effort}
       </span>
       <span>
-        {gain < 0 ? "−" : "+"}
-        {Math.abs(gain).toFixed(1)} points at {formatResourceRatio(to.cost / from.cost)} the cost
+        {signedDelta(to.intelligence - from.intelligence)} points at{" "}
+        {formatResourceRatio(to.cost / from.cost)} the cost
       </span>
     </>
   );

@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef } from "react";
 
+import { clamp } from "../../../../src/model-atlas/math-utils";
 import { useHorizontalChoice } from "../../../shared/use-horizontal-choice";
-import { benchmarkTooltips } from "../../shared/benchmark-display";
+import { benchmarkTooltips, CAPABILITIES } from "../../shared/benchmark-display";
 import { Checklist } from "../../shared/Checklist";
 import { useDismissibleDetails } from "../../shared/use-dismissible-details";
-import { type FrontierBenchmarkOption, type PerformanceMetric } from "./analysis";
-import { PERFORMANCE_SCORES } from "./presentation";
+import { type BenchmarkOption, type PerformanceMetric } from "./analysis";
 
 import checklist from "../../shared/checklist.module.css";
 import styles from "../graphs.module.css";
@@ -20,7 +20,7 @@ export function BenchmarkSelect({
   onChange,
   performance,
 }: {
-  options: FrontierBenchmarkOption[];
+  options: BenchmarkOption[];
   selectedKeys: readonly string[];
   correlationByBenchmark: ReadonlyMap<string, number | null>;
   onChange: (keys: string[] | null) => void;
@@ -54,7 +54,6 @@ export function BenchmarkSelect({
     };
   }, []);
 
-  /** Place the menu in the top layer so the horizontal strip cannot clip its content. */
   function positionMenu() {
     const root = rootRef.current;
     const menu = menuRef.current;
@@ -66,7 +65,7 @@ export function BenchmarkSelect({
     menu.showPopover();
     const bounds = root.getBoundingClientRect();
     const top = Math.min(bounds.bottom + 8, Math.max(12, window.innerHeight - 240));
-    menu.style.left = `${Math.max(12, Math.min(bounds.left, window.innerWidth - menu.offsetWidth - 12))}px`;
+    menu.style.left = `${clamp(bounds.left, 12, window.innerWidth - menu.offsetWidth - 12)}px`;
     menu.style.top = `${top}px`;
     menu.style.maxHeight = `${window.innerHeight - top - 12}px`;
   }
@@ -88,7 +87,7 @@ export function BenchmarkSelect({
       ref={stripRef}
     >
       <legend className="visually-hidden">Performance</legend>
-      {PERFORMANCE_SCORES.map((option) => (
+      {CAPABILITIES.map((option) => (
         <button
           type="button"
           key={option.key}
@@ -99,7 +98,7 @@ export function BenchmarkSelect({
             if (option.key !== performance.value) performance.onChange(option.key);
           }}
         >
-          {option.label}
+          {option.name}
         </button>
       ))}
       <details

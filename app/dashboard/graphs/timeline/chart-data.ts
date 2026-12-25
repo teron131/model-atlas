@@ -38,9 +38,23 @@ export const MONTH_FORMAT = new Intl.DateTimeFormat("en", {
 // A trailing release month in brackets: "GPT-4 Turbo (Jan 2024)" → "GPT-4 Turbo".
 const RELEASE_MONTH = / \((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}\)$/;
 
+/** The day GPT-4 was released, where the chart starts. */
+export const TIMELINE_START_DATE = "2023-03-14";
+
+/** Whether a point is GPT-4 as first released, the Timeline's landmark, named with or without its release month. */
+export function isLandmark(point: Pick<TimelinePoint, "name" | "releaseDate">): boolean {
+  return (
+    point.name === "GPT-4 (Mar 2023)" ||
+    (point.name === "GPT-4" && point.releaseDate === TIMELINE_START_DATE)
+  );
+}
+
 /** A point's chart label: GPT-4, the Timeline's landmark, goes by its short name, and a compact plot drops a bracketed release month, which the star's place on the time axis already shows. */
-export function timelinePointLabel(point: Pick<TimelinePoint, "name">, compact: boolean): string {
-  const name = point.name === "GPT-4 (Mar 2023)" ? "GPT-4" : point.name;
+export function timelinePointLabel(
+  point: Pick<TimelinePoint, "name" | "releaseDate">,
+  compact: boolean,
+): string {
+  const name = isLandmark(point) ? "GPT-4" : point.name;
   return compact ? name.replace(RELEASE_MONTH, "") : name;
 }
 

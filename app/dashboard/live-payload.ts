@@ -29,8 +29,6 @@ export function useLivePayload() {
   const refreshInFlightRef = useRef<Promise<void> | null>(null);
   const refreshRetryTimeoutRef = useRef<number | null>(null);
   const currentPayloadRef = useRef<CachedPayload | null>(null);
-  // The browser copy is written once a refresh confirms the payload, whether or not the snapshot had changed.
-  const storedPayloadRef = useRef<CachedPayload | null>(null);
 
   const refreshPayload = useCallback((options?: RefreshPayloadOptions) => {
     if (refreshInFlightRef.current != null) {
@@ -56,12 +54,9 @@ export function useLivePayload() {
     const current = currentPayloadRef.current;
     refreshInFlightRef.current = fetchDashboardPayload(current)
       .then((next) => {
-        if (next !== storedPayloadRef.current) {
-          storedPayloadRef.current = next;
-          schedulePayloadCacheWrite(next);
-        }
         if (next === current) return;
         currentPayloadRef.current = next;
+        schedulePayloadCacheWrite(next);
         setPayload(next.payload);
       })
       .catch((error) => {
@@ -78,7 +73,6 @@ export function useLivePayload() {
     const cached = readCachedPayload();
     if (cached != null) {
       currentPayloadRef.current = cached;
-      storedPayloadRef.current = cached;
       setPayload(cached.payload);
     }
     void refreshPayload({ retryWhenGuarded: true });

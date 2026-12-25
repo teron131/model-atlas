@@ -84,7 +84,7 @@ export function currentUrlValue<K extends DashboardUrlKey>(key: K): DashboardUrl
 }
 
 /** Select a single serialized field so unrelated table interactions do not invalidate global graph state. */
-export function useUrlState<K extends DashboardUrlKey>(key: K, fallback?: DashboardUrlState[K]) {
+export function useUrlState<K extends DashboardUrlKey>(key: K) {
   const initialSearch = useContext(InitialSearch);
   const serverSnapshot = useCallback(
     () => JSON.stringify(new URLSearchParams(initialSearch).getAll(key)),
@@ -93,16 +93,12 @@ export function useUrlState<K extends DashboardUrlKey>(key: K, fallback?: Dashbo
   const snapshot = useCallback(() => JSON.stringify(currentState().params.getAll(key)), [key]);
   const raw = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
   const value = useMemo(() => {
-    const values = JSON.parse(raw) as string[];
-    if (values.length === 0 && fallback !== undefined) return fallback;
     const params = new URLSearchParams();
-    for (const item of values) params.append(key, item);
+    for (const item of JSON.parse(raw) as string[]) params.append(key, item);
     return readUrlValue(params, key);
-  }, [raw, key, fallback]);
+  }, [raw, key]);
   const setValue = useCallback(
-    (next: DashboardUrlState[K]) => {
-      updateDashboardUrl({ [key]: next }, key === "q" || key === "table-q");
-    },
+    (next: DashboardUrlState[K]) => updateDashboardUrl({ [key]: next }),
     [key],
   );
   return [value, setValue] as const;

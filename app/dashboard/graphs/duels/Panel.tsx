@@ -4,37 +4,10 @@
 
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import type { BenchmarkDomain } from "../../../../src/model-atlas/benchmarks/catalog";
 import { clamp, medianOfFinite } from "../../../../src/model-atlas/math-utils";
-import { FOLLOW_MS, mix, useGlide } from "../../shared/motion";
-import { providerChartColor, providerLogo } from "../../shared/provider-theme";
-import {
-  type HeaderTooltipEnd,
-  type HeaderTooltipHandler,
-  useRowCards,
-} from "../../table/ColumnTooltip";
-import {
-  type ChartBenchmark,
-  type ChartData,
-  type ChartRow,
-  findDocuments,
-  findId,
-  findSuggestion,
-  NOTHING_FOUND,
-  TOP_MODELS,
-  topAndFound,
-} from "../chart-data";
-import {
-  ChartFind,
-  chartFindMatches,
-  foundModelsPhrase,
-  lastLocated,
-  useChartFind,
-} from "../ChartFind";
-import { InstrumentReadout } from "../ChartReadout";
-import { FigureRegion } from "../FigureRegion";
-import { usePick } from "../plot/Interaction";
-import { CHART_WIDTH, StarMark } from "../plot/Primitives";
+import { primaryDomain } from "../../../shared/DomainShares";
+import { CHART_WIDTH } from "../../plot/geometry";
+import { usePick } from "../../plot/Interaction";
 import {
   BAR_STAR_SCALE,
   clippedName,
@@ -45,10 +18,31 @@ import {
   RowLabel,
   ROWS_ABOVE_HORIZON,
   Trail,
-} from "../plot/RowChart";
-import { MUTED_STAR_GLOW, type SkyPlotStar } from "../plot/sky-renderer";
-import { SkyFigure } from "../plot/SkyFigure";
-import { useChartLayout } from "../use-chart-layout";
+} from "../../plot/RowChart";
+import { MUTED_STAR_GLOW, type SkyPlotStar } from "../../plot/sky-renderer";
+import { SkyFigure } from "../../plot/SkyFigure";
+import { StarMark } from "../../plot/Stars";
+import { useChartLayout } from "../../plot/use-chart-layout";
+import { FOLLOW_MS, mix, useGlide } from "../../shared/motion";
+import { providerChartColor, providerLogo } from "../../shared/provider-theme";
+import { type TooltipEnd, type TooltipHandler, useRowCards } from "../../table/ColumnTooltip";
+import {
+  type ChartData,
+  type ChartRow,
+  FINDABLE_ROWS,
+  findDocuments,
+  TOP_MODELS,
+  topAndFound,
+} from "../chart-data";
+import {
+  ChartFind,
+  foundModelsPhrase,
+  lastLocated,
+  NOTHING_FOUND,
+  useChartFind,
+} from "../ChartFind";
+import { InstrumentReadout } from "../ChartReadout";
+import { FigureRegion } from "../FigureRegion";
 import {
   type Duel,
   duelKey,
@@ -61,6 +55,7 @@ import {
   type Standing,
 } from "./standings";
 
+import plotStyles from "../../plot/plot.module.css";
 import graphs from "../graphs.module.css";
 import styles from "./duels.module.css";
 
@@ -111,7 +106,7 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
   const [hovered, setHovered] = useState<Pointed | null>(null);
   const cards = useRowCards(data.benchmarkCard);
   const documents = useMemo(() => findDocuments(data.rows), [data.rows]);
-  const [find, setFind] = useChartFind("duels-find", documents, findSuggestion, findId);
+  const find = useChartFind("duels-find", documents, FINDABLE_ROWS);
   const layout = useChartLayout(CHART_WIDTH);
   const { width, compact } = layout;
   const ranked = useMemo(
@@ -128,10 +123,6 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
   );
   const count = standings.length;
   const foundPhrase = foundModelsPhrase(found.length);
-  const matches = useMemo(
-    () => chartFindMatches(find, documents, findSuggestion, (row) => row.key),
-    [find, documents],
-  );
 
   const nameEnd =
     NAME.logo + Math.max(0, ...standings.map(({ row }) => row.name.length)) * NAME.perChar;
@@ -236,7 +227,8 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
   if (opening && openIndex + 1 < count) columnRuns.push({ top: split + opening, bottom });
 
   // While the find field holds a query, the rows it does not name dim.
-  const dimmed = (standing: Standing) => matches != null && !matches.has(standing.row.key);
+  const dimmed = (standing: Standing) =>
+    find.matches != null && !find.matches.has(standing.row.key);
 
   const stars: SkyPlotStar[] = standings.flatMap((standing, index) =>
     [...standing.duels.values()].flatMap((duel): SkyPlotStar[] => {
@@ -300,14 +292,7 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
                 {...duelReadout(pointed)}
               />
             )}
-            <ChartFind
-              label="Bring models into the duels"
-              find={find}
-              documents={documents}
-              describe={findSuggestion}
-              onChange={setFind}
-              nothingFound={() => NOTHING_FOUND}
-            />
+            <ChartFind label="Bring models into the duels" find={find} />
           </>
         }
         caption={
@@ -351,17 +336,17 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
                 />
               ))}
           <g transform={`translate(0 ${twoLine ? RECORD_HEAD / 2 : top - COLUMN.gap})`}>
-            <text className={graphs.plotNote}>Record</text>
+            <text className={plotStyles.plotNote}>Record</text>
             <circle className={styles.win} cx={55} cy={-3} r={2.6} />
-            <text className={graphs.plotNote} x={64}>
+            <text className={plotStyles.plotNote} x={64}>
               Win
             </text>
             <circle className={styles.loss} cx={98} cy={-3} r={3} />
-            <text className={graphs.plotNote} x={107}>
+            <text className={plotStyles.plotNote} x={107}>
               Loss
             </text>
             <circle className={styles.draw} cx={147} cy={-3} r={1.5} />
-            <text className={graphs.plotNote} x={156}>
+            <text className={plotStyles.plotNote} x={156}>
               Draw
             </text>
           </g>
@@ -369,7 +354,7 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
             <g key={key}>
               <PlotLogo href={href} x={x - logo / 2} y={top - COLUMN.gap - logo} size={logo} />
               <text
-                className={`${graphs.plotNote} ${styles.column}`}
+                className={`${plotStyles.plotNote} ${styles.column}`}
                 data-pointed={lit || undefined}
                 x={x}
                 y={top - nameBase}
@@ -401,7 +386,7 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
                   dimmed={dimmed(standing)}
                 />
                 <text
-                  className={graphs.plotValue}
+                  className={plotStyles.plotValue}
                   x={recordX}
                   y={y}
                   dy="0.34em"
@@ -497,7 +482,7 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
                 return (
                   <rect
                     key={duelKey(duel)}
-                    className={graphs.hit}
+                    className={plotStyles.hit}
                     {...area}
                     data-keeps-pick
                     onPointerEnter={(event) => {
@@ -673,7 +658,7 @@ function BoutScore({ shape, openLead }: { shape: BoutShape; openLead: string | u
           <g key={model.key}>
             <PlotLogo href={logo} x={right ? width - 14 : 0} y={9} />
             <text
-              className={graphs.rowName}
+              className={plotStyles.rowName}
               x={right ? width - 20 : 20}
               y={20}
               textLength={model.name.length > room ? nameWidth : undefined}
@@ -693,7 +678,7 @@ function BoutScore({ shape, openLead }: { shape: BoutShape; openLead: string | u
           </g>
         );
       })}
-      <text className={graphs.plotNote} x={width / 2} y={19} textAnchor="middle">
+      <text className={plotStyles.plotNote} x={width / 2} y={19} textAnchor="middle">
         –
       </text>
       {duel.leads.map(({ benchmark, points }, index) => {
@@ -726,14 +711,13 @@ function Bout({
   shape: BoutShape;
   /** The key of the benchmark whose card is open, whose row stays lit. */
   openLead: string | undefined;
-  onLead: HeaderTooltipHandler<string>;
-  onLeadEnd: HeaderTooltipEnd;
+  onLead: TooltipHandler<string>;
+  onLeadEnd: TooltipEnd;
 }) {
   const area = useRef<SVGRectElement>(null);
   const { left, top, width, height, spine, nameRoom, step, rise, tile, sides } = shape;
   // The card goes beside the whole duel, so it covers neither side's rows.
-  const ask: HeaderTooltipHandler<string> = (event, key) =>
-    onLead(event, key, area.current ?? undefined);
+  const ask: TooltipHandler<string> = (event, key) => onLead(event, key, area.current ?? undefined);
   return (
     <g>
       {/* The duel's whole area keeps the pick, so a click between its lines is not a click elsewhere. */}
@@ -757,13 +741,13 @@ function Bout({
                   height={step}
                 />
                 <DomainTile
-                  domain={topDomain(lead.benchmark)}
+                  domain={primaryDomain(lead.benchmark.key)!.domain}
                   x={chip}
                   y={centre - tile / 2}
                   size={tile}
                 />
                 <text
-                  className={graphs.axisLabel}
+                  className={plotStyles.axisLabel}
                   x={name}
                   y={centre - rise}
                   dy="0.34em"
@@ -775,12 +759,18 @@ function Bout({
                 >
                   {lead.benchmark.label}
                 </text>
-                <text className={graphs.plotValue} x={column} y={y} dy="0.34em" textAnchor={anchor}>
+                <text
+                  className={plotStyles.plotValue}
+                  x={column}
+                  y={y}
+                  dy="0.34em"
+                  textAnchor={anchor}
+                >
                   {result.toFixed(1)}
                 </text>
                 <StarMark cx={end} cy={y} color={color} />
                 <text
-                  className={graphs.plotValue}
+                  className={plotStyles.plotValue}
                   x={right ? end + LEAD.gap : end - LEAD.gap}
                   y={y}
                   dy="0.34em"
@@ -820,13 +810,6 @@ function BoutLines({ shape }: { shape: BoutShape }) {
       ))}
     </g>
   ));
-}
-
-// A benchmark labelled with several domains shows the one holding its largest share.
-function topDomain(benchmark: ChartBenchmark): BenchmarkDomain {
-  return (Object.entries(benchmark.shares) as [BenchmarkDomain, number][]).reduce((best, entry) =>
-    entry[1] > best[1] ? entry : best,
-  )[0];
 }
 
 // One decimal, as the leaderboard prints results and Compare their gaps.

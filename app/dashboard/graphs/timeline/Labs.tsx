@@ -6,25 +6,26 @@ import { scaleUtc } from "d3-scale";
 import { memo, useId, useMemo, useState } from "react";
 
 import { clamp } from "../../../../src/model-atlas/math-utils";
-import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
-import { Horizon } from "../plot/Horizon";
-import { type AxisGuide, starGuide, XAxisGuides } from "../plot/Interaction";
+import { axisTextsOverlap, XAxisTicks } from "../../plot/Axes";
 import {
-  axisTextsOverlap,
   CHART_WIDTH,
   horizonAcross,
   monoWidth,
   type PlotBounds,
   type ScreenPoint,
-  XAxisTicks,
-} from "../plot/Primitives";
-import { QUIET } from "../plot/RowChart";
-import { MUTED_STAR_GLOW } from "../plot/sky-renderer";
-import { SkyFigure, StarMarks } from "../plot/SkyFigure";
-import { useChartLayout } from "../use-chart-layout";
+} from "../../plot/geometry";
+import { Horizon } from "../../plot/Horizon";
+import { type AxisGuide, starGuide, XAxisGuides } from "../../plot/Interaction";
+import { QUIET } from "../../plot/RowChart";
+import { MUTED_STAR_GLOW } from "../../plot/sky-renderer";
+import { SkyFigure } from "../../plot/SkyFigure";
+import { StarMarks } from "../../plot/Stars";
+import { useChartLayout } from "../../plot/use-chart-layout";
+import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
 import { DATE_FORMAT, DAY_MS, type TimelinePoint } from "./chart-data";
 import { coverageFrontier, LAB_MINIMUM_MODELS, LEADING_LAB_COUNT, leadingLabs } from "./frontier";
 
+import plotStyles from "../../plot/plot.module.css";
 import graphs from "../graphs.module.css";
 import timeline from "./timeline.module.css";
 
@@ -287,7 +288,7 @@ function CatchUpPath({
   const peak = highlight ? 1 : Math.min(0.84, 0.32 + span / 120);
   const color = highlight ?? "var(--ink)";
   return (
-    <g className={graphs.dims} opacity={dimmed ? QUIET.mark : 1}>
+    <g className={plotStyles.dims} opacity={dimmed ? QUIET.mark : 1}>
       <linearGradient
         id={id}
         gradientUnits="userSpaceOnUse"
@@ -343,7 +344,7 @@ function RowWords({
       <foreignObject {...rect} overflow="visible">
         {/* Dimmed here and not on the group, whose opacity Safari does not carry to the logo. */}
         <div
-          className={`${timeline.annotation} ${graphs.dims}`}
+          className={`${timeline.annotation} ${plotStyles.dims}`}
           data-record={!lab || undefined}
           style={{ opacity: dimmed ? QUIET.text : 1 }}
         >
@@ -359,7 +360,7 @@ function RowWords({
         </div>
       </foreignObject>
       <rect
-        className={`${graphs.hit} ${timeline.focusRow}`}
+        className={`${plotStyles.hit} ${timeline.focusRow}`}
         {...rect}
         role="button"
         tabIndex={0}

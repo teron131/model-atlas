@@ -1,4 +1,4 @@
-/** Benchmark labels, display order, and tooltips derived once from the benchmark catalog, so graphs and tables name, order, and mark benchmarks alike. */
+/** Benchmark labels, display order, tooltips and weights as the reader sees them, derived once from the benchmark catalog, so graphs and tables name, order, and mark benchmarks alike. */
 
 import {
   BENCHMARK_DISPLAY_ORDER,
@@ -41,3 +41,20 @@ export const benchmarkTooltips: Readonly<Record<string, ModelAtlasColumnTooltip>
       ];
     }),
   );
+
+/** The two capability scores a benchmark's weight splits between. Each `key` also names its colour in globals.css, `--capability-KEY`. */
+export const CAPABILITIES = [
+  { key: "intelligence", name: "Intelligence" },
+  { key: "agentic", name: "Agentic" },
+] as const;
+
+export type Capability = (typeof CAPABILITIES)[number]["key"];
+
+export const capabilityNames = Object.fromEntries(
+  CAPABILITIES.map(({ key, name }) => [key, name]),
+) as Record<Capability, string>;
+
+/** A weight fraction as a percent to one decimal, trailing zeros dropped: 0.25 → "25%", 0.123 → "12.3%". */
+export function formatWeight(weight: number) {
+  return `${Number((weight * 100).toFixed(1))}%`;
+}

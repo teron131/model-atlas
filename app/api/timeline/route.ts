@@ -42,7 +42,7 @@ export async function GET(request: Request) {
     const cache = chartPayload == null ? responses : chartCache(chartPayload);
     let cached = cache.get(dataset);
     if (!cached) {
-      // Browser charts use the published estimates with rederived typical misses; fitting graphs stay on the server.
+      // The fit the positions came from stays on the server, which rederives the typical misses from it.
       const { scale: _scale, ...display } = dataset;
       // Chart representatives follow the leaderboard's listed configurations, read from the same published snapshot.
       const json = JSON.stringify(
@@ -75,7 +75,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Typical misses are rederived from the published scale as it is served, so a change to how they are checked reaches the chart without waiting for a refresh to republish the evidence; positions stay as published. */
+/** Typical misses are rederived from the published scale as it is served, so a change to how they are checked reaches the reader without waiting for a refresh to republish the evidence; positions stay as published. */
 function withTypicalMisses(
   display: Omit<HistoricalDataset, "scale">,
   dataset: HistoricalDataset,

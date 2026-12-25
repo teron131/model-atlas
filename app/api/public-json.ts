@@ -1,4 +1,4 @@
-/** Build the stats API's slices of the published snapshot, each serialized once with its validator, and the dashboard's own feed. */
+/** Build the public stats API's slices of the published snapshot, each serialized once with its validator, and serialize the dashboard's own feed the same way. */
 
 import { createHash } from "node:crypto";
 
@@ -10,7 +10,6 @@ import {
 } from "../../src/model-atlas/benchmarks/catalog";
 import type { BenchmarkGroup } from "../../src/model-atlas/benchmarks/factory";
 import { INDEX_REPRESENTED_BENCHMARK_MEDIAN } from "../../src/model-atlas/benchmarks/index-policy";
-import type { BenchmarkObservationEvidenceRow } from "../../src/model-atlas/benchmarks/observation";
 import { benchmarkValue } from "../../src/model-atlas/benchmarks/registry";
 import { readDisplayPayload } from "../../src/model-atlas/database/runtime-snapshot";
 import { applyResourceEvidenceRequirements } from "../../src/model-atlas/pipeline/scores/resource-metrics";
@@ -27,8 +26,8 @@ import {
   type ResourceRatioSummary,
 } from "../../src/model-atlas/stats/resource-ratios";
 import type { ModelAtlasModel, ModelAtlasPayload } from "../../src/model-atlas/stats/types";
-import { providerLogo } from "../dashboard/shared/provider-theme";
 import { matchesEtag, NO_STORE_HEADERS, SNAPSHOT_CACHE_HEADERS } from "./cache-headers";
+import { dashboardJsonPayload, dashboardModels } from "./dashboard/payload";
 
 const SCORE_SCHEMA = "model_atlas.score";
 const CORE_SCHEMA = "model_atlas.core";
@@ -58,15 +57,6 @@ const METHODOLOGY = [
   "A model's own slice keeps every effort, unranked.",
   "Full formulas, examples, and rationales are available at /methodology.",
 ].join(" ");
-
-const DASHBOARD_OBSERVATION_METADATA_KEYS = [
-  "observation_role",
-  "fusion_collapsed",
-  "cost",
-  "seconds_per_task",
-  "tokens_per_task",
-  "output_tokens_per_task",
-] as const;
 
 /** A part of the snapshot one request receives; every stats endpoint names one, so no response carries the whole snapshot except the dashboard's feed. */
 type PublicJsonSlice =
@@ -362,47 +352,10 @@ export function publicJsonPayload(
   }
 }
 
-/**
- * Keep complete model and benchmark evidence for immediate rendering without shipping ingestion diagnostics that no dashboard consumer reads.
- *
- * A model's logo is the URL of its provider's icon file where the app serves one, as the dashboard draws it, and the snapshot's embedded image otherwise.
- * The URL is absolute when `siteOrigin` is given, so a caller on another host can load it, and relative to the site without it.
- * Repeating one embedded image per model would make up most of the compressed response.
- */
-export function dashboardJsonPayload(
-  payload: ModelAtlasPayload,
-  siteOrigin = "",
-): ModelAtlasPayload {
-  const {
-    benchmark_observations: observations,
-    metadata: { source_health: _sourceHealth, ...metadata },
-    ...leaderboard
-  } = payload;
-  const dashboard = {
-    ...leaderboard,
-    metadata,
-    models: dashboardModels(leaderboard.models, siteOrigin),
-  };
-  if (observations == null) return dashboard;
-  return {
-    ...dashboard,
-    benchmark_observations: Object.fromEntries(
-      Object.entries(observations).map(([key, rows]) => [key, rows.map(dashboardObservation)]),
-    ),
-  };
-}
-
-function dashboardModels(models: readonly ModelAtlasModel[], siteOrigin: string) {
-  return models.map((model) => {
-    const iconPath = providerLogo(model.provider);
-    return iconPath ? { ...model, logo: `${siteOrigin}${iconPath}` } : model;
-  });
-}
-
 /** The score slice is the default public ranking surface and exposes the four relative scores. */
 export function scoreJsonPayload(
   payload: ModelAtlasPayload,
-  display: LeaderboardDisplay = "models",
+  display: LeaderboardDisplay,
 ): ScoreJsonPayload {
   const rows = rankRows(
     display === "models"
@@ -428,8 +381,8 @@ export function scoreJsonPayload(
 /** The core slice is the compact table contract: stable scalar columns without dashboard-only decoration. */
 export function coreJsonPayload(
   payload: ModelAtlasPayload,
-  display: LeaderboardDisplay = "models",
-  displayModels = payload.models,
+  display: LeaderboardDisplay,
+  displayModels: readonly ModelAtlasModel[],
 ): CoreJsonPayload {
   const rows = rankRows(
     modelsForVariantDisplay(displayModels, display === "variants", payload.benchmark_observations),
@@ -537,7 +490,7 @@ export function leaderboardDisplay(request: Request): LeaderboardDisplay {
  * Elsewhere it is the address the server itself reports for the request, which a local server gives as `localhost`.
  * Forwarding headers are never read: a client can set them, and this response is cached for other callers.
  */
-function siteOrigin(request: Request): string {
+export function siteOrigin(request: Request): string {
   const productionHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   return productionHost ? `https://${productionHost}` : new URL(request.url).origin;
 }
@@ -569,35 +522,6 @@ function portfolioBenchmarks(
     const entry = portfolio[key];
     return entry == null ? [] : [{ key, class: entry.group }];
   });
-}
-
-/** Combined rows arrive as whole crosswalk rows, so only the evidence fields the row type declares are published. */
-function dashboardObservation(
-  row: BenchmarkObservationEvidenceRow,
-): BenchmarkObservationEvidenceRow {
-  const evidence = {
-    model_id: row.model_id,
-    model: row.model,
-    base_model: row.base_model,
-    reasoning_effort: row.reasoning_effort,
-    canonical_value: row.canonical_value,
-    cost: row.cost,
-    tokens_per_task: row.tokens_per_task,
-    observed_at: row.observed_at,
-    task_run_count: row.task_run_count,
-    total_cost_usd: row.total_cost_usd,
-    total_tokens: row.total_tokens,
-  };
-  const { metadata } = row;
-  if (metadata == null) return evidence;
-  return {
-    ...evidence,
-    metadata: Object.fromEntries(
-      DASHBOARD_OBSERVATION_METADATA_KEYS.filter((field) => Object.hasOwn(metadata, field)).map(
-        (field) => [field, metadata[field]!],
-      ),
-    ),
-  };
 }
 
 function rankRows(models: ModelAtlasModel[]): LeaderboardRow[] {

@@ -38,7 +38,7 @@ const benchmarkWidth = 460;
 const openDelayMs = { beside: 320, under: 800 };
 // A card stays live this long after its header loses the pointer, enough for the pointer to cross the gap into it.
 const leaveGraceMs = 100;
-// The `.leaving` fade in globals.css.
+// The `.leaving` fade in tooltip.css.
 const fadeOutMs = 400;
 
 /** A header's card goes under it, and a list row's beside the list, so moving on to the next header or row never crosses the card. */
@@ -53,20 +53,17 @@ type Placement = { left: number; top: number; maxHeight: number | undefined };
 type Phase = "visible" | "leaving";
 
 /** `list` is the list a row belongs to, which a card set beside takes its left and right from. */
-export type HeaderTooltipHandler<TKey extends string = string> = (
+export type TooltipHandler<TKey extends string = string> = (
   event: MouseEvent<Element> | FocusEvent<Element>,
   key: TKey,
   list?: Element,
 ) => void;
 
 /** A header passes its event as the pointer or focus leaves it; a scroll ends whichever card is showing, so it passes none. */
-export type HeaderTooltipEnd = (event?: MouseEvent<Element> | FocusEvent<Element>) => void;
+export type TooltipEnd = (event?: MouseEvent<Element> | FocusEvent<Element>) => void;
 
 /** Times a header's card: it opens once the pointer rests on its header, at once for keyboard focus, a click, a touch screen's tap, or while another card is showing, and on leaving stays live briefly so the pointer can move into it before it fades. A finger never leaves a card as a pointer does, so its next press outside closes it. */
-export function useColumnTooltip<TKey extends string>(
-  hasTooltip: (key: TKey) => boolean,
-  side: CardSide = "under",
-) {
+function useColumnTooltip<TKey extends string>(hasTooltip: (key: TKey) => boolean, side: CardSide) {
   const [tooltip, setTooltip] = useState<{ key: TKey; anchor: CardAnchor; phase: Phase } | null>(
     null,
   );
@@ -81,7 +78,7 @@ export function useColumnTooltip<TKey extends string>(
   }, [tooltip]);
   useEffect(() => () => cancel(timer), []);
 
-  const show = useCallback<HeaderTooltipHandler<TKey>>(
+  const show = useCallback<TooltipHandler<TKey>>(
     (event, key, list) => {
       const header = event.currentTarget;
       const isFocus = event.type === "focus";
@@ -102,7 +99,7 @@ export function useColumnTooltip<TKey extends string>(
     [hasTooltip, side],
   );
 
-  const end = useCallback<HeaderTooltipEnd>((event) => {
+  const end = useCallback<TooltipEnd>((event) => {
     // A press moves the focus after the pointer: into a card from its own header, or to the next header from the last one, whose card has already given way. Neither may close the card in use.
     if (held.current || (event != null && event.currentTarget !== asked.current)) return;
     if (!showing.current) {
@@ -145,14 +142,30 @@ export function useColumnTooltip<TKey extends string>(
   return { tooltip, show, end, hold, release, close };
 }
 
+/** The cards of a view's headers: `card` is the one showing, for the view to render, and a header `hasCard` turns away never opens one. */
+export function useHeaderCards<TKey extends string>(
+  content: (key: TKey) => DashboardColumnTooltip | undefined,
+  hasCard: (key: TKey) => boolean = everyKey,
+) {
+  return useCards(content, hasCard, "under");
+}
+
 /**
- * `show` takes the list as its third argument to place the floating card beside it.
+ * The cards of a list's rows, as `useHeaderCards` for headers: `show` takes the list as its third argument to place the card beside it.
  * Compact sheets render the same content inline and use the same open key for Escape and row highlighting.
  */
 export function useRowCards<TKey extends string>(
   content: (key: TKey) => DashboardColumnTooltip | undefined,
 ) {
-  const { tooltip, show, end, hold, release, close } = useColumnTooltip<TKey>(everyRow, "beside");
+  return useCards(content, everyKey, "beside");
+}
+
+function useCards<TKey extends string>(
+  content: (key: TKey) => DashboardColumnTooltip | undefined,
+  hasCard: (key: TKey) => boolean,
+  side: CardSide,
+) {
+  const { tooltip, show, end, hold, release, close } = useColumnTooltip<TKey>(hasCard, side);
   const open = tooltip?.key;
   const shown = useMemo(() => (open == null ? undefined : content(open)), [content, open]);
   const card =
@@ -168,7 +181,7 @@ export function useRowCards<TKey extends string>(
   return { open, show, end, close, card, content: shown };
 }
 
-export function ColumnTooltip({
+function ColumnTooltip({
   content,
   anchor,
   phase,
@@ -194,8 +207,7 @@ export function ColumnTooltip({
     () => (content.graph == null ? null : layoutInequalityGraph(content.graph)),
     [content.graph],
   );
-  const availableWidth =
-    typeof window === "undefined" ? tooltipMaxWidth : window.innerWidth - viewportMargin * 2;
+  const availableWidth = window.innerWidth - viewportMargin * 2;
   const tooltipWidth = Math.min(
     Math.max(
       tooltipMaxWidth,
@@ -363,7 +375,7 @@ function cancel(timer: RefObject<number | null>) {
 }
 
 // A row whose key has no card resolves to none in `content`, so every row may ask.
-function everyRow(): boolean {
+function everyKey(): boolean {
   return true;
 }
 

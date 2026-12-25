@@ -63,3 +63,13 @@ function prefixBareFableModelName(match: string, offset: number, name: string) {
   const previousToken = name.slice(Math.max(0, offset - "Claude ".length), offset);
   return previousToken === "Claude " ? match : `Claude ${match}`;
 }
+
+/** A model's name in a link, its published id without the lab, which no two labs' models share: "google/gemini-3.7-flash" → "gemini-3.7-flash". */
+export function modelLinkId(id: string): string {
+  return id.slice(id.indexOf("/") + 1);
+}
+
+/** A model as a link names it: by its link id, or by name for a model without an id. */
+export function modelLinkName(model: { id: string | null; name: string | null }): string | null {
+  return model.id == null ? model.name : modelLinkId(model.id);
+}

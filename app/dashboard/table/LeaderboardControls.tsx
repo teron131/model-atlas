@@ -12,7 +12,7 @@ import {
   SuggestionField,
   type SuggestionListProps,
   SuggestionOption,
-  useModelSuggestions,
+  useSuggestions,
 } from "../shared/ModelSuggestions";
 import { useDismissibleDetails } from "../shared/use-dismissible-details";
 import {
@@ -55,11 +55,11 @@ export function LeaderboardControls({
     () => tableSearchSuggestions(query).slice(0, MAX_SUGGESTIONS),
     [query],
   );
-  const suggestion = useModelSuggestions(SUGGESTIONS_ID, suggestions, (item) =>
+  const suggestion = useSuggestions(SUGGESTIONS_ID, suggestions, (item) =>
     onQueryChange(withSuggestion(query, item.name)),
   );
   const picker = useRef<HTMLDetailsElement>(null);
-  useDismissibleDetails(picker);
+  const closePicker = useDismissibleDetails(picker);
   const compact = useMediaQuery("(max-width: 640px)");
   const selection = TABLE_COLUMN_PRESETS.find((option) => !isColumnSearch && option.key === preset);
   const columnLabel = selection?.label ?? "Custom columns";
@@ -125,9 +125,7 @@ export function LeaderboardControls({
                 key={option.key}
                 aria-pressed={selection === option}
                 onClick={() => {
-                  const root = picker.current!;
-                  root.open = false;
-                  root.querySelector("summary")?.focus();
+                  closePicker();
                   onPresetChange(option.key);
                 }}
               >

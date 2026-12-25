@@ -2,16 +2,12 @@
 
 import { useEffect, useState } from "react";
 
-import { modelsForVariantDisplay } from "../../src/model-atlas/stats/model-variants";
-import type { ModelAtlasModel } from "../../src/model-atlas/stats/types";
-import { modelCount } from "./shared/model-display";
+import type { CostFilter, GlobalModelFilters } from "./shared/model-filters";
 import {
-  type CostFilter,
-  filterByEfforts,
-  filterByGlobalModelFilters,
-  type GlobalModelFilters,
-} from "./shared/model-filters";
-import { globalModelFilterParams, readGlobalModelFilters } from "./url-state";
+  GLOBAL_MODEL_FILTER_KEYS,
+  globalModelFilterParams,
+  readGlobalModelFilters,
+} from "./url-state";
 
 type ModelProfile = { id: string; name: string; filters: GlobalModelFilters };
 export const MODEL_PROFILES_STORAGE_KEY = "model-atlas:model-profiles";
@@ -120,22 +116,6 @@ export function useModelProfiles(filters: GlobalModelFilters, matchedCount: numb
   };
 }
 
-/** Count visible canonical families matching the full global configuration, including variants that lack plot coordinates. */
-export function matchingProfileModelCount(
-  models: ModelAtlasModel[],
-  filters: GlobalModelFilters,
-  fetchedAt: number | null,
-): number {
-  return modelCount(
-    filterByGlobalModelFilters(
-      filterByEfforts(modelsForVariantDisplay(models, true), (model) => model, filters.efforts),
-      (model) => model,
-      filters,
-      fetchedAt,
-    ),
-  );
-}
-
 /** Read validated browser data without deleting unrelated settings or silently discarding malformed profiles. */
 export function readModelProfiles(storage: Pick<Storage, "getItem">): ModelProfile[] {
   const stored = storage.getItem(MODEL_PROFILES_STORAGE_KEY);
@@ -219,18 +199,13 @@ export function removeModelProfile(
 
 /** Provider and effort order carry no selection meaning, so equivalent filters remain unmodified after URL normalization. */
 export function sameProfileFilters(left: GlobalModelFilters, right: GlobalModelFilters): boolean {
-  return (
-    left.q === right.q &&
-    sameChoices(left.provider, right.provider) &&
-    left["max-cost"] === right["max-cost"] &&
-    left.rank === right.rank &&
-    left.days === right.days &&
-    (Array.isArray(left.efforts) && Array.isArray(right.efforts)
-      ? sameChoices(left.efforts, right.efforts)
-      : left.efforts === right.efforts)
-  );
+  return GLOBAL_MODEL_FILTER_KEYS.every((key) => sameFilter(left[key], right[key]));
 }
 
-function sameChoices(left: readonly string[], right: readonly string[]): boolean {
+function sameFilter(
+  left: GlobalModelFilters[keyof GlobalModelFilters],
+  right: GlobalModelFilters[keyof GlobalModelFilters],
+): boolean {
+  if (!Array.isArray(left) || !Array.isArray(right)) return left === right;
   return left.length === right.length && left.every((choice) => right.includes(choice));
 }

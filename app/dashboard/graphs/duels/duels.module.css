@@ -1,6 +1,6 @@
 /* Duels' own marks; frames, controls, readouts, stars, and shared marks come from the dashboard's chart styles. */
 
-/* Trace the opponent's column down to the selected cell. */
+/* The opponent's whole column lights, but for the open bout's row. */
 .opponent {
   fill: var(--hover);
 }

@@ -52,13 +52,18 @@ export function isBenchmarkDomain(value: string): value is BenchmarkDomain {
   return BENCHMARK_DOMAINS.some(({ key }) => key === value);
 }
 
-/** A benchmark's domain shares heaviest first, a tie keeping the catalog's domain order, so the first is its primary domain; empty for an index, which mixes every domain. */
+/** A benchmark's domain shares heaviest first, a tie keeping the catalog's domain order; empty for an index, which mixes every domain. */
 export function domainShares(key: string): DomainShare[] {
   const shares = benchmarkDomainShares(key) ?? {};
   return BENCHMARK_DOMAINS.flatMap(({ key: domain, name }) => {
     const share = shares[domain];
     return share == null ? [] : [{ domain, name, share }];
   }).sort((a, b) => b.share - a.share);
+}
+
+/** The domain a benchmark is marked by, its heaviest; none for an index. */
+export function primaryDomain(key: string): DomainShare | undefined {
+  return domainShares(key)[0];
 }
 
 /** A label's icon on a small tile of its colour, as the legend marks a block and a card's title its label. `name` is given where no text beside the chip names its label: it becomes the chip's hover title and spoken name. */

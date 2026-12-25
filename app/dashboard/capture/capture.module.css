@@ -13,7 +13,6 @@
   pointer-events: none;
 }
 
-/* The image takes the shared export width from its stage. */
 .leaderboard {
   position: relative;
   overflow: hidden;

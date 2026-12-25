@@ -5,12 +5,12 @@ import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { modelLinkId } from "../app/dashboard/shared/model-display";
 import {
   dashboardHistoryEntry,
   type DashboardState,
   dashboardUrl,
   type DashboardUrlPatch,
-  modelLinkId,
   patchDashboardState,
   readDashboardUrl,
   readUrlValue,

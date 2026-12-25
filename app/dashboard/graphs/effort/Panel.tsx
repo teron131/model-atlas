@@ -8,34 +8,9 @@ import { memo, useMemo, useState } from "react";
 
 import { clamp01 } from "../../../../src/model-atlas/math-utils";
 import { strongestVariant } from "../../../../src/model-atlas/stats/model-variants";
-import { formatRatioTick, formatResourceRatio } from "../../../shared/resource-ratio-display";
-import { UNSPECIFIED_EFFORT } from "../../shared/model-filters";
-import { mix, REORDER_MS, useGlide } from "../../shared/motion";
-import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
-import type { DashboardUrlState } from "../../url-state";
-import { useUrlState } from "../../use-url-state";
-import {
-  type ChartData,
-  type ChartVariant,
-  findDocuments,
-  findId,
-  findSuggestion,
-  NOTHING_FOUND,
-  topAndFound,
-} from "../chart-data";
-import {
-  ChartFind,
-  chartFindMatches,
-  foundModelsPhrase,
-  lastLocated,
-  useChartFind,
-} from "../ChartFind";
-import { InstrumentReadout, type ReadoutFigure } from "../ChartReadout";
-import { FigureRegion } from "../FigureRegion";
-import { formatTooltipScore } from "../format";
-import { GraphToggle } from "../GraphToggle";
-import { starGuide, usePick, XAxisGuides } from "../plot/Interaction";
-import { CHART_WIDTH, monoWidth, plotBoundsFor, XAxisTicks } from "../plot/Primitives";
+import { XAxisTicks } from "../../plot/Axes";
+import { CHART_WIDTH, monoWidth, plotBoundsFor } from "../../plot/geometry";
+import { starGuide, usePick, XAxisGuides } from "../../plot/Interaction";
 import {
   BAR_STAR_SCALE,
   clippedName,
@@ -44,12 +19,39 @@ import {
   rowNameBox,
   ROWS_ABOVE_HORIZON,
   Trail,
-} from "../plot/RowChart";
-import { MUTED_STAR_GLOW } from "../plot/sky-renderer";
-import { type FigureStar, SkyFigure, StarMarks } from "../plot/SkyFigure";
-import { useChartLayout } from "../use-chart-layout";
+} from "../../plot/RowChart";
+import { MUTED_STAR_GLOW } from "../../plot/sky-renderer";
+import { SkyFigure } from "../../plot/SkyFigure";
+import { type FigureStar, StarMarks } from "../../plot/Stars";
+import { useChartLayout } from "../../plot/use-chart-layout";
+import { formatScore } from "../../shared/format";
+import { UNSPECIFIED_EFFORT } from "../../shared/model-filters";
+import { mix, REORDER_MS, useGlide } from "../../shared/motion";
+import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
+import { formatRatioTick, formatResourceRatio } from "../../shared/resource-ratio";
+import type { DashboardUrlState } from "../../url-state";
+import { useUrlState } from "../../use-url-state";
+import {
+  type ChartData,
+  type ChartRow,
+  type ChartVariant,
+  FINDABLE_ROWS,
+  findDocuments,
+  topAndFound,
+} from "../chart-data";
+import {
+  ChartFind,
+  type FindableModels,
+  foundModelsPhrase,
+  lastLocated,
+  NOTHING_FOUND,
+  useChartFind,
+} from "../ChartFind";
+import { InstrumentReadout, type ReadoutFigure } from "../ChartReadout";
+import { ChartToggle } from "../ChartToggle";
+import { FigureRegion } from "../FigureRegion";
 
-import graphs from "../graphs.module.css";
+import plotStyles from "../../plot/plot.module.css";
 
 // Each measure under its link's name, `/effort?measure=time`, named as the leaderboard's column and, in the readout, as a word; a score reads 0–100 and a ratio is a multiple of the benchmark medians.
 type Metric = {
@@ -112,20 +114,21 @@ const TICK_ROOM = 32;
 // A ratio of 1× is the benchmark median the leaderboard's ratios measure from, where Pareto draws its dashed guide too.
 const MEDIAN_RATIO = 1;
 
+// The chart groups a model's efforts by the row's family, so a match lights the whole group.
+const FINDABLE_FAMILIES: FindableModels<ChartRow> = {
+  ...FINDABLE_ROWS,
+  matchKey: (row) => row.family,
+};
+
 export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData }) {
   const [measure, setMeasure] = useUrlState("effort-measure");
   const documents = useMemo(() => findDocuments(data.rows), [data.rows]);
-  const [find, setFind] = useChartFind("effort-find", documents, findSuggestion, findId);
-  // The find field locates leaderboard rows; the chart groups a model's efforts by the row's family.
+  const find = useChartFind("effort-find", documents, FINDABLE_FAMILIES);
   const familyByRow = useMemo(
     () => new Map(data.rows.map((row) => [row.key, row.family])),
     [data.rows],
   );
   const found = new Set([...find.located.keys()].map((key) => familyByRow.get(key)));
-  const matches = useMemo(
-    () => chartFindMatches(find, documents, findSuggestion, (row) => row.family),
-    [find, documents],
-  );
   const metric = METRICS.find((each) => each.key === measure)!;
   const [hovered, setHovered] = useState<string | null>(null);
   const [picked, setPicked] = usePick<string>();
@@ -224,7 +227,7 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
   const resting = groups.find((each) => each.id === restingId) ?? groups[0];
   // Other efforts of the pointed model stay readable so the change in cost or capability can be compared in place.
   const dimmed = (id: string) =>
-    pointed == null ? matches != null && !matches.has(id) : pointed.variant.family !== id;
+    pointed == null ? find.matches != null && !find.matches.has(id) : pointed.variant.family !== id;
   const light = (bar: Bar) =>
     dimmed(bar.variant.family) ? MUTED_STAR_GLOW : pointed == null || bar === pointed ? 1 : 0.62;
   const stars: FigureStar[] = groups.flatMap(({ bars: modelBars }) =>
@@ -256,20 +259,13 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
       capture={{ title: "Reasoning effort", fileName: "model-atlas-effort" }}
       top={
         <>
-          <GraphToggle
+          <ChartToggle
             legend="Measure"
             options={[...METRICS]}
             selectedKey={measure}
             onSelect={setMeasure}
           />
-          <ChartFind
-            label="Bring models into the Effort chart"
-            find={find}
-            documents={documents}
-            describe={findSuggestion}
-            onChange={setFind}
-            nothingFound={() => NOTHING_FOUND}
-          />
+          <ChartFind label="Bring models into the Effort chart" find={find} />
         </>
       }
       caption={
@@ -311,14 +307,14 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
               median ? (
                 <line
                   key={tick}
-                  className={graphs.medianAxis}
+                  className={plotStyles.medianAxis}
                   {...rule(scale(tick))}
                   strokeDasharray="3 4"
                 />
               ) : null,
             )}
             {stars.map(({ key, x, y, color, glow }) => (
-              <g key={key} className={graphs.dims} opacity={glow}>
+              <g key={key} className={plotStyles.dims} opacity={glow}>
                 <Trail from={bounds.left} to={x} y={y} color={color} />
               </g>
             ))}
@@ -327,7 +323,7 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
       >
         {families.length === 0 ? (
           <text
-            className={graphs.axisLabel}
+            className={plotStyles.axisLabel}
             x={(bounds.left + bounds.right) / 2}
             y={(bounds.top + bounds.bottom) / 2}
             textAnchor="middle"
@@ -350,7 +346,7 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
           median ? (
             <text
               key={tick}
-              className={graphs.medianLabel}
+              className={plotStyles.medianLabel}
               x={scale(tick)}
               y={bounds.top - 6}
               textAnchor="middle"
@@ -365,7 +361,7 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
             {modelBars.map((bar) => (
               <text
                 key={bar.variant.key}
-                className={`${graphs.plotNote} ${graphs.dims}`}
+                className={`${plotStyles.plotNote} ${plotStyles.dims}`}
                 data-pointed={bar === pointed || undefined}
                 x={bounds.left - EFFORT_GAP}
                 y={bar.y}
@@ -376,7 +372,7 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
                 {effortLabel(bar.variant.effort)}
               </text>
             ))}
-            <g className={graphs.partedText}>
+            <g className={plotStyles.partedText}>
               <RowLabel
                 y={label}
                 name={shownName(model.name)}
@@ -394,13 +390,13 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
           />
         )}
         {/* A paper outline parts each value from the guides behind it. */}
-        <g className={graphs.partedText}>
+        <g className={plotStyles.partedText}>
           {groups.map(({ id, landed, bars: modelBars }) => (
             <g key={id} opacity={landed}>
               {modelBars.map((bar) => (
                 <text
                   key={bar.variant.key}
-                  className={`${graphs.plotValue} ${graphs.dims}`}
+                  className={`${plotStyles.plotValue} ${plotStyles.dims}`}
                   x={bar.end + VALUE_GAP}
                   y={bar.y}
                   dy="0.35em"
@@ -517,7 +513,7 @@ function spanReadout(family: readonly ChartVariant[], metric: Metric) {
 }
 
 function formatValue(metric: Metric, value: number): string {
-  return metric.kind === "ratio" ? formatResourceRatio(value) : formatTooltipScore(value);
+  return metric.kind === "ratio" ? formatResourceRatio(value) : formatScore(value);
 }
 
 // An effort's name at the left of its row, capitalized, `xhigh` as `Xhigh`; an unspecified effort carries none.

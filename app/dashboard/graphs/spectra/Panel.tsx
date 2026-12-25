@@ -3,35 +3,44 @@
 /** Spectra places every model by its standing in each domain, names each podium, and traces the readout model or the models located together across the sky. */
 
 import { group } from "d3-array";
-import { memo, type MouseEvent, type RefObject, useLayoutEffect, useMemo, useState } from "react";
+import {
+  memo,
+  type MouseEvent,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
 
+import { clamp } from "../../../../src/model-atlas/math-utils";
 import { domainShares } from "../../../shared/DomainShares";
+import { CHART_WIDTH } from "../../plot/geometry";
+import { nearestPoint, pointerPosition, usePick } from "../../plot/Interaction";
+import { balancedNameLines, clippedName, DomainTile, PlotLogo } from "../../plot/RowChart";
+import { MUTED_STAR_GLOW } from "../../plot/sky-renderer";
+import { SkyFigure } from "../../plot/SkyFigure";
+import { type FigureStar, StarMarks } from "../../plot/Stars";
+import { useChartLayout } from "../../plot/use-chart-layout";
+import { formatOrdinal } from "../../shared/format";
 import { FOLLOW_MS, mix, useGlide } from "../../shared/motion";
 import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
 import { hashUnit } from "../../shared/sky-light";
-import { ColumnTooltip, useColumnTooltip } from "../../table/ColumnTooltip";
-import { formatOrdinal } from "../../table/format";
-import { type ColumnWeightGroup, type DashboardColumnTooltip } from "../../table/tooltips";
+import { useHeaderCards } from "../../table/ColumnTooltip";
+import type { ColumnWeightGroup, DashboardColumnTooltip } from "../../table/tooltips";
 import {
   type ChartBenchmark,
   type ChartData,
   type ChartDomain,
   type ChartRow,
+  FINDABLE_ROWS,
   findDocuments,
-  findId,
-  findSuggestion,
-  NOTHING_FOUND,
 } from "../chart-data";
-import { ChartFind, chartFindMatches, lastLocated, useChartFind } from "../ChartFind";
+import { ChartFind, lastLocated, NOTHING_FOUND, useChartFind } from "../ChartFind";
 import { InstrumentReadout, type ReadoutFigure } from "../ChartReadout";
 import { FigureRegion } from "../FigureRegion";
-import { nearestPoint, pointerPosition, usePick } from "../plot/Interaction";
-import { CHART_WIDTH } from "../plot/Primitives";
-import { balancedNameLines, clippedName, DomainTile, PlotLogo } from "../plot/RowChart";
-import { MUTED_STAR_GLOW } from "../plot/sky-renderer";
-import { type FigureStar, SkyFigure, StarMarks } from "../plot/SkyFigure";
-import { useChartLayout } from "../use-chart-layout";
 
+import plotStyles from "../../plot/plot.module.css";
 import graphs from "../graphs.module.css";
 import styles from "./spectra.module.css";
 
@@ -90,15 +99,21 @@ const FIELD_RADIUS = 2.2;
 const SKY_TOP = 26;
 // A model reporting under half of a domain's weight still has its star there, at this share of a ranked star's light, since its standing rests on part of the domain.
 const UNRANKED_LIGHT = 0.45;
-const everyDomainHasCard = () => true;
 
 export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartData }) {
   const [hovered, setHovered] = useState<Pointed | null>(null);
   // A clicked star or name holds its model.
   const [picked, setPicked] = usePick<Pointed>();
-  const card = useColumnTooltip<string>(everyDomainHasCard);
   const layout = useChartLayout(CHART_WIDTH);
   const domains = useMemo(() => domainStandings(data), [data]);
+  const describeDomain = useCallback(
+    (key: string) => {
+      const domain = domains.find((candidate) => candidate.key === key);
+      return domain == null ? undefined : domainCard(domain);
+    },
+    [domains],
+  );
+  const cards = useHeaderCards(describeDomain);
   const active = hovered ?? picked;
   const pointedDomain = domains.find(
     (domain) => domain.key === active?.domain && domain.byRow.has(active.row),
@@ -109,11 +124,8 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
       findDocuments(data.rows.filter((row) => domains.some((domain) => domain.byRow.has(row.key)))),
     [data.rows, domains],
   );
-  const [find, setFind] = useChartFind("spectra-find", documents, findSuggestion, findId);
-  const matches = useMemo(
-    () => chartFindMatches(find, documents, findSuggestion, (row) => row.key),
-    [find, documents],
-  );
+  const find = useChartFind("spectra-find", documents, FINDABLE_ROWS);
+  const { matches } = find;
   const width = Math.max(layout.width, LEFT + domains.length * MIN_COLUMN);
   const column = (width - LEFT) / domains.length;
   const nameRoom = column - 2 * INSET;
@@ -190,8 +202,6 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
     return mark == null ? null : { row: mark.standing.row.key, domain: mark.domain.key };
   };
 
-  const carded = domains.find((domain) => domain.key === card.tooltip?.key);
-
   if (data.rows.length === 0)
     return (
       <FigureRegion id="leaderboard" capture={CAPTURE}>
@@ -214,14 +224,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                 {...modelReadout(domains, tracedRow, pointedDomain ?? null)}
               />
             )}
-            <ChartFind
-              label="Locate models on Spectra"
-              find={find}
-              documents={documents}
-              describe={findSuggestion}
-              onChange={setFind}
-              nothingFound={() => NOTHING_FOUND}
-            />
+            <ChartFind label="Locate models on Spectra" find={find} />
           </>
         }
       >
@@ -245,14 +248,14 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                   Benchmarks
                 </text>
                 {PODIUM.map(({ label }, index) => (
-                  <text key={label} className={graphs.plotNote} x={0} y={placeTop(index) + 12}>
+                  <text key={label} className={plotStyles.plotNote} x={0} y={placeTop(index) + 12}>
                     {label}
                   </text>
                 ))}
-                <text className={graphs.plotNote} x={0} y={plotTop + SKY_TOP + 3}>
+                <text className={plotStyles.plotNote} x={0} y={plotTop + SKY_TOP + 3}>
                   Best
                 </text>
-                <text className={graphs.plotNote} x={0} y={plotBottom + 18}>
+                <text className={plotStyles.plotNote} x={0} y={plotBottom + 18}>
                   Lowest
                 </text>
               </>
@@ -271,7 +274,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
           label={`Every model's standing in each of ${domains.length} domains, with each domain's three best named`}
           onLeave={() => setHovered(null)}
         >
-          <line className={graphs.rowRule} x1={LEFT} x2={width} y1={plotBottom} y2={plotBottom} />
+          <line className={styles.rowRule} x1={LEFT} x2={width} y1={plotBottom} y2={plotBottom} />
           {domains.map((domain, index) => {
             const left = LEFT + index * column;
             return (
@@ -292,10 +295,10 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                   height={HEAD.height}
                   tabIndex={0}
                   aria-label={`${domain.name} benchmarks`}
-                  onMouseEnter={(event) => card.show(event, domain.key)}
-                  onFocus={(event) => card.show(event, domain.key)}
-                  onMouseLeave={card.end}
-                  onBlur={card.end}
+                  onMouseEnter={(event) => cards.show(event, domain.key)}
+                  onFocus={(event) => cards.show(event, domain.key)}
+                  onMouseLeave={cards.end}
+                  onBlur={cards.end}
                 />
                 {domain.ranked.slice(0, PODIUM.length).map((standing, place) => {
                   const [first, second] = balancedNameLines(standing.row.name, 9);
@@ -307,7 +310,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                     <g
                       key={standing.row.key}
                       opacity={dimmed ? 0.4 : 1}
-                      className={`${styles.place} ${graphs.dims}`}
+                      className={`${styles.place} ${plotStyles.dims}`}
                       data-traced={traced.has(standing.row.key) || undefined}
                       data-keeps-pick
                       data-pans
@@ -344,7 +347,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                         {Math.round(standing.score * 100)}
                       </text>
                       <rect
-                        className={graphs.hit}
+                        className={plotStyles.hit}
                         x={left + 2}
                         y={top}
                         width={column - 4}
@@ -375,7 +378,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
               <text
                 key={key}
                 className={styles.score}
-                x={Math.max(left + 15, Math.min(left + column - 15, x))}
+                x={clamp(x, left + 15, left + column - 15)}
                 y={below ? Math.min(y + 20, plotBottom - 3) : y - 13}
                 textAnchor="middle"
               >
@@ -385,7 +388,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
             );
           })}
           <rect
-            className={graphs.hit}
+            className={plotStyles.hit}
             data-pans
             data-keeps-pick
             x={LEFT}
@@ -410,15 +413,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
           </p>
         ) : null}
       </FigureRegion>
-      {card.tooltip == null || carded == null ? null : (
-        <ColumnTooltip
-          content={domainCard(carded)}
-          anchor={card.tooltip.anchor}
-          phase={card.tooltip.phase}
-          onMouseEnter={card.hold}
-          onMouseLeave={card.release}
-        />
-      )}
+      {cards.card}
     </>
   );
 });
@@ -446,7 +441,7 @@ function DomainOverview({
     return () => node.removeEventListener("scroll", sync);
   }, [scroller]);
   const full = column * domains.length;
-  const left = Math.max(0, Math.min(full - width, offset));
+  const left = clamp(offset, 0, full - width);
   const scale = width / full;
   const windowStyle = {
     width,

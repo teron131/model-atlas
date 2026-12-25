@@ -1,13 +1,12 @@
 "use client";
 
-/** Shared provider marks keep table icon sizing and failed-image fallback consistent. */
+/** The provider mark beside a model's name in a table row or the sheet, which keeps its slot when there is no image or it fails to load. */
 
 import { useState } from "react";
 
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
 import { modelLogo } from "./model-display";
 
-/** Reserve the icon slot when a provider image is missing or fails to load. */
 export function ProviderLogo({ model }: { model: ModelAtlasModel }) {
   const [hidden, setHidden] = useState(false);
   const logoSrc = modelLogo(model);

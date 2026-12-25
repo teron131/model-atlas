@@ -1,8 +1,8 @@
 /** Render author-selected score labels with shared icons, inheriting surrounding Markdown emphasis and link decoration. */
 
-import { type ComponentType, type ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 
-import { SCORE_ICONS } from "../shared/DashboardMarks";
+import { SCORE_ICONS } from "../shared/ScoreIcons";
 import { scoreMarkers, type ScoreName } from "./score-markers";
 
 import styles from "./methodology.module.css";

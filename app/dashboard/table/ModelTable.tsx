@@ -23,7 +23,7 @@ import {
 } from "./column-registry";
 import type { SearchedLabel } from "./column-views";
 import { scoreMetricColumns, staticSortableColumns } from "./Columns";
-import { canHover, type HeaderTooltipEnd, type HeaderTooltipHandler } from "./ColumnTooltip";
+import { canHover, type TooltipEnd, type TooltipHandler } from "./ColumnTooltip";
 import { type TableRow } from "./leaderboard-rows";
 import { LeaderboardEdge } from "./LeaderboardEdge";
 import { EmptyStateRow, type KeptForComparison, ModelRow } from "./Rows";
@@ -36,8 +36,8 @@ const TABLE_SCROLL_REGION_ID = "model-table-scroll-region";
 type SortControls = {
   sortState: SortState;
   onSort: (key: SortKey) => void;
-  onTooltip: HeaderTooltipHandler<TableColumnKey>;
-  onTooltipEnd: HeaderTooltipEnd;
+  onTooltip: TooltipHandler<TableColumnKey>;
+  onTooltipEnd: TooltipEnd;
 };
 
 type ModelTableProps = SortControls & {

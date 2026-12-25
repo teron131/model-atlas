@@ -14,40 +14,33 @@ import {
   useState,
 } from "react";
 
-import { clamp01, easeOut } from "../../../../src/model-atlas/math-utils";
+import { clamp, clamp01, easeOut } from "../../../../src/model-atlas/math-utils";
 import type { ModelAtlasModel } from "../../../../src/model-atlas/stats/types";
 import { positionCatalogId } from "../../../../src/model-atlas/timeline/schemas";
 import { openModelSheet } from "../../model-sheet/open";
-import { ResearchRegion } from "../../ResearchRegions";
-import type { ModelSuggestionRow } from "../../shared/ModelSuggestions";
-import { useFadeOnChange } from "../../shared/motion";
-import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
-import type { SearchDocument } from "../../shared/search";
-import { useUrlState } from "../../use-url-state";
-import { ChartFind, chartFindMatches, type ChartFindState, useChartFind } from "../ChartFind";
-import { InstrumentReadout } from "../ChartReadout";
-import { Horizon } from "../plot/Horizon";
+import { XAxisTicks, YAxisTicks, YAxisTitle } from "../../plot/Axes";
+import { CHART_WIDTH } from "../../plot/geometry";
+import { Horizon } from "../../plot/Horizon";
 import {
   CursorProjectionLayer,
   markHighlight,
   pickAt,
   pickNames,
   pointerPosition,
-} from "../plot/Interaction";
-import { placeBesideStars } from "../plot/label-placement";
-import {
-  CHART_WIDTH,
-  LabelMasks,
-  starCore,
-  StarGlows,
-  TextPointLabel,
-  useLabelSizes,
-  XAxisTicks,
-  YAxisTicks,
-  YAxisTitle,
-} from "../plot/Primitives";
-import { SkyPlot } from "../plot/SkyPlot";
-import { useChartLayout } from "../use-chart-layout";
+  usePick,
+} from "../../plot/Interaction";
+import { placeBesideStars } from "../../plot/label-placement";
+import { LabelMasks, TextPointLabel, useLabelSizes } from "../../plot/PointLabels";
+import { SkyPlot } from "../../plot/SkyPlot";
+import { starCore, StarGlows } from "../../plot/Stars";
+import { useChartLayout } from "../../plot/use-chart-layout";
+import { ResearchRegion } from "../../ResearchRegions";
+import { useFadeOnChange } from "../../shared/motion";
+import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
+import type { SearchDocument } from "../../shared/search";
+import { useUrlState } from "../../use-url-state";
+import { ChartFind, type FindableModels, type LocatedModels, useChartFind } from "../ChartFind";
+import { InstrumentReadout } from "../ChartReadout";
 import {
   DATE_FORMAT,
   DAY_MS,
@@ -58,6 +51,7 @@ import {
 } from "./chart-data";
 import { coverageFrontier, frontierTies, RECORD_MINIMUM_SUPPORT } from "./frontier";
 import { TimelineLabs } from "./Labs";
+import { TimelineNavigator } from "./Navigator";
 import { OrganizationSelect } from "./OrganizationSelect";
 import { followReplayPlan, useReplay } from "./replay";
 import {
@@ -70,19 +64,33 @@ import {
   placeFrontierNames,
   timelineScene,
 } from "./scene";
-import { TimelineNavigator } from "./TimelineNavigator";
 import { useTimelineData } from "./use-timeline-data";
 
+import plotStyles from "../../plot/plot.module.css";
 import styles from "../graphs.module.css";
 import timeline from "./timeline.module.css";
 
 const TIMELINE_CAPTION = `A model sets a record only with at least ${Math.round(RECORD_MINIMUM_SUPPORT * 100)}% evidence support. This historical view uses its own filters.`;
 
+/** The find field reads a point by the Timeline's own Intelligence Index, the scale its y-axis reads. */
+const FINDABLE_POINTS: FindableModels<TimelinePoint> = {
+  describe: (point) => ({
+    key: point.id,
+    name: point.name,
+    provider: point.provider,
+    logo: providerLogo(point.provider),
+    intelligence: point.score,
+  }),
+  // An archived model has no published id, so a pill naming it stays as typed.
+  publishedId: (point) => positionCatalogId(point.id),
+  matchKey: (point) => point.id,
+};
+
 // While a lab is pointed at, the other labs' names keep this share of their light, enough to stay legible as context.
 const DIMMED_NAME_OPACITY = 0.35;
 
 const TimelineEvidence = dynamic(
-  () => import("./TimelineEvidence").then((module) => module.TimelineEvidence),
+  () => import("./Evidence").then((module) => module.TimelineEvidence),
   { loading: () => <p role="status">Loading evidence…</p> },
 );
 
@@ -97,7 +105,8 @@ export const TimelinePanel = memo(function TimelinePanel({
   const [preview, setPreview] = useState<TimelinePoint | null>(null);
   // The lab a Labs star points at, the one hover that lights a lab; a star the pointer passes over only flares and fills the readout.
   const [rowLab, setRowLab] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
+  // A pick holds while clicks stay on the Timeline; on the chart itself, pressing open sky lets it go.
+  const [selected, setSelected] = usePick<string>();
   const pointLabRow = useCallback((model: TimelinePoint | null) => {
     setPreview(model);
     setRowLab(model?.provider ?? null);
@@ -107,21 +116,6 @@ export const TimelinePanel = memo(function TimelinePanel({
     setSelected(point.id);
     setPreview(point);
   }, []);
-  // A pick holds while clicks stay on the Timeline or in a model sheet and lets go at a click anywhere else; on the chart itself, pressing open sky lets it go.
-  useEffect(() => {
-    if (selected == null) return;
-    const release = (event: MouseEvent) => {
-      if (
-        !(
-          event.target instanceof Element &&
-          event.target.closest("[data-keeps-pick], [role=dialog]")
-        )
-      )
-        setSelected(null);
-    };
-    document.addEventListener("click", release);
-    return () => document.removeEventListener("click", release);
-  }, [selected]);
   const [evidenceRequested, setEvidenceRequested] = useState(false);
   const [windowState, setWindowState] = useState<{ scope: string; range: [number, number] }>({
     scope: "",
@@ -166,7 +160,7 @@ export const TimelinePanel = memo(function TimelinePanel({
       ? "all"
       : Math.abs(range[0] - yearStart) < 0.000001 && range[1] === 1
         ? "year"
-        : "";
+        : null;
 
   const start = fullStart + range[0] * (fullEnd - fullStart);
   const end = fullStart + range[1] * (fullEnd - fullStart);
@@ -209,17 +203,8 @@ export const TimelinePanel = memo(function TimelinePanel({
     [picked?.id],
   );
   // The field searches every lab and date.
-  const findDocuments = useMemo(() => (points ?? []).map(timelineSearchDocument), [points]);
-  const [find, setFind] = useChartFind(
-    "timeline-find",
-    findDocuments,
-    timelineSuggestionRow,
-    timelinePointModelId,
-  );
-  const matches = useMemo(
-    () => chartFindMatches(find, findDocuments, timelineSuggestionRow, (point) => point.id),
-    [find, findDocuments],
-  );
+  const documents = useMemo(() => (points ?? []).map(timelineSearchDocument), [points]);
+  const find = useChartFind("timeline-find", documents, FINDABLE_POINTS);
   // Only the lab a Labs star points at, or else the picked model's, draws its records, so its line is read against the field's frontier one lab at a time.
   const focusLab = rowLab ?? picked?.provider;
   const labRecords = useMemo(
@@ -247,7 +232,7 @@ export const TimelinePanel = memo(function TimelinePanel({
     preview,
     rowLab,
     labRecords,
-    matches,
+    matches: find.matches,
     located: find.located,
   });
   const {
@@ -305,20 +290,18 @@ export const TimelinePanel = memo(function TimelinePanel({
     setPreview(null);
   }, [start, end]);
   // Located models outside the window or among hidden labs bring their labs and the whole span back, so their stars are on the chart when they flare; a single located model is also picked, so the readout shows it.
-  const changeFind = (next: ChartFindState, located: readonly TimelinePoint[]) => {
-    if (selected != null && find.located.has(selected) && !next.located.has(selected))
-      setSelected(null);
-    setFind(next);
-    if (!located.length) return;
+  const revealLocated = (located: LocatedModels, added: readonly TimelinePoint[]) => {
+    if (selected != null && find.located.has(selected) && !located.has(selected)) setSelected(null);
+    if (!added.length) return;
     stopReplay();
     const hiddenLabs =
       providers == null
         ? []
-        : [...new Set(located.map((point) => point.provider))].filter(
+        : [...new Set(added.map((point) => point.provider))].filter(
             (provider) => !providers.includes(provider),
           );
     if (providers != null && hiddenLabs.length) setProviders([...providers, ...hiddenLabs]);
-    const outside = located.some((point) => {
+    const outside = added.some((point) => {
       const date = Date.parse(point.releaseDate);
       return date < start || date > end;
     });
@@ -326,7 +309,7 @@ export const TimelinePanel = memo(function TimelinePanel({
       setWindowState({ scope: "", range: [0, 1] });
       setPeriod("all");
     }
-    if (located.length === 1) setSelected(located[0]!.id);
+    if (added.length === 1) setSelected(added[0]!.id);
   };
   const { svgRef, labelSizes } = useLabelSizes(
     [...labelled, ...pointed, ...labNamed]
@@ -396,7 +379,7 @@ export const TimelinePanel = memo(function TimelinePanel({
         key={extra ? `added-${point.id}` : point.id}
         data-star-name={point.id}
         aria-hidden={concealed || undefined}
-        className={style == null ? undefined : styles.litName}
+        className={style == null ? undefined : plotStyles.litName}
         style={style}
         opacity={opacity}
       >
@@ -490,15 +473,13 @@ export const TimelinePanel = memo(function TimelinePanel({
       capture={{ title: "Intelligence over time", fileName: "model-atlas-timeline" }}
     >
       <div className={timeline.content} data-keeps-pick>
-        {/* The organization choice and the find field share the figure's top edge, as Pareto's performance choice and its field do; the readout runs beneath them. */}
+        {/* The organization choice and the find field share the figure's top edge, as Pareto's performance choice and its field do. */}
         <div className={timeline.top}>
           <OrganizationSelect points={points} selected={providers} onChange={chooseProviders} />
           <ChartFind
             label="Locate models on the Timeline"
             find={find}
-            documents={findDocuments}
-            describe={timelineSuggestionRow}
-            onChange={changeFind}
+            onLocate={revealLocated}
             nothingFound={() => "No Timeline model matches."}
           />
         </div>
@@ -547,7 +528,7 @@ export const TimelinePanel = memo(function TimelinePanel({
           </div>
         ) : (
           <>
-            <div {...plotHost} className={`${styles.chartWrap} ${timeline.chart}`}>
+            <div {...plotHost} className={plotStyles.chartWrap}>
               <SkyPlot
                 scene={sky}
                 horizon={
@@ -708,16 +689,8 @@ export const TimelinePanel = memo(function TimelinePanel({
                         if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
                           event.preventDefault();
                           const index = visible.indexOf(point);
-                          const next =
-                            visible[
-                              Math.max(
-                                0,
-                                Math.min(
-                                  visible.length - 1,
-                                  index + (event.key === "ArrowRight" ? 1 : -1),
-                                ),
-                              )
-                            ];
+                          const step = event.key === "ArrowRight" ? 1 : -1;
+                          const next = visible[clamp(index + step, 0, visible.length - 1)];
                           if (next) {
                             setSelected(next.id);
                             event.currentTarget
@@ -754,7 +727,7 @@ export const TimelinePanel = memo(function TimelinePanel({
                     yLabel={projection == null ? "" : projection.yValue.toFixed(1)}
                     color={active == null ? undefined : providerChartColor(active.provider)}
                   />
-                  <g className={styles.skyNames} aria-label="Frontier model labels">
+                  <g className={plotStyles.skyNames} aria-label="Frontier model labels">
                     {labelled.map((point) => renderName(point, "frontier"))}
                     {added.map((point) => renderName(point, "added"))}
                   </g>
@@ -811,22 +784,6 @@ function timelineSearchDocument(point: TimelinePoint): SearchDocument<TimelinePo
   };
 }
 
-// A point's published model id; an archived model has none, so a pill naming it stays as typed.
-function timelinePointModelId(point: TimelinePoint): string | null {
-  return positionCatalogId(point.id);
-}
-
-/** A Timeline suggestion carries the Timeline's own Intelligence Index, the scale its y-axis reads. */
-function timelineSuggestionRow(point: TimelinePoint): ModelSuggestionRow {
-  return {
-    key: point.id,
-    name: point.name,
-    provider: point.provider,
-    logo: providerLogo(point.provider),
-    intelligence: point.score,
-  };
-}
-
 /** A star placed by its release day and score through the camera variables its group sets, so it re-renders only when its own mark changes. */
 const TimelineStar = memo(function TimelineStar({
   point,
@@ -860,7 +817,7 @@ const TimelineStar = memo(function TimelineStar({
       {...core}
       style={{ ...core.style, transform }}
       opacity={opacity}
-      className={`${timeline.point} ${styles.starCore}`}
+      className={`${timeline.point} ${plotStyles.starCore}`}
       role="button"
       tabIndex={chosen ? 0 : -1}
       aria-pressed={picked}

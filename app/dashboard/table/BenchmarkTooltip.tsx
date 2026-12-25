@@ -4,15 +4,16 @@ import { useLayoutEffect, useMemo, useState } from "react";
 
 import { clamp01, inverseCurve, monotoneCurve } from "../../../src/model-atlas/math-utils";
 import { DomainShareBar, usePointed } from "../../shared/ShareBar";
-import { Horizon } from "../graphs/plot/Horizon";
-import type { ScreenPoint } from "../graphs/plot/Primitives";
-import { clippedName, EdgeBar, QUIET } from "../graphs/plot/RowChart";
-import { MUTED_EDGE_STAR_GLOW } from "../graphs/plot/sky-renderer";
-import { type FigureStar, StarMarks } from "../graphs/plot/SkyFigure";
-import { SkyPlot } from "../graphs/plot/SkyPlot";
+import type { ScreenPoint } from "../plot/geometry";
+import { Horizon } from "../plot/Horizon";
+import { clippedName, EdgeBar, QUIET } from "../plot/RowChart";
+import { MUTED_EDGE_STAR_GLOW } from "../plot/sky-renderer";
+import { SkyPlot } from "../plot/SkyPlot";
+import { type FigureStar, StarMarks } from "../plot/Stars";
+import { CAPABILITIES, formatWeight } from "../shared/benchmark-display";
 import type { BenchmarkTooltipFacts, BenchmarkTooltipLeaders } from "./tooltips";
 
-import graphs from "../graphs/graphs.module.css";
+import plotStyles from "../plot/plot.module.css";
 
 export function BenchmarkHeading({
   title,
@@ -89,12 +90,6 @@ const GROUP_NAMES: Record<BenchmarkTooltipFacts["group"], string> = {
   baseline: "Baseline",
 };
 
-/** The two capability scores a benchmark's weight splits between. Each `key` also names its colour in globals.css, `--capability-KEY`. */
-export const CAPABILITIES = [
-  { key: "intelligence", name: "Intelligence" },
-  { key: "agentic", name: "Agentic" },
-] as const;
-
 /** A benchmark that counts toward one score alone needs no figure. */
 function WeightsLine({ weights }: { weights: NonNullable<BenchmarkTooltipFacts["weights"]> }) {
   const counted = CAPABILITIES.filter(({ key }) => weights[key] > 0);
@@ -125,7 +120,7 @@ const LIGHT_LEAD = 14;
 const SIDE = 34;
 // A phone's card draws its stars smaller and cuts a long name sooner.
 const COMPACT_WIDTH = 420;
-// The rows' type, `leaders-value` and `leaders-name` in globals.css, advances about this much a character.
+// The rows' type, `leaders-value` and `leaders-name` in tooltip.css, advances about this much a character.
 const VALUE_ADVANCE = 7.8;
 const NAME_ADVANCE = 7.4;
 const NAME_CHARACTERS = { compact: 18, wide: 24 };
@@ -262,7 +257,7 @@ function LeadersEdge({
     })),
   ];
   return (
-    <div className={`benchmark-tooltip-edge ${graphs.chartTokens}`} ref={setHost}>
+    <div className={`benchmark-tooltip-edge ${plotStyles.chartTokens}`} ref={setHost}>
       <SkyPlot
         scene={{
           width,
@@ -305,7 +300,7 @@ function LeadersEdge({
           {plot.leaders.map(({ name, label, valueLabel, y }) => (
             <g
               key={name}
-              className={`leaders-row ${graphs.dims}`}
+              className={`leaders-row ${plotStyles.dims}`}
               opacity={pointed != null && pointed !== name ? QUIET.text : 1}
               {...pointing(name)}
             >
@@ -335,9 +330,4 @@ function LeadersEdge({
       </SkyPlot>
     </div>
   );
-}
-
-/** A weight fraction as a percent to one decimal, trailing zeros dropped: 0.25 → "25%", 0.123 → "12.3%". */
-export function formatWeight(weight: number) {
-  return `${Number((weight * 100).toFixed(1))}%`;
 }

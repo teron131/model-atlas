@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 
 import { NextRequest } from "next/server";
 
+import { dashboardJsonPayload } from "../app/api/dashboard/payload";
 import {
   benchmarkIndexJsonPayload,
   benchmarkJsonPayload,
   coreJsonPayload,
-  dashboardJsonPayload,
   modelJsonPayload,
   publicJsonPayload,
   scoreJsonPayload,
@@ -289,14 +289,15 @@ assert.deepEqual(
 );
 assert.deepEqual(
   [
-    scoreJsonPayload(reasoningVariantPayload).scores.length,
-    coreJsonPayload(reasoningVariantPayload).models.length,
+    scoreJsonPayload(reasoningVariantPayload, "models").scores.length,
+    coreJsonPayload(reasoningVariantPayload, "models", reasoningVariantPayload.models).models
+      .length,
   ],
   [1, 1],
   "compact public views should keep one representative variant per model",
 );
 assert.equal(
-  scoreJsonPayload(reasoningVariantPayload).scores[0]?.score.intelligence,
+  scoreJsonPayload(reasoningVariantPayload, "models").scores[0]?.score.intelligence,
   90,
   "collapsed public views should use the strongest variant for each model",
 );
@@ -312,7 +313,7 @@ const persistentVariantPayload = minimalModelAtlasPayload({
   ],
 });
 assert.equal(
-  scoreJsonPayload(persistentVariantPayload).scores[0]?.score.intelligence,
+  scoreJsonPayload(persistentVariantPayload, "models").scores[0]?.score.intelligence,
   90,
   "a model's default row is its strongest effort from low through max, even when a setting outside them scores higher",
 );
@@ -362,14 +363,14 @@ const incompletePayload = minimalModelAtlasPayload({
 });
 assert.deepEqual(
   [
-    scoreJsonPayload(incompletePayload).scores.length,
-    coreJsonPayload(incompletePayload).models.length,
+    scoreJsonPayload(incompletePayload, "models").scores.length,
+    coreJsonPayload(incompletePayload, "models", incompletePayload.models).models.length,
   ],
   [2, 2],
   "compact public views include models with missing specifications",
 );
 assert.deepEqual(
-  scoreJsonPayload(incompletePayload).scores.map((model) => [model.id, model.rank]),
+  scoreJsonPayload(incompletePayload, "models").scores.map((model) => [model.id, model.rank]),
   [
     ["provider/recent-preview", 1],
     ["provider/internal-candidate", 2],
@@ -377,7 +378,10 @@ assert.deepEqual(
   "models with missing specifications consume numeric ranks in score-relative order",
 );
 assert.deepEqual(
-  coreJsonPayload(incompletePayload).models.map((model) => [model.id, model.rank]),
+  coreJsonPayload(incompletePayload, "models", incompletePayload.models).models.map((model) => [
+    model.id,
+    model.rank,
+  ]),
   [
     ["provider/recent-preview", 1],
     ["provider/internal-candidate", 2],
@@ -507,9 +511,9 @@ fullPayload.metadata.scoring.benchmark_portfolio = {
     dimensionLoadings: { intelligence: 0, agentic: 1 },
   },
 };
-const scorePayload = scoreJsonPayload(fullPayload);
+const scorePayload = scoreJsonPayload(fullPayload, "models");
 const scoreModel = scorePayload.scores[0];
-const corePayload = coreJsonPayload(fullPayload);
+const corePayload = coreJsonPayload(fullPayload, "models", fullPayload.models);
 const coreModel = corePayload.models[0];
 const modelPayload = modelJsonPayload(fullPayload, "provider/model")!;
 const fullJsonModel = modelPayload.efforts[0];
@@ -648,12 +652,12 @@ const tiedPayload = minimalModelAtlasPayload({
   ],
 });
 assert.deepEqual(
-  scoreJsonPayload(tiedPayload).scores.map((model) => model.rank),
+  scoreJsonPayload(tiedPayload, "models").scores.map((model) => model.rank),
   [1, 2, 2, 4],
   "score JSON should use tied competition ranks",
 );
 assert.deepEqual(
-  coreJsonPayload(tiedPayload).models.map((model) => model.rank),
+  coreJsonPayload(tiedPayload, "models", tiedPayload.models).models.map((model) => model.rank),
   [1, 2, 2, 4],
   "core JSON should use tied competition ranks",
 );
@@ -674,7 +678,7 @@ ratioPayload.metadata.scoring.benchmark_portfolio = {
     resourcePolicy: { source: "benchmark", unit: "per_task", tokenMeasure: "tokens" },
   },
 };
-const coreRatios = coreJsonPayload(ratioPayload).models.map(
+const coreRatios = coreJsonPayload(ratioPayload, "models", ratioPayload.models).models.map(
   ({ task_cost_ratio, task_time_ratio, total_token_ratio }) => [
     task_cost_ratio,
     task_time_ratio,

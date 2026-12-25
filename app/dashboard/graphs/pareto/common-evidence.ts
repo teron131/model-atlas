@@ -1,4 +1,4 @@
-/** Comparable resource baskets preserve each model's index-backed variant coverage and use the same observed evidence on both axes. */
+/** Comparable resource baskets preserve each model's index-backed variant coverage and use the same observed evidence on both axes; Pareto and the model sheet's effort curve both place their models with `comparedModels`. */
 
 import {
   isAggregateIndex,
@@ -9,20 +9,22 @@ import { groupBy } from "../../../../src/model-atlas/runtime";
 import { modelVariantKey } from "../../../../src/model-atlas/stats/model-variants";
 import type { ModelAtlasModel } from "../../../../src/model-atlas/stats/types";
 import {
-  aggregateFrontierBenchmarkRows,
-  frontierAxisValue,
-  type FrontierBenchmarkAxisKey,
-  type FrontierBenchmarkRow,
+  aggregateParetoRows,
   isNormalizedAlone,
   isScoreAxis,
   mergedBenchmarkSourceRows,
-  normalizedFrontierBenchmarkRows,
-  normalizedFrontierBenchmarkScoreRows,
+  normalizedParetoRows,
+  normalizedParetoScoreRows,
+  type ParetoAxisKey,
+  paretoAxisValue,
+  type ParetoRow,
+  performanceComparisonRows,
+  type PerformanceMetric,
   positiveMetric,
 } from "./analysis";
 
 export type CommonBenchmarkComparison = {
-  rows: FrontierBenchmarkRow[];
+  rows: ParetoRow[];
   benchmarkKeys: readonly string[];
   indexVariantCount: number;
   excludedVariantCount: number;
@@ -37,12 +39,41 @@ type CommonModelEvidence = {
   effortCount: number;
 };
 
+/** The evidence a comparison reads and the axes it is read on; `referenceRows` are the whole snapshot's, so a filter never moves a model. */
+type ComparisonEvidence = {
+  referenceRows: ParetoRow[];
+  benchmarkKeys: readonly string[];
+  performance: PerformanceMetric;
+  axisKey: ParetoAxisKey;
+};
+
+/** Every model with both coordinates, `benchmarkRows` being its own `paretoRows` for the axis, with what its resources rest on. */
+export function comparedModels(
+  models: ModelAtlasModel[],
+  benchmarkRows: ParetoRow[],
+  { referenceRows, benchmarkKeys, performance, axisKey }: ComparisonEvidence,
+): CommonBenchmarkComparison {
+  const comparison = commonBenchmarkComparison(
+    benchmarkRows,
+    referenceRows,
+    benchmarkKeys,
+    axisKey,
+  );
+  const allowZero = benchmarkKeys.length > 1 || isScoreAxis(axisKey);
+  return {
+    ...comparison,
+    rows: performanceComparisonRows(models, comparison.rows, performance, axisKey).filter((row) =>
+      positiveMetric(paretoAxisValue(row, axisKey), allowZero),
+    ),
+  };
+}
+
 /** Each model keeps one observed basket across its displayed efforts; unrelated models cannot shrink it. */
 export function commonBenchmarkComparison(
-  rows: FrontierBenchmarkRow[],
-  referenceRows: FrontierBenchmarkRow[],
+  rows: ParetoRow[],
+  referenceRows: ParetoRow[],
   selectedBenchmarkKeys: readonly string[],
-  axisKey: FrontierBenchmarkAxisKey,
+  axisKey: ParetoAxisKey,
 ): CommonBenchmarkComparison {
   if (selectedBenchmarkKeys.length < 2) {
     // One benchmark keeps its native units with its sources merged per variant; ALE-Bench alone needs the normalized chart scale.
@@ -51,7 +82,7 @@ export function commonBenchmarkComparison(
     return {
       rows: mergedBenchmarkSourceRows(
         isNormalizedAlone(key)
-          ? normalizedFrontierBenchmarkScoreRows(selectedRows, referenceRows)
+          ? normalizedParetoScoreRows(selectedRows, referenceRows)
           : selectedRows,
       ),
       benchmarkKeys: selectedBenchmarkKeys,
@@ -61,22 +92,22 @@ export function commonBenchmarkComparison(
     };
   }
   const selected = new Set(selectedBenchmarkKeys);
-  const metric = (row: FrontierBenchmarkRow) => frontierAxisValue(row, axisKey);
+  const metric = (row: ParetoRow) => paretoAxisValue(row, axisKey);
   const observed = rows.filter(
     (row) =>
       selected.has(row.baseBenchmarkKey) && positiveMetric(metric(row), isScoreAxis(axisKey)),
   );
   // Uncalibrated or unpaired observations cannot enter a normalized basket or its disclosure.
-  const normalized = normalizedFrontierBenchmarkRows(observed, referenceRows).filter((row) =>
+  const normalized = normalizedParetoRows(observed, referenceRows).filter((row) =>
     positiveMetric(metric(row), true),
   );
-  const result: FrontierBenchmarkRow[] = [];
+  const result: ParetoRow[] = [];
   const groups: CommonModelEvidence[] = [];
   let indexVariantCount = 0;
   let excludedVariantCount = 0;
   const rowsByModel = groupBy(normalized, (row) => canonicalModelKey(row.model));
   // Models follow the leaderboard: each by its strongest listed variant's Intelligence Score, ties in arrival order.
-  const strongest = (modelRows: FrontierBenchmarkRow[]) =>
+  const strongest = (modelRows: ParetoRow[]) =>
     Math.max(...modelRows.map((row) => row.model.scores.intelligence_score));
   const ranked = [...rowsByModel].sort(([, left], [, right]) => strongest(right) - strongest(left));
   for (const [modelKey, modelRows] of ranked) {
@@ -94,7 +125,7 @@ export function commonBenchmarkComparison(
     const commonRows = modelRows.filter(
       (row) => shared.has(row.baseBenchmarkKey) && compared.has(modelVariantKey(row.model)),
     );
-    const plotted = aggregateFrontierBenchmarkRows(commonRows);
+    const plotted = aggregateParetoRows(commonRows);
     result.push(...plotted);
     indexVariantCount += indexVariants.length;
     excludedVariantCount += allVariants.length - variants.length;

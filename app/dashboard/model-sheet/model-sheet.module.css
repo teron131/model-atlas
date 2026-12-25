@@ -193,7 +193,6 @@
   margin: 0 0 4px;
 }
 
-/* The name reads at the readout size shared with the Timeline's catalogue entry. */
 .name {
   margin: 0;
   font-size: var(--type-readout-size);
@@ -365,7 +364,6 @@
   margin: 0;
 }
 
-/* The section title follows the Timeline headings. Measurements stay on a separate type scale. */
 .section h3 {
   display: flex;
   flex-wrap: wrap;
@@ -696,7 +694,7 @@
   cursor: pointer;
 }
 
-/* A curve answers along a band as wide as a Timeline lab line's, under the stars' own reach. */
+/* A curve answers along a band wider than its line, under the stars' own reach. */
 .effortLineReach {
   fill: none;
   stroke: transparent;

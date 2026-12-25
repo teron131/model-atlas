@@ -1,6 +1,6 @@
 "use client";
 
-/** Shared model lookup and keyboard navigation for the dashboard's search fields. Each surface decides what choosing a match does. */
+/** The suggestion list and its keyboard navigation for the dashboard's search fields, and the ranked models they offer. Each field decides what choosing one does, and a field may offer other things, as the leaderboard's offers columns. */
 
 import { Search } from "lucide-react";
 import {
@@ -14,8 +14,8 @@ import {
 import { canonicalModelKey } from "../../../src/model-atlas/identity/normalization";
 import { collapsedModels } from "../../../src/model-atlas/stats/model-variants";
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
-import { BrainIcon } from "../../shared/DashboardMarks";
-import { formatScore } from "../table/format";
+import { BrainIcon } from "../../shared/ScoreIcons";
+import { formatScore } from "./format";
 import { modelLogo, modelName } from "./model-display";
 import { filterByGlobalModelFilters, type GlobalModelFilters } from "./model-filters";
 import { providerBrandColor } from "./provider-theme";
@@ -57,12 +57,17 @@ export function catalogSuggestions(models: ModelAtlasModel[], q: string) {
 export function modelSuggestions(
   models: ModelAtlasModel[],
   filters: GlobalModelFilters,
-  fetchedAt: number | null,
+  observedAt: number | null,
 ): ModelAtlasModel[] {
   const query = filters.q.trim().toLocaleLowerCase("en");
   const exact = (model: ModelAtlasModel) =>
     model.id?.toLocaleLowerCase("en") === query || model.name?.toLocaleLowerCase("en") === query;
-  return filterByGlobalModelFilters(collapsedModels(models), (model) => model, filters, fetchedAt)
+  return filterByGlobalModelFilters(
+    collapsedModels(models),
+    (model) => model,
+    { ...filters, efforts: "best" },
+    observedAt,
+  )
     .sort(
       (left, right) =>
         Number(exact(right)) - Number(exact(left)) ||
@@ -74,10 +79,10 @@ export function modelSuggestions(
 const optionId = (listId: string, index: number) => `${listId}-${index}`;
 
 /**
- * Combobox behaviour for a search that suggests models, keyed to the listbox `id`.
+ * Combobox behaviour for a search field with suggestions, keyed to the listbox `id`.
  * Arrows move through the suggestions, wrapping at either end and reopening a closed list; Enter picks the chosen match, or the first; the first Escape only closes the list and keeps the search's text.
  */
-export function useModelSuggestions<T>(
+export function useSuggestions<T>(
   id: string,
   suggestions: readonly T[],
   choose: (item: T) => void,
@@ -141,7 +146,7 @@ export function useModelSuggestions<T>(
   };
 }
 
-type Suggestions<T> = ReturnType<typeof useModelSuggestions<T>>;
+type Suggestions<T> = ReturnType<typeof useSuggestions<T>>;
 export type SuggestionListProps<T> = Suggestions<T>["listProps"];
 
 export function SuggestionField<T>({
@@ -187,7 +192,7 @@ export function SuggestionField<T>({
   );
 }
 
-export function ModelSuggestionList<T>({
+export function SuggestionList<T>({
   suggestion,
   describe,
   empty,

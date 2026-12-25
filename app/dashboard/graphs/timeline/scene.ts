@@ -3,28 +3,36 @@
 import { scaleLinear, scaleUtc } from "d3-scale";
 
 import { clamp, easeOut } from "../../../../src/model-atlas/math-utils";
-import { providerChartColor } from "../../shared/provider-theme";
-import type { ChartFindState } from "../ChartFind";
 import {
+  horizonAcross,
+  plotBoundsFor,
+  polylineSegments,
+  type RimPoint,
+  SCATTER_CHART_MARGIN,
+  scatterChartMargin,
+} from "../../plot/geometry";
+import {
+  type CalloutLayout,
   crowdedOutLabels,
+  labelBounds,
   labelBoxes,
   NAME_CLEARANCE,
   placeBesideStars,
   placeInSky,
   type PointLabelPlacement,
   type PointLabelSize,
-} from "../plot/label-placement";
+  type SkyLayout,
+} from "../../plot/label-placement";
+import { FRONTIER_BODY_RADIUS, MUTED_STAR_GLOW, type SkyPlotScene } from "../../plot/sky-renderer";
+import { providerChartColor } from "../../shared/provider-theme";
+import type { LocatedModels } from "../ChartFind";
 import {
-  horizonAcross,
-  labelBounds,
-  plotBoundsFor,
-  polylineSegments,
-  type RimPoint,
-  SCATTER_CHART_MARGIN,
-  scatterChartMargin,
-} from "../plot/Primitives";
-import { FRONTIER_BODY_RADIUS, MUTED_STAR_GLOW, type SkyPlotScene } from "../plot/sky-renderer";
-import { DAY_MS, type TimelinePoint, timelinePointLabel, timelineScoreDomain } from "./chart-data";
+  DAY_MS,
+  isLandmark,
+  type TimelinePoint,
+  timelinePointLabel,
+  timelineScoreDomain,
+} from "./chart-data";
 import { arrival, RECORD_RISE_MS, type ReplayFrame } from "./replay";
 
 // Frontier names sit in the open sky above and before their stars, as Pareto's do: the rim only rises to the right, so it never runs there, and the field of other models below it stays clear; a name with no room there gives way.
@@ -80,7 +88,7 @@ export function timelineScene({
   labRecords: readonly TimelinePoint[];
   /** The ids the find field's query matches, or `null` while it holds none. */
   matches: ReadonlySet<string> | null;
-  located: ChartFindState["located"];
+  located: LocatedModels;
 }) {
   const prior = records.filter((point) => Date.parse(point.releaseDate) < start).at(-1);
   const frontier = records.filter((point) => {
@@ -93,7 +101,7 @@ export function timelineScene({
     ...ties.filter((point) => Date.parse(point.releaseDate) <= reached),
   ].sort((a, b) => a.releaseDate.localeCompare(b.releaseDate));
   const frontierIds = new Set(frontier.map((point) => point.id));
-  // The picked model, or the frontier's newest record when none is picked: the readout rests on it while no star is pointed at, and it is the chart's one tab stop.
+  // The picked model, else the frontier's newest record, or the newest model in a window that holds no record: the readout rests on it while no star is pointed at, and it is the chart's one tab stop.
   const chosen = picked ?? frontier.at(-1) ?? visible.at(-1);
   // No width goes below this height: the plot names every curve model, and a shorter one leaves their names no room above the rim.
   const height = clamp(width * 0.4, 520, 640);
@@ -130,11 +138,7 @@ export function timelineScene({
   const pointOpacity = (point: TimelinePoint) =>
     (dimmed(point) ? MUTED_STAR_GLOW : 1) * arrived(point);
   const highlights = byScore.slice(0, 3);
-  const gpt4 = visible.find(
-    (point) =>
-      point.name === "GPT-4 (Mar 2023)" ||
-      (point.name === "GPT-4" && point.releaseDate === "2023-03-14"),
-  );
+  const landmark = visible.find(isLandmark);
   const plotBounds = plotBoundsFor(width, height, margin);
   // A replay draws only the stars its camera frames.
   const drawn =
@@ -150,7 +154,7 @@ export function timelineScene({
       ? []
       : distinct([
           ...[...located.keys()].flatMap((id) => drawn.filter((point) => point.id === id)),
-          ...(gpt4 ? [gpt4] : []),
+          ...(landmark ? [landmark] : []),
           ...highlights,
         ]);
   const named =
@@ -308,6 +312,8 @@ function duskAfter(
   ];
 }
 
+type FrontierNamesLayout = CalloutLayout & Pick<SkyLayout, "segments">;
+
 /** The settled frontier names' placement problem as a string, so placements are searched again only when it changes; `null` while nothing is to be placed. */
 export function frontierNamesKey(scene: TimelineScene, labelSizes: LabelSizes) {
   const { labelled, kept, settled, xPoint, y, markRadius, obstacles, plotBounds, rim } = scene;
@@ -331,14 +337,14 @@ export function frontierNamesKey(scene: TimelineScene, labelSizes: LabelSizes) {
         bounds: labelBounds(plotBounds),
         directions: SKY_SIDE,
         segments: polylineSegments(rim),
-      });
+      } satisfies FrontierNamesLayout);
 }
 
 /** Placements for the frontier names that `frontierNamesKey` states: a phone names curve models in the sky above the edge, on a leader where a name cannot sit close, and where the sky near a star is full, drops a name it always keeps just under the rim and leaves out the rest; wider plots set names beside their stars. */
 export function placeFrontierNames(layoutKey: string | null, compact: boolean) {
   if (layoutKey == null) return new Map<string, PointLabelPlacement>();
   if (!compact) return placeBesideStars(layoutKey, false);
-  const { labels, bounds, segments } = JSON.parse(layoutKey);
+  const { labels, bounds, segments }: FrontierNamesLayout = JSON.parse(layoutKey);
   return placeInSky({
     labels,
     bounds,
@@ -407,7 +413,7 @@ export function addedNamesKey(
         bounds: labelBounds(plotBounds),
         reservedBoxes: standingBoxes,
         segments: labSegments,
-      });
+      } satisfies CalloutLayout);
 }
 
 /** The added names as placed, and which names, standing frontier ones included, are crowded out once they join: a pointed model's name stands whatever it covers, as Pareto's lit names do, while the lab's name gives way to the standing ones. */

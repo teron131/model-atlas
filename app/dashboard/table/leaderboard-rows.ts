@@ -33,6 +33,7 @@ import {
   type TableColumnKey,
 } from "./column-registry";
 
+// Each input outweighs all those after it, so the Modality column orders models by the first they differ in, not by how many they accept.
 const inputModalityScores = [
   ["text", 8],
   ["image", 4],
@@ -81,7 +82,7 @@ type RowDisplays = {
   variants?: TableRow[];
 };
 
-// The leaderboard and the model sheet read the same snapshot, so they share its rows instead of rebuilding both displays on every sheet open.
+// The leaderboard, the charts, and the model sheet read the same snapshot, so they share its rows instead of rebuilding both displays on every sheet open.
 const rowDisplaysByPayload = new WeakMap<ModelAtlasPayload, RowDisplays>();
 
 /**
@@ -199,6 +200,17 @@ export function contextWindowValue(model: ModelAtlasModel) {
   return model.context_window?.context;
 }
 
+/** What a column shows of an amount: the measured one, else scoring's estimate; null when there is neither. */
+export function shownAmount(
+  model: ModelAtlasModel,
+  column: DashboardMetricColumn,
+): { value: number; estimated: boolean } | null {
+  const measured = dashboardMetricValue(model, column);
+  if (typeof measured === "number") return { value: measured, estimated: false };
+  const estimate = estimatedMetricValue(model, column);
+  return estimate == null ? null : { value: estimate, estimated: true };
+}
+
 /** Scoring's estimate, in the column's own units, for a per-task amount or benchmark result the model did not measure; null where it measured one and for every other column. */
 export function estimatedMetricValue(
   model: ModelAtlasModel,
@@ -208,7 +220,6 @@ export function estimatedMetricValue(
   if ("benchmark" in column) return model.estimated_benchmarks?.[column.benchmark] ?? null;
   if (!("source" in column)) return null;
   const key = indexKeyByResourceSource.get(column.source) ?? column.source;
-  // Read by any metric name: scoring estimates no input tokens, so those columns find none.
   const estimates: Partial<Record<string, ModelAtlasTaskEstimate>> | undefined =
     model.estimated_task_metrics?.[key];
   return estimates?.[column.metric]?.amount ?? null;

@@ -3,7 +3,7 @@
 // Every export shares one width, wider only for a two-model comparison card, and renders at twice its CSS size so text stays sharp when shared or zoomed.
 export const ARTIFACT_WIDTH = 1200;
 export const WIDE_ARTIFACT_WIDTH = 1440;
-const PNG_PIXEL_RATIO = 2;
+export const PNG_PIXEL_RATIO = 2;
 const CAPTURE_STAGE_OFFSET = "-10000px";
 // An image still loading after this long renders as an empty slot rather than holding the export.
 const IMAGE_WAIT_MS = 5_000;

@@ -1,6 +1,6 @@
 "use client";
 
-/** Frontier benchmark scatter plot owns axes, the Pareto frontier horizon, labels, the pointed star and its guides, effort lines, and the readout above the plot. */
+/** Pareto's plot: its axes and their distribution strips, the frontier's horizon, names, the pointed star and its guides, the lines between a model's efforts, and the readout. */
 
 import { greatest, median, quantileSorted } from "d3-array";
 import { scaleLinear, scaleLog } from "d3-scale";
@@ -16,16 +16,31 @@ import {
 
 import { canonicalModelKey } from "../../../../src/model-atlas/identity/normalization";
 import { clamp } from "../../../../src/model-atlas/math-utils";
-import { type ModelAtlasModel } from "../../../../src/model-atlas/stats/types";
-import { formatRatioTick, formatResourceRatio } from "../../../shared/resource-ratio-display";
+import { modelVariantKey } from "../../../../src/model-atlas/stats/model-variants";
+import type { ModelAtlasModel } from "../../../../src/model-atlas/stats/types";
 import { openModelSheet } from "../../model-sheet/open";
-import { modelLogo, modelName, reasoningVariantGroups } from "../../shared/model-display";
-import { useFadeOnChange } from "../../shared/motion";
-import { paretoFrontier } from "../../shared/pareto-frontier";
-import { providerChartColor, providerDisplayName } from "../../shared/provider-theme";
-import type { ChartFindState } from "../ChartFind";
-import { InstrumentReadout } from "../ChartReadout";
-import { Horizon } from "../plot/Horizon";
+import {
+  DirectionArrow,
+  MedianCross,
+  medianReadingBoxes,
+  XAxisTicks,
+  YAxisTicks,
+  YAxisTitle,
+} from "../../plot/Axes";
+import {
+  CHART_WIDTH,
+  horizonAcross,
+  type Margin,
+  monoWidth,
+  plotBoundsFor,
+  polylineSegments,
+  scatterChartMargin,
+  stableSvgNumber,
+  stableSvgScale,
+  starConnectorSegments,
+  starMarkRadius,
+} from "../../plot/geometry";
+import { Horizon } from "../../plot/Horizon";
 import {
   CursorCapture,
   CursorProjectionLayer,
@@ -34,50 +49,46 @@ import {
   pickNames,
   pointerPosition,
   PointHitTarget,
-} from "../plot/Interaction";
+} from "../../plot/Interaction";
 import {
   boxesMeet,
   calloutLabelPlacements,
+  type CalloutLayout,
+  labelBounds,
   labelBoxes,
   NAME_CLEARANCE,
   placeInSky,
   type PointLabelPlacement,
-} from "../plot/label-placement";
+  type SkyLayout,
+} from "../../plot/label-placement";
+import { LabelMasks, TextPointLabel, useLabelSizes } from "../../plot/PointLabels";
+import { MUTED_STAR_GLOW, type SkyPlotScene } from "../../plot/sky-renderer";
+import { SkyPlot } from "../../plot/SkyPlot";
+import { starCore, StarGlows } from "../../plot/Stars";
+import { useChartLayout } from "../../plot/use-chart-layout";
+import { signedDelta } from "../../shared/format";
 import {
-  CHART_WIDTH,
-  DirectionArrow,
-  horizonAcross,
-  labelBounds,
-  LabelMasks,
-  type Margin,
-  MedianCross,
-  medianReadingBoxes,
-  monoWidth,
-  plotBoundsFor,
-  polylineSegments,
-  scatterChartMargin,
-  stableSvgNumber,
-  stableSvgScale,
-  starCore,
-  StarGlows,
-  TextPointLabel,
-  useLabelSizes,
-  XAxisTicks,
-  YAxisTicks,
-  YAxisTitle,
-} from "../plot/Primitives";
-import { MUTED_STAR_GLOW, type SkyPlotScene } from "../plot/sky-renderer";
-import { SkyPlot } from "../plot/SkyPlot";
-import { starConnectorSegments, starMarkRadius } from "../plot/star-marks";
-import { useChartLayout } from "../use-chart-layout";
-import type { FrontierFacts } from "./presentation";
+  modelLogo,
+  modelName,
+  reasoningVariantGroups,
+  shortLabel,
+} from "../../shared/model-display";
+import { useFadeOnChange } from "../../shared/motion";
+import { paretoFrontier } from "../../shared/pareto-frontier";
+import { providerChartColor, providerDisplayName } from "../../shared/provider-theme";
+import { formatRatioTick, formatResourceRatio } from "../../shared/resource-ratio";
+import type { LocatedModels } from "../ChartFind";
+import { InstrumentReadout } from "../ChartReadout";
+import { type ParetoRow, strongestRowByFamily } from "./analysis";
+import type { ParetoFacts } from "./presentation";
 
-import styles from "../graphs.module.css";
+import plotStyles from "../../plot/plot.module.css";
+import pareto from "./pareto.module.css";
 
-type ScatterMetric<Row> = {
+type ScatterMetric = {
   /** What the X axis measures, as a frontier step names its trade: `6.3× cost`, `−12.3 Speed Score`. */
   noun: string;
-  get: (row: Row) => number;
+  get: (row: ParetoRow) => number;
   format: (value: number) => string;
   xHigherIsBetter?: boolean;
   /** Only a ratio axis is logarithmic, so its ticks print as exact steps (`1×`) while readings keep `format`. */
@@ -94,7 +105,7 @@ const MEDIAN_LABEL_CLEARANCE = 64;
 const SPREAD_HALF_WIDTH = 4;
 const HOVER_EXIT_DELAY_MS = 150;
 
-export function FrontierBenchmarkScatterPlot<Row>({
+export function ParetoScatterPlot({
   rows,
   metric,
   xDomain,
@@ -105,18 +116,14 @@ export function FrontierBenchmarkScatterPlot<Row>({
   formatScore,
   keyPrefix,
   ariaLabel,
-  getScore,
-  getModel,
-  getKey,
   getFacts,
-  getLabel,
   connectReasoningVariants,
   margin,
   matches,
   located,
 }: {
-  rows: Row[];
-  metric: ScatterMetric<Row>;
+  rows: ParetoRow[];
+  metric: ScatterMetric;
   xDomain: [number, number];
   xTicks: number[];
   yDomain: [number, number];
@@ -125,16 +132,12 @@ export function FrontierBenchmarkScatterPlot<Row>({
   formatScore: (value: number) => string;
   keyPrefix: string;
   ariaLabel: string;
-  getScore: (row: Row) => number;
-  getModel: (row: Row) => ModelAtlasModel;
-  getKey: (row: Row) => string;
-  getFacts: (row: Row) => FrontierFacts;
-  getLabel: (row: Row) => string;
+  getFacts: (row: ParetoRow) => ParetoFacts;
   connectReasoningVariants: boolean;
   margin: Margin;
   /** The model families, by `canonicalModelKey`, that the find field's query matches, or `null` while it holds none. */
   matches: ReadonlySet<string> | null;
-  located: ChartFindState["located"];
+  located: LocatedModels;
 }) {
   const { plotHost, width, compact } = useChartLayout(CHART_WIDTH);
   const height = compact ? 400 : clamp(width * 0.46, 560, 720);
@@ -172,57 +175,54 @@ export function FrontierBenchmarkScatterPlot<Row>({
   const yPoint = stableSvgScale(y);
   const frontier = paretoFrontier(rows, {
     x: { get: metric.get, goal: metric.xHigherIsBetter ? "maximize" : "minimize" },
-    y: { get: getScore, goal: "maximize" },
+    y: { get: (row) => row.score, goal: "maximize" },
   });
   const metricValues = rows.map(metric.get);
   const medianMetric = median(metricValues) ?? xDomain[0];
-  const scores = rows.map(getScore);
+  const scores = rows.map((row) => row.score);
   const medianScore = median(scores) ?? yDomain[0];
   const medianXLabel = `MED ${metric.format(medianMetric)}`;
   const medianYLabel = `MED ${formatScore(medianScore)}`;
   const frontierRows = new Set(frontier);
   const frontierPoints = frontier.map((row) => ({
     x: xPoint(metric.get(row)),
-    y: yPoint(getScore(row)),
+    y: yPoint(row.score),
   }));
   // Away from the better side the best score reached holds; on the better side nothing has been reached, so the edge falls away.
   const rim = horizonAcross(frontierPoints, plot, metric.xHigherIsBetter ? "right" : "left");
   // The frontier step being read, by the position of the model it reaches.
   const [activeStep, setActiveStep] = useState<number | null>(null);
   /** One step's trade, worded as the sheet's effort steps are: the signed score change, at the X change, a multiple on log axes and a signed amount on linear ones. */
-  const stepTrade = (from: Row, to: Row) => {
-    const gain = getScore(to) - getScore(from);
+  const stepTrade = (from: ParetoRow, to: ParetoRow) => {
     const [fromX, toX] = [metric.get(from), metric.get(to)];
     const change = metric.logarithmic
       ? formatResourceRatio(toX / fromX)
       : `${toX < fromX ? "−" : "+"}${metric.format(Math.abs(toX - fromX))}`;
-    return { gain: `${gain < 0 ? "−" : "+"}${Math.abs(gain).toFixed(1)}`, at: change };
+    return { gain: signedDelta(to.score - from.score), at: change };
   };
-  // A mid-scoring model matches the leaderboard's score star: 6px wide, or 5px on compact layouts.
+  // A mid-scoring model's star is 6px wide, or 5px on compact layouts.
   const [minMarkRadius, maxMarkRadius] = compact ? [1.75, 3.25] : [2, 3.75];
-  const markRadius = (row: Row) => starMarkRadius(getModel(row), minMarkRadius, maxMarkRadius);
-  const reasoningGroups = connectReasoningVariants ? reasoningVariantGroups(rows, getModel) : [];
+  const markRadius = (row: ParetoRow) => starMarkRadius(row.model, minMarkRadius, maxMarkRadius);
+  const reasoningGroups = connectReasoningVariants
+    ? reasoningVariantGroups(rows, (row) => row.model)
+    : [];
   const reasoningGroupByRow = new Map(
     reasoningGroups.flatMap((group) => group.variants.map((row) => [row, group.key] as const)),
   );
-  const family = (row: Row) => canonicalModelKey(getModel(row));
+  const family = (row: ParetoRow) => canonicalModelKey(row.model);
   // Each located family is named and flared at its highest-scoring row.
-  const locatedRows = new Map<string, Row>();
-  for (const row of rows) {
-    const key = family(row);
-    const held = locatedRows.get(key);
-    if (located.has(key) && (held == null || getScore(row) > getScore(held)))
-      locatedRows.set(key, row);
-  }
-  const activeRow = rows.find((row) => getKey(row) === (highlightedVariantKey ?? pinnedKey));
-  const activeVariantKey = activeRow == null ? null : getKey(activeRow);
+  const strongestRows = strongestRowByFamily(rows);
+  const activeRow = rows.find(
+    (row) => modelVariantKey(row.model) === (highlightedVariantKey ?? pinnedKey),
+  );
+  const activeVariantKey = activeRow == null ? null : modelVariantKey(activeRow.model);
   // The pointer's guides drop from the pointed star, so they always meet the star whose name is lit.
   const projection =
     activeRow == null
       ? null
       : {
           x: xPoint(metric.get(activeRow)),
-          y: yPoint(getScore(activeRow)),
+          y: yPoint(activeRow.score),
           facts: getFacts(activeRow),
         };
   const activeReasoningGroup =
@@ -234,24 +234,27 @@ export function FrontierBenchmarkScatterPlot<Row>({
   const labeledRows = [
     ...new Set([
       ...highlightedRows,
-      ...[...located.keys()].flatMap((key) => locatedRows.get(key) ?? []),
+      ...[...located.keys()].flatMap((key) => strongestRows.get(key) ?? []),
       ...frontier,
     ]),
   ];
-  const isHighlighted = (row: Row) =>
+  const isHighlighted = (row: ParetoRow) =>
     activeReasoningGroup == null
-      ? getKey(row) === activeVariantKey
+      ? modelVariantKey(row.model) === activeVariantKey
       : reasoningGroupByRow.get(row) === activeReasoningGroup;
   // A focused model dims every other one; while the find field holds a query, the families it matches stay lit and the rest dim.
-  const dimmed = (row: Row) =>
+  const dimmed = (row: ParetoRow) =>
     activeVariantKey != null ? !isHighlighted(row) : matches != null && !matches.has(family(row));
-  const { svgRef, labelSizes } = useLabelSizes(labeledRows.map(getLabel).join("\0"), compact);
-  const nameRequest = (row: Row) => ({
-    key: getKey(row),
-    label: getLabel(row),
-    size: labelSizes[getLabel(row)],
+  const { svgRef, labelSizes } = useLabelSizes(
+    labeledRows.map((row) => shortLabel(row.model)).join("\0"),
+    compact,
+  );
+  const nameRequest = (row: ParetoRow) => ({
+    key: modelVariantKey(row.model),
+    label: shortLabel(row.model),
+    size: labelSizes[shortLabel(row.model)],
     cx: xPoint(metric.get(row)),
-    cy: yPoint(getScore(row)),
+    cy: yPoint(row.score),
     radius: markRadius(row),
   });
   // Protect the corner direction glyph and caption and the medians' names from both text and leaders.
@@ -267,15 +270,15 @@ export function FrontierBenchmarkScatterPlot<Row>({
   ]);
   const reservedBoxes = [directionBox, ...medianBoxes];
   const horizon = polylineSegments(rim);
-  const callout = (row: Row, placements: ReadonlyMap<string, PointLabelPlacement>) => {
-    const key = getKey(row);
-    const label = getLabel(row);
+  const callout = (row: ParetoRow, placements: ReadonlyMap<string, PointLabelPlacement>) => {
+    const key = modelVariantKey(row.model);
+    const label = shortLabel(row.model);
     return {
       key,
       row,
       label,
       cx: xPoint(metric.get(row)),
-      cy: yPoint(getScore(row)),
+      cy: yPoint(row.score),
       placement: placements.get(key),
       size: labelSizes[label],
     };
@@ -293,7 +296,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
         ...skyNames,
         labels: frontier.map(nameRequest),
         reserved: reservedBoxes,
-      } satisfies Parameters<typeof placeInSky>[0])
+      } satisfies SkyLayout)
     : null;
   const skyPlacements = useMemo(
     () =>
@@ -317,14 +320,14 @@ export function FrontierBenchmarkScatterPlot<Row>({
             0,
           ),
         ],
-      } satisfies Parameters<typeof placeInSky>[0])
+      } satisfies SkyLayout)
     : JSON.stringify({
         bounds: labelBounds(plot),
         reservedBoxes,
         obstacles: rows.map((row) => ({
-          key: getKey(row),
+          key: modelVariantKey(row.model),
           cx: xPoint(metric.get(row)),
-          cy: yPoint(getScore(row)),
+          cy: yPoint(row.score),
           radius: markRadius(row),
           weight: activeReasoningGroup != null && !highlightedRows.includes(row) ? 0.15 : 1,
         })),
@@ -336,7 +339,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
               polylineSegments(
                 group.variants.map((row) => ({
                   x: xPoint(metric.get(row)),
-                  y: yPoint(getScore(row)),
+                  y: yPoint(row.score),
                 })),
               ),
             ),
@@ -346,7 +349,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
           hasGuides: row === activeRow,
           priority: labeledRows.length - index,
         })),
-      } satisfies Parameters<typeof calloutLabelPlacements>[0]);
+      } satisfies CalloutLayout);
   const placementCache = useRef(new Map<string, Map<string, PointLabelPlacement>>());
   const labelPlacements = useMemo(() => {
     const cache = placementCache.current;
@@ -380,47 +383,50 @@ export function FrontierBenchmarkScatterPlot<Row>({
       pointerPosition(event),
       plot,
       rows.map((row) => ({
-        key: getKey(row),
+        key: modelVariantKey(row.model),
         x: xPoint(metric.get(row)),
-        y: yPoint(getScore(row)),
+        y: yPoint(row.score),
       })),
       pickNames(callouts),
     );
   // A click or tap pins the star it picks, the same on desktop and phones; picking the pinned star again opens its sheet, and picking empty sky lets the pin go.
   const pin = (event: ReactMouseEvent<SVGSVGElement>) => {
     const key = starAt(event);
-    const row = rows.find((candidate) => getKey(candidate) === key);
-    if (row != null && key === pinnedKey) openModelSheet(getModel(row));
+    const row = rows.find((candidate) => modelVariantKey(candidate.model) === key);
+    if (row != null && key === pinnedKey) openModelSheet(row.model);
     else setPinnedKey(key);
   };
-  const matched = (row: Row) => activeVariantKey == null && matches?.has(family(row)) === true;
+  const matched = (row: ParetoRow) =>
+    activeVariantKey == null && matches?.has(family(row)) === true;
   const muted = activeVariantKey != null || matches != null;
-  const variantClass = (row: Row) =>
+  const variantClass = (row: ParetoRow) =>
     [
-      styles.reasoningVariantPoint,
+      plotStyles.reasoningVariantPoint,
       dimmed(row)
-        ? styles.reasoningVariantPointMuted
+        ? plotStyles.reasoningVariantPointMuted
         : activeVariantKey == null
           ? ""
-          : styles.reasoningVariantPointActive,
-      getKey(row) === activeVariantKey ? styles.reasoningVariantPointSelected : "",
+          : plotStyles.reasoningVariantPointActive,
+      modelVariantKey(row.model) === activeVariantKey
+        ? plotStyles.reasoningVariantPointSelected
+        : "",
     ]
       .filter(Boolean)
       .join(" ");
   const reasoningVariantLines = reasoningGroups.map((group) => ({
     key: group.key,
-    color: providerChartColor(getModel(group.variants[0]!).provider),
+    color: providerChartColor(group.variants[0]!.model.provider),
     segments: starConnectorSegments(
       group.variants.map((row) => ({
         cx: xPoint(metric.get(row)),
-        cy: yPoint(getScore(row)),
+        cy: yPoint(row.score),
         radius: markRadius(row),
       })),
     ),
   }));
   const activeHighlightColor =
-    activeRow == null ? undefined : providerChartColor(getModel(activeRow).provider);
-  const leader = greatest(frontier, getScore);
+    activeRow == null ? undefined : providerChartColor(activeRow.model.provider);
+  const leader = greatest(frontier, (row) => row.score);
   const sky: SkyPlotScene = {
     width,
     height,
@@ -428,10 +434,10 @@ export function FrontierBenchmarkScatterPlot<Row>({
     altitude: true,
     view: keyPrefix,
     stars: rows.map((row) => ({
-      key: getKey(row),
+      key: modelVariantKey(row.model),
       x: xPoint(metric.get(row)),
-      y: yPoint(getScore(row)),
-      color: providerChartColor(getModel(row).provider),
+      y: yPoint(row.score),
+      color: providerChartColor(row.model.provider),
       // A star a find query matches takes the frontier's rays, so it stands out of the dimmed field.
       role: row === leader ? "leader" : frontierRows.has(row) || matched(row) ? "frontier" : "star",
       scale: frontierRows.has(row) ? 1.12 : markRadius(row) / (compact ? 2.25 : 2.65),
@@ -439,8 +445,8 @@ export function FrontierBenchmarkScatterPlot<Row>({
     })),
     flare: activeVariantKey,
     found: [...located].flatMap(([key, at]) => {
-      const row = locatedRows.get(key);
-      return row == null ? [] : [{ key: getKey(row), at }];
+      const row = strongestRows.get(key);
+      return row == null ? [] : [{ key: modelVariantKey(row.model), at }];
     }),
     compact,
   };
@@ -452,19 +458,21 @@ export function FrontierBenchmarkScatterPlot<Row>({
     <>
       {readoutRow != null && (
         <ParetoReadout
-          model={getModel(readoutRow)}
+          model={readoutRow.model}
           facts={readoutRow === activeRow && projection ? projection.facts : getFacts(readoutRow)}
           step={
             previous == null
               ? null
-              : { ...stepTrade(previous, readoutRow), from: getLabel(previous) }
+              : { ...stepTrade(previous, readoutRow), from: shortLabel(previous.model) }
           }
-          unpin={getKey(readoutRow) === pinnedKey ? () => setPinnedKey(null) : undefined}
+          unpin={
+            modelVariantKey(readoutRow.model) === pinnedKey ? () => setPinnedKey(null) : undefined
+          }
         />
       )}
       <div
         {...plotHost}
-        className={styles.chartWrap}
+        className={plotStyles.chartWrap}
         role="group"
         aria-label={`${ariaLabel} viewport`}
         tabIndex={0}
@@ -548,7 +556,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
               <g mask={`url(#${guideMaskId})`}>
                 {metric.logarithmic ? (
                   <line
-                    className={styles.medianAxis}
+                    className={plotStyles.medianAxis}
                     x1={xPoint(1)}
                     x2={xPoint(1)}
                     y1={plot.top}
@@ -592,7 +600,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
                 showLabel={!medianBoxes.some((box) => boxesMeet(directionBox, box))}
               />
             </g>
-            <g key={keyPrefix} className={styles.landingLines}>
+            <g key={keyPrefix} className={pareto.landingLines}>
               {reasoningVariantLines.flatMap((line) =>
                 line.segments.map((segment, index) => (
                   <line
@@ -604,9 +612,9 @@ export function FrontierBenchmarkScatterPlot<Row>({
                     aria-hidden="true"
                     key={`${line.key}-${index}`}
                     className={[
-                      styles.reasoningVariantLine,
+                      pareto.reasoningVariantLine,
                       activeReasoningGroup != null && line.key === activeReasoningGroup
-                        ? styles.reasoningVariantLineActive
+                        ? pareto.reasoningVariantLineActive
                         : "",
                     ]
                       .filter(Boolean)
@@ -631,12 +639,12 @@ export function FrontierBenchmarkScatterPlot<Row>({
                 y2: frontierPoints[index]!.y,
               };
               return (
-                <g key={`step-${getKey(row)}`}>
+                <g key={`step-${modelVariantKey(row.model)}`}>
                   {activeStep === index ? (
-                    <line className={styles.frontierStep} {...segment} />
+                    <line className={pareto.frontierStep} {...segment} />
                   ) : null}
                   <line
-                    className={styles.frontierStepReach}
+                    className={pareto.frontierStepReach}
                     data-capture-exclude
                     {...segment}
                     onPointerEnter={() => setActiveStep(index)}
@@ -649,24 +657,28 @@ export function FrontierBenchmarkScatterPlot<Row>({
             <StarGlows
               bounds={plot}
               stars={frontier.map((row) => ({
-                key: getKey(row),
+                key: modelVariantKey(row.model),
                 cx: xPoint(metric.get(row)),
-                cy: yPoint(getScore(row)),
+                cy: yPoint(row.score),
                 radius: markRadius(row),
-                color: providerChartColor(getModel(row).provider),
+                color: providerChartColor(row.model.provider),
                 emphasis: "frontier",
                 opacity: dimmed(row) ? 0 : 1,
               }))}
             />
             {rows.map((row) => {
               const cx = xPoint(metric.get(row));
-              const cy = yPoint(getScore(row));
-              const model = getModel(row);
-              const variantKey = getKey(row);
+              const cy = yPoint(row.score);
+              const model = row.model;
+              const variantKey = modelVariantKey(row.model);
               return (
-                <g className={variantClass(row)} key={getKey(row)} data-star={getKey(row)}>
+                <g
+                  className={variantClass(row)}
+                  key={modelVariantKey(row.model)}
+                  data-star={modelVariantKey(row.model)}
+                >
                   <circle
-                    className={`${styles.starCore} ${styles.datavizPoint}`}
+                    className={`${plotStyles.starCore} ${plotStyles.datavizPoint}`}
                     cx={cx}
                     cy={cy}
                     {...starCore(markRadius(row), providerChartColor(model.provider))}
@@ -695,8 +707,8 @@ export function FrontierBenchmarkScatterPlot<Row>({
                 <g
                   className={variantClass(row)}
                   key={`label-${key}`}
-                  data-star-name={getKey(row)}
-                  style={markHighlight(isHighlighted(row), getModel(row).provider)}
+                  data-star-name={modelVariantKey(row.model)}
+                  style={markHighlight(isHighlighted(row), row.model.provider)}
                 >
                   <TextPointLabel
                     label={label}
@@ -774,12 +786,12 @@ function AxisDistribution({
       role="img"
       aria-label={`${label} distribution from ${format(min)} to ${format(max)}, first quartile ${format(q1)}, median ${format(median)}, and third quartile ${format(q3)}`}
     >
-      <line className={styles.axisRange} {...segment(point(min), point(q1), 0)} />
-      <line className={styles.axisRange} {...segment(point(q3), point(max), 0)} />
-      <line className={styles.axisRange} {...tick(min, SPREAD_HALF_WIDTH)} />
-      <line className={styles.axisRange} {...tick(max, SPREAD_HALF_WIDTH)} />
+      <line className={pareto.axisRange} {...segment(point(min), point(q1), 0)} />
+      <line className={pareto.axisRange} {...segment(point(q3), point(max), 0)} />
+      <line className={pareto.axisRange} {...tick(min, SPREAD_HALF_WIDTH)} />
+      <line className={pareto.axisRange} {...tick(max, SPREAD_HALF_WIDTH)} />
       <rect
-        className={styles.axisQuartiles}
+        className={pareto.axisQuartiles}
         {...(axis === "y"
           ? {
               x: edge - SPREAD_HALF_WIDTH,
@@ -794,7 +806,7 @@ function AxisDistribution({
               height: SPREAD_HALF_WIDTH * 2,
             })}
       />
-      <line className={styles.axisMedian} {...tick(median, SPREAD_HALF_WIDTH)} />
+      <line className={pareto.axisMedian} {...tick(median, SPREAD_HALF_WIDTH)} />
     </g>
   );
 }
@@ -807,7 +819,7 @@ function ParetoReadout({
   unpin,
 }: {
   model: ModelAtlasModel;
-  facts: FrontierFacts;
+  facts: ParetoFacts;
   step: { gain: string; at: string; from: string } | null;
   unpin?: () => void;
 }) {
@@ -815,7 +827,6 @@ function ParetoReadout({
   const trade = `at ${step?.at} ${resource.label}`;
   return (
     <InstrumentReadout
-      className={styles.paretoReadout}
       label="Pareto model details"
       name={modelName(model)}
       logo={modelLogo(model)}

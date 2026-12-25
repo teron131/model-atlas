@@ -1,4 +1,4 @@
-/** The Timeline's record rule: a model sets or ties a record, on the field's frontier and on each leading lab's line, only with enough evidence support, whatever its release age or current portfolio membership. */
+/** The Timeline's record rule, and the labs that lead by it. A model sets or ties a record, on the field's frontier and on each leading lab's line, only with enough evidence support, whatever its release age or current portfolio membership. */
 
 /** The evidence support a model needs to set a record, on the field's frontier and on each lab's line. */
 export const RECORD_MINIMUM_SUPPORT = 0.6;

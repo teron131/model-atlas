@@ -1,6 +1,6 @@
 "use client";
 
-/** The rail always shows the global model search, which suggests matching models to open directly; the effort choice, profiles, and additional filters sit beside it on wide screens and fold behind a toggle on phones, while their menus, the effort and provider checklists among them, float above the page. */
+/** The rail always shows the global model search, which suggests matching models to open directly; the effort choice, profiles, and additional filters sit beside it on wide screens and fold behind a toggle on narrower ones, while their menus, the effort and provider checklists among them, float above the page. */
 
 import {
   AlertCircle,
@@ -26,7 +26,7 @@ import {
 } from "react";
 
 import type { ModelAtlasModel } from "../../src/model-atlas/stats/types";
-import { matchingProfileModelCount, sameProfileFilters, useModelProfiles } from "./model-profiles";
+import { sameProfileFilters, useModelProfiles } from "./model-profiles";
 import { openModelSheet } from "./model-sheet/open";
 import { regionElement } from "./research-index";
 import { holdDashboardPosition } from "./ResearchRegions";
@@ -39,6 +39,7 @@ import {
   effortVariantCounts,
   type GlobalModelFilters,
   hidingFilters,
+  matchingModelCount,
   modelRankFilterOptions,
   providerModelCounts,
   type ProviderOption,
@@ -47,11 +48,11 @@ import {
 } from "./shared/model-filters";
 import {
   catalogSuggestions,
-  ModelSuggestionList,
   modelSuggestionRow,
   modelSuggestions,
   SuggestionField,
-  useModelSuggestions,
+  SuggestionList,
+  useSuggestions,
 } from "./shared/ModelSuggestions";
 import { providerLogo } from "./shared/provider-theme";
 import { hasSearchQuery } from "./shared/search";
@@ -63,7 +64,7 @@ import checklist from "./shared/checklist.module.css";
 
 const MODEL_SEARCH_ID = "global-model-search";
 const MODEL_SUGGESTIONS_ID = "global-model-suggestions";
-// Wide enough for the filter tracks' stop labels, such as "$0.02", to stand apart at the 12px label size.
+// Wide enough for the filter tracks' stop labels, such as "0.02", to stand apart at the 12px label size.
 const MENU_WIDTH = 380;
 const MENU_GUTTER = 8;
 // A pinned rail keeps its search this close to the viewport top; anywhere lower, the rail has not reached the top yet.
@@ -110,12 +111,12 @@ function useModelSearchShortcut() {
 export function GlobalModelControls({
   filters,
   models,
-  fetchedAt,
+  observedAt,
   providerChoices,
 }: {
   filters: GlobalModelFilters;
   models: ModelAtlasModel[];
-  fetchedAt: number | null;
+  observedAt: number | null;
   providerChoices: ProviderOption[];
 }) {
   const [saveOpen, setSaveOpen] = useState(false);
@@ -128,45 +129,43 @@ export function GlobalModelControls({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const matchedCount = useMemo(
-    () => matchingProfileModelCount(models, filters, fetchedAt),
-    [models, fetchedAt, filters],
+    () => matchingModelCount(models, filters, observedAt),
+    [models, observedAt, filters],
   );
   const suggestions = useMemo(
-    () => (hasSearchQuery(filters.q) ? modelSuggestions(models, filters, fetchedAt) : []),
-    [models, fetchedAt, filters],
+    () => (hasSearchQuery(filters.q) ? modelSuggestions(models, filters, observedAt) : []),
+    [models, observedAt, filters],
   );
   // A search the other filters empty names its strongest match and what hides it, so an empty view never reads as a missing model.
   const searchStatus = useMemo(() => {
     if (suggestions.length > 0 || !hasSearchQuery(filters.q)) return null;
     const [hidden] = catalogSuggestions(models, filters.q);
     if (hidden == null) return "No model matches.";
-    const hiding = hidingFilters(hidden, filters, fetchedAt);
+    const hiding = hidingFilters(hidden, filters, observedAt);
     return `${modelName(hidden)} is hidden by the ${FILTER_LIST.format(hiding)} ${hiding.length > 1 ? "filters" : "filter"}.`;
-  }, [suggestions, models, filters, fetchedAt]);
+  }, [suggestions, models, filters, observedAt]);
   // The provider and effort lists count what the search and the other filters admit, from a deferred copy so typing never waits on another search pass.
   const countedFilters = useDeferredValue(filters);
   const providers = useMemo(() => {
-    const counts = providerModelCounts(models, countedFilters, fetchedAt);
+    const counts = providerModelCounts(models, countedFilters, observedAt);
     return providerChoices.map((provider) => ({
       ...provider,
       count: counts.get(provider.slug) ?? 0,
     }));
-  }, [providerChoices, models, countedFilters, fetchedAt]);
+  }, [providerChoices, models, countedFilters, observedAt]);
   const efforts = useMemo(() => {
-    const counts = effortVariantCounts(models, countedFilters, fetchedAt);
+    const counts = effortVariantCounts(models, countedFilters, observedAt);
     return {
       options: effortOptions(models).map((key) => ({ key, count: counts.get(key) ?? 0 })),
-      bestCount: matchingProfileModelCount(
+      bestCount: matchingModelCount(
         models,
         { ...countedFilters, rank: "all", efforts: "best" },
-        fetchedAt,
+        observedAt,
       ),
     };
-  }, [models, countedFilters, fetchedAt]);
+  }, [models, countedFilters, observedAt]);
   // A suggestion opens its collapsed model's sheet and leaves the search, and so the filtered views, as typed.
-  const suggestion = useModelSuggestions(MODEL_SUGGESTIONS_ID, suggestions, (model) =>
-    openModelSheet({ ...model, reasoning_effort: null }),
-  );
+  const suggestion = useSuggestions(MODEL_SUGGESTIONS_ID, suggestions, openModelSheet);
   const {
     profiles,
     activeProfile,
@@ -307,7 +306,7 @@ export function GlobalModelControls({
             </kbd>
           ) : null}
         </SuggestionField>
-        <ModelSuggestionList
+        <SuggestionList
           suggestion={suggestion}
           describe={modelSuggestionRow}
           empty={searchStatus}

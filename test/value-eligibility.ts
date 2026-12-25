@@ -3,11 +3,8 @@
 import assert from "node:assert/strict";
 
 import { publicJsonPayload } from "../app/api/public-json";
-import { frontierBenchmarkRows } from "../app/dashboard/graphs/pareto/analysis";
-import {
-  frontierBenchmarkAxisConfig,
-  frontierBenchmarkReadoutFacts,
-} from "../app/dashboard/graphs/pareto/presentation";
+import { paretoRows } from "../app/dashboard/graphs/pareto/analysis";
+import { paretoAxisConfig, paretoReadoutFacts } from "../app/dashboard/graphs/pareto/presentation";
 import { INDEX_POLICIES } from "../src/model-atlas/benchmarks/index-policy";
 import { STAGE_CONFIG } from "../src/model-atlas/config/stage";
 import {
@@ -131,28 +128,25 @@ const timeDashboard = publicJsonPayload(
 assert.equal(timeDashboard.models.length, 1);
 assert.equal(timeDashboard.models[0]?.scores.speed_score, null);
 
-const [missingSpeedRow] = frontierBenchmarkRows([timeGated], portfolio);
+const [missingSpeedRow] = paretoRows([timeGated], portfolio, "cost");
 assert.ok(missingSpeedRow);
-assert.equal(frontierBenchmarkAxisConfig.speed.get(missingSpeedRow), null);
+assert.equal(paretoAxisConfig.speed.get(missingSpeedRow), null);
 assert.equal(
-  frontierBenchmarkAxisConfig.value.get(missingSpeedRow),
+  paretoAxisConfig.value.get(missingSpeedRow),
   70,
   "Missing Speed does not erase independently available Value",
 );
 assert.ok(
-  frontierBenchmarkReadoutFacts(
-    missingSpeedRow,
-    frontierBenchmarkAxisConfig.cost,
-    "cost",
-    "benchmarks",
-  ).every((fact) => !JSON.stringify(fact).includes("Speed and Value Scores")),
+  paretoReadoutFacts(missingSpeedRow, paretoAxisConfig.cost, "cost", "benchmarks").every(
+    (fact) => !JSON.stringify(fact).includes("Speed and Value Scores"),
+  ),
 );
 const zeroResourceRow = {
   ...missingSpeedRow,
   model: { ...timeGated, scores: { ...timeGated.scores, speed_score: 0, value_score: 0 } },
 };
-assert.equal(frontierBenchmarkAxisConfig.speed.get(zeroResourceRow), 0);
-assert.equal(frontierBenchmarkAxisConfig.value.get(zeroResourceRow), 0);
+assert.equal(paretoAxisConfig.speed.get(zeroResourceRow), 0);
+assert.equal(paretoAxisConfig.value.get(zeroResourceRow), 0);
 
 // Observed AA resource coverage can qualify a variant without manufacturing standalone task measurements.
 const aaOnly = {

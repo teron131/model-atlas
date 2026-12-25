@@ -56,12 +56,12 @@ assert.equal(hasSearchQuery("*"), true);
 
 // Always-visible columns participate in the same relevance ranking as optional columns.
 assert.deepEqual(tableColumnView("all", "change", {}), {
-  searchQuery: "change",
+  matchedQuery: "change",
   searchMatchCount: 1,
   keys: [...ALWAYS_VISIBLE_TABLE_COLUMN_KEYS, "change"],
 });
 assert.deepEqual(tableColumnView("all", "intel", {}), {
-  searchQuery: "intel",
+  matchedQuery: "intel",
   searchMatchCount: 3,
   keys: [
     ...ALWAYS_VISIBLE_TABLE_COLUMN_KEYS,

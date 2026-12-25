@@ -1,0 +1,948 @@
+"use client";
+
+/** The leaderboard's Bars view joins each panel's stars in rank order, with one panel per measured column and tabs for a benchmark's score and resources. The panels share a lineup, search and pinned model, but each ranks only the models with a reading on its own scale. */
+
+import {
+  type CSSProperties,
+  memo,
+  startTransition,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import { BENCHMARK_CATALOG } from "../../../../src/model-atlas/benchmarks/registry";
+import { clamp, medianOfFinite } from "../../../../src/model-atlas/math-utils";
+import { modelVariantKey } from "../../../../src/model-atlas/stats/model-variants";
+import { DomainChip } from "../../../shared/DomainShares";
+import { DomainShareLegend } from "../../../shared/ShareBar";
+import { useModelAtlasTheme } from "../../../shared/theme";
+import { openModelSheet } from "../../model-sheet/open";
+import { XAxisTicks } from "../../plot/Axes";
+import { monoWidth } from "../../plot/geometry";
+import { RankCurve } from "../../plot/Horizon";
+import { pickHandlers, starGuide, XAxisGuides } from "../../plot/Interaction";
+import { balancedNameLines, clippedName, PlotLogo } from "../../plot/RowChart";
+import {
+  MUTED_STAR_GLOW,
+  type SkyStarRole,
+  stillStarImage,
+  stillStarSpan,
+} from "../../plot/sky-renderer";
+import { StarMark } from "../../plot/Stars";
+import { CAPABILITIES, formatWeight } from "../../shared/benchmark-display";
+import { Checklist } from "../../shared/Checklist";
+import { formatScore } from "../../shared/format";
+import { modelLinkName, modelName } from "../../shared/model-display";
+import { modelSearchDocument } from "../../shared/model-filters";
+import { modelSuggestionRow } from "../../shared/ModelSuggestions";
+import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
+import { useDismissibleDetails } from "../../shared/use-dismissible-details";
+import { axisPlace, axisScale, type MeasuredColumn } from "../../table/column-readings";
+import { TABLE_COLUMN_GROUP_LABELS, type TableColumnKey } from "../../table/column-registry";
+import type { TooltipEnd, TooltipHandler } from "../../table/ColumnTooltip";
+import { ColumnWeightsLegend } from "../../table/ColumnWeightsMap";
+import type { TableRow } from "../../table/leaderboard-rows";
+import type { DashboardColumnTooltip } from "../../table/tooltips";
+import { useUrlState } from "../../use-url-state";
+import { ChartFind, type FindableModels, lastLocated, useChartFind } from "../ChartFind";
+import { ChartReadout, type ReadoutEntry } from "../ChartReadout";
+import { ChartToggle } from "../ChartToggle";
+import { type BarPanelData, buildBarPanels, lineupModelIds, type RankedBar } from "./lineup";
+
+import plotStyles from "../../plot/plot.module.css";
+import checklist from "../../shared/checklist.module.css";
+import graphs from "../graphs.module.css";
+import styles from "./bars.module.css";
+
+// Panels pack into two lanes where each keeps this width; narrower, one lane holds them all.
+const PANEL_MIN_WIDTH = 560;
+const GRID_GAP = 28;
+// The name gives way before the plot does. The value column fits the widest reading in each panel.
+const ROW = {
+  height: 22,
+  top: 30,
+  rank: 21,
+  gap: 6,
+  logo: 14,
+  name: 148,
+  nameLeast: 74,
+  nameNarrow: 124,
+  character: 7.2,
+  valueGap: 20,
+  span: 60,
+  foot: 30,
+};
+// Where a row's name starts, after its place and its lab's logo.
+const NAME_X = ROW.rank + ROW.gap + ROW.logo + ROW.gap;
+// A lit model a panel holds no result for is named with this after it.
+const MISSING = " has no result";
+// Minimum space for a tick label on a narrow axis.
+const AXIS_LABEL = 44;
+// A panel's caption over its rows, about its title, description, and weights, and the tabs a benchmark's panel adds, for packing panels before they lay out.
+const CAPTION = { height: 100, tabs: 32 };
+// A benchmark panel's tabs, each named for what it reads.
+const MEASURES: Record<NonNullable<MeasuredColumn["of"]>["measure"], string> = {
+  score: "Score",
+  cost: "Cost",
+  seconds: "Time",
+  tokens: "Tokens",
+  output_tokens: "Output tokens",
+};
+
+/** The find field reads every variant as a model of its own. */
+const FINDABLE_VARIANTS: FindableModels<TableRow> = {
+  describe: ({ model }) => ({ ...modelSuggestionRow(model), key: modelVariantKey(model) }),
+  publishedId: ({ model }) => model.id,
+  matchKey: ({ model }) => modelVariantKey(model),
+};
+
+/** A model the bars can show, whatever efforts the rows hold of it: its link id, its name without an effort, and its best Intelligence. */
+type ModelOption = {
+  id: string;
+  name: string;
+  provider: string | null;
+  lab: string;
+  intelligence: number;
+  released: string | null;
+};
+
+/** `rows` are the table's rows as its filters and search leave them, before its row limit; `columnKeys` are the columns it shows. */
+export const BarsPanel = memo(function BarsPanel({
+  rows,
+  columnKeys,
+  emptyMessage,
+  describe,
+  onTooltip,
+  onTooltipEnd,
+}: {
+  rows: readonly TableRow[];
+  columnKeys: readonly TableColumnKey[];
+  emptyMessage: string;
+  /** A column's card, whose description and weights each panel shows beneath its title. */
+  describe: (key: TableColumnKey) => DashboardColumnTooltip | undefined;
+  /** A panel's title opens its column's card as the table's header does, and a click opens it at once. */
+  onTooltip: TooltipHandler<TableColumnKey>;
+  onTooltipEnd: TooltipEnd;
+}) {
+  const documents = useMemo(() => rows.map((row) => modelSearchDocument(row, row.model)), [rows]);
+  const find = useChartFind("leaderboard-find", documents, FINDABLE_VARIANTS);
+  const { matches } = find;
+  const located = useMemo(
+    () => rows.filter((row) => find.located.has(modelVariantKey(row.model))),
+    [rows, find.located],
+  );
+  const options = useMemo(() => modelOptions(rows), [rows]);
+  const lineup = useMemo(() => lineupModelIds(rows), [rows]);
+  // The lineup stands until the reader ticks or unticks a model; a chosen model brings every effort the rows hold of it.
+  const [chosen, setChosen] = useUrlState("table-models");
+  const optionIds = useMemo(() => new Set(options.map(({ id }) => id)), [options]);
+  // Chosen models the global filters hide stay chosen but out of the panels and the count, and return when the filters admit them again.
+  const hiddenIds = Array.isArray(chosen) ? chosen.filter((id) => !optionIds.has(id)) : [];
+  const shownIds = useMemo(
+    (): ReadonlySet<string> =>
+      chosen == null
+        ? lineup
+        : chosen === "all"
+          ? optionIds
+          : new Set(chosen.filter((id) => optionIds.has(id))),
+    [chosen, lineup, optionIds],
+  );
+  const choose = (ids: ReadonlySet<string>) =>
+    setChosen(
+      ids.size === lineup.size && [...ids].every((id) => lineup.has(id))
+        ? null
+        : ids.size === options.length
+          ? "all"
+          : [...options.filter(({ id }) => ids.has(id)).map(({ id }) => id), ...hiddenIds],
+    );
+  const { groups, shownVariants } = useMemo(
+    () => buildBarPanels(rows, columnKeys, shownIds, located),
+    [rows, columnKeys, shownIds, located],
+  );
+  const [pointed, setPointed] = useState<string | null>(null);
+  // A click pins the model it picks, as Pareto pins a star, so it stays lit in every panel once the pointer leaves; picking the pinned model again, as a double click does, opens its sheet.
+  const [pinned, setPinned] = useState<string | null>(null);
+  const active = pointed ?? pinned;
+  const lit = active != null && shownVariants.has(active) ? active : null;
+  // Kept stable between pins, so a memoized row redraws only when its own look changes.
+  const pick = useCallback(
+    (row: TableRow) => {
+      const key = modelVariantKey(row.model);
+      if (key === pinned) openModelSheet(row.model);
+      else setPinned(key);
+    },
+    [pinned],
+  );
+  const darkTheme = useModelAtlasTheme() === "dark";
+
+  // The first group stands for no choice, so its link stays bare.
+  const [groupKey, setGroupKey] = useUrlState("table-group");
+  const group = groups.find(({ key }) => key === groupKey) ?? groups[0];
+
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [gridWidth, setGridWidth] = useState(0);
+  useLayoutEffect(() => {
+    const grid = gridRef.current!;
+    setGridWidth(grid.getBoundingClientRect().width);
+    // The content box's fractional width, not `clientWidth`, which rounds up as often as down and so can draw a panel half a pixel wider than its column, which then scrolls.
+    const observer = new ResizeObserver(([entry]) => setGridWidth(entry!.contentRect.width));
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, []);
+  // Pointing at a bar re-renders every panel, so the cards are built once per group and rows.
+  const stacks = useMemo(
+    () => panelStacks(group?.panels ?? [], new Set(columnKeys), describe),
+    [group, columnKeys, describe],
+  );
+  const columns = Math.min(
+    group?.panels.length ?? 1,
+    Math.max(1, Math.floor((gridWidth + GRID_GAP) / (PANEL_MIN_WIDTH + GRID_GAP))),
+  );
+  const panelWidth = Math.floor((gridWidth - GRID_GAP * (columns - 1)) / columns);
+  // A group's first two lines of panels, about a screen, draw their rows at once; the rest follow a line at a time as interruptible transitions, so the drawn panels' entrance keeps its frames while the others build.
+  const [later, setLater] = useState({ group: group?.key, lines: 0 });
+  const drawn = columns * (2 + (later.group === group?.key ? later.lines : 0));
+  useEffect(() => {
+    if (gridWidth === 0 || drawn >= stacks.length) return;
+    startTransition(() =>
+      setLater((current) => ({
+        group: group?.key,
+        lines: current.group === group?.key ? current.lines + 1 : 1,
+      })),
+    );
+  }, [gridWidth, drawn, stacks.length, group?.key]);
+  const litRow = lit == null ? null : rows.find((row) => modelVariantKey(row.model) === lit);
+  const litName = litRow == null ? null : modelName(litRow.model);
+  const lanes = useMemo(() => packLanes(stacks, columns), [stacks, columns]);
+  // At rest the readout names the model found last, else the first panel's leader.
+  const readoutKey =
+    lit ?? lastLocated(find.located) ?? groups[0]?.panels[0]?.ranked[0]?.key ?? null;
+  const readoutRow =
+    readoutKey == null ? null : rows.find((row) => modelVariantKey(row.model) === readoutKey);
+  const unpin = pinned === readoutKey ? () => setPinned(null) : undefined;
+
+  return (
+    <div className={styles.bars}>
+      <div className={graphs.figureTop}>
+        <div className={graphs.axisControl}>
+          <ChartReadout
+            label="Bars details"
+            entry={readoutRow == null ? null : readoutEntry(readoutRow, unpin)}
+          />
+          <ChartFind label="Place models in every panel" find={find} />
+        </div>
+      </div>
+      <div className={styles.groups}>
+        {groups.length > 1 ? (
+          <ChartToggle
+            legend="Column group"
+            options={groups.map(({ key, panels }) => ({
+              key,
+              label: TABLE_COLUMN_GROUP_LABELS[key],
+              title: `${panels.length} ${panels.length === 1 ? "column" : "columns"}`,
+            }))}
+            selectedKey={group!.key}
+            onSelect={(key) => setGroupKey(key === groups[0]!.key ? null : key)}
+          />
+        ) : null}
+        <ModelSelect
+          options={options}
+          shown={shownIds}
+          lineup={chosen == null}
+          onChoose={choose}
+          onChooseAll={() => setChosen(shownIds.size === options.length ? [] : "all")}
+          onChooseLineup={() => setChosen(null)}
+        />
+      </div>
+      <div
+        className={styles.grid}
+        ref={gridRef}
+        style={{ "--columns": columns, "--gap": `${GRID_GAP}px` } as CSSProperties}
+        // A lit model, or else the find field's matches, dims every other row through the style sheet, so lighting one redraws only its own rows.
+        data-lit={lit != null || undefined}
+        data-matching={matches != null || undefined}
+        onPointerLeave={() => setPointed(null)}
+        // A click on empty sky lets the pin go; one on a control, such as a panel's measure tabs, only works that control.
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("button") == null)
+            setPinned(null);
+        }}
+      >
+        {group == null ? (
+          <p className={styles.empty}>
+            {rows.length === 0
+              ? emptyMessage
+              : shownIds.size === 0 && located.length === 0
+                ? hiddenIds.length > 0
+                  ? "The filters hide every chosen model"
+                  : "No models chosen"
+                : "No column to draw"}
+          </p>
+        ) : gridWidth === 0 ? null : (
+          lanes.map((lane, laneIndex) => (
+            <div key={laneIndex} className={styles.lane}>
+              {lane.map(({ stack, index }) => (
+                <BarPanel
+                  key={`${stack.key}:${stack.opens}`}
+                  stack={stack}
+                  drawn={index < drawn}
+                  width={panelWidth}
+                  located={located}
+                  lit={lit}
+                  litName={litName}
+                  darkTheme={darkTheme}
+                  matches={matches}
+                  onPoint={setPointed}
+                  onPick={pick}
+                  onTooltip={onTooltip}
+                  onTooltipEnd={onTooltipEnd}
+                />
+              ))}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+});
+
+/** The bars' model choice at the end of the column-group row, as Timeline's organization choice sits on its top edge: the lineup comes ticked, and every model, or the lineup again, is one row away. */
+function ModelSelect({
+  options,
+  shown,
+  lineup,
+  onChoose,
+  onChooseAll,
+  onChooseLineup,
+}: {
+  options: readonly ModelOption[];
+  shown: ReadonlySet<string>;
+  lineup: boolean;
+  onChoose: (ids: ReadonlySet<string>) => void;
+  onChooseAll: () => void;
+  onChooseLineup: () => void;
+}) {
+  const root = useRef<HTMLDetailsElement>(null);
+  useDismissibleDetails(root);
+  // The list mounts on each opening, so it leads with what is chosen then and holds still while the reader ticks.
+  const [open, setOpen] = useState(false);
+  const all = shown.size === options.length;
+  return (
+    <details
+      ref={root}
+      className={`${checklist.picker} ${styles.models}`}
+      aria-label="Bars models"
+      data-capture-exclude
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="selection-choice">
+        <span>Models · {shown.size}</span>
+      </summary>
+      <div className={`${checklist.menu} ${styles.modelsMenu}`}>
+        {open ? (
+          <Checklist
+            items={options}
+            itemKey={(option) => option.id}
+            name={{ label: "Model", sort: "ascending", text: (option) => option.name }}
+            columns={[
+              {
+                key: "lab",
+                label: "Lab",
+                sort: "ascending",
+                value: (option) => option.lab,
+                text: (option) => option.lab,
+                logo: (option) => providerLogo(option.provider),
+              },
+              {
+                key: "intelligence",
+                label: "Intel",
+                sort: "descending",
+                value: (option) => option.intelligence,
+                text: (option) => formatScore(option.intelligence),
+              },
+              {
+                key: "released",
+                label: "Released",
+                sort: "descending",
+                value: (option) => (option.released == null ? null : Date.parse(option.released)),
+                text: (option) => option.released?.slice(0, 10) ?? "-",
+              },
+            ]}
+            initialSort={{ key: "intelligence", direction: "descending" }}
+            search={{
+              label: "Search models by name or lab",
+              placeholder: "Search models or labs",
+              context: (option) => option.lab,
+            }}
+            all={{
+              label: "All models",
+              checked: all,
+              mixed: shown.size > 0 && !all,
+              onSelect: onChooseAll,
+            }}
+            preset={{
+              label: "Lineup: each notable lab's current models",
+              checked: lineup,
+              onSelect: onChooseLineup,
+            }}
+            empty="No matching models"
+            checked={(option) => shown.has(option.id)}
+            onToggle={(option, picked) => {
+              const next = new Set(shown);
+              if (picked) next.add(option.id);
+              else next.delete(option.id);
+              onChoose(next);
+            }}
+            checkedFirst
+          />
+        ) : null}
+      </div>
+    </details>
+  );
+}
+
+type BarRowProps = {
+  width: number;
+  located: readonly TableRow[];
+  lit: string | null;
+  litName: string | null;
+  darkTheme: boolean;
+  matches: ReadonlySet<string> | null;
+  onPoint: (key: string | null) => void;
+  onPick: (row: TableRow) => void;
+};
+
+/** Undrawn panels reserve their rows' height. Memoization keeps drawn panels still while the lines after them are drawn. */
+const BarPanel = memo(function BarPanel({
+  stack,
+  drawn,
+  onTooltip,
+  onTooltipEnd,
+  ...rows
+}: BarRowProps & {
+  stack: PanelStack;
+  drawn: boolean;
+  onTooltip: TooltipHandler<TableColumnKey>;
+  onTooltipEnd: TooltipEnd;
+}) {
+  const { title, tabs } = stack;
+  // A tab whose measure no shown model has any more, after a filter or model choice, falls back to the first.
+  const [tabKey, setTabKey] = useState(stack.opens);
+  const { panel, card, label } = tabs.find((tab) => tab.panel.column.key === tabKey) ?? tabs[0]!;
+  const { column, ranked, total } = panel;
+  return (
+    <figure className={styles.panel} aria-busy={!drawn}>
+      <figcaption className={styles.caption}>
+        <div className={styles.head}>
+          <button
+            type="button"
+            className={styles.label}
+            onMouseEnter={(event) => onTooltip(event, column.key)}
+            onFocus={(event) => onTooltip(event, column.key)}
+            onClick={(event) => onTooltip(event, column.key)}
+            onMouseLeave={onTooltipEnd}
+            onBlur={onTooltipEnd}
+          >
+            {column.icon}
+            {title}
+          </button>
+          {column.domain == null ? null : <DomainChip domain={column.domain} />}
+          <span className={styles.note}>
+            {`${column.lowestFirst ? "lowest first · " : ""}${ranked.length} of ${total}`}
+          </span>
+        </div>
+        {tabs.length > 1 ? (
+          <ChartToggle
+            legend={`${title} measure`}
+            options={tabs.map((tab) => ({ key: tab.panel.column.key, label: tab.label }))}
+            selectedKey={column.key}
+            onSelect={setTabKey}
+          />
+        ) : null}
+        {card == null ? null : <ColumnAbout card={card} />}
+      </figcaption>
+      {/* Remount on tab change to replay the curve's entrance. */}
+      {drawn ? (
+        <Rows
+          key={column.key}
+          panel={panel}
+          title={tabs.length > 1 ? `${title}, ${label}` : title}
+          {...rows}
+        />
+      ) : (
+        <div style={{ height: ROW.top + ranked.length * rowHeight(rows.width) + ROW.foot }} />
+      )}
+    </figure>
+  );
+});
+
+/**
+ * Group each benchmark's score and resources into tabs, opening on the first visible table column (Cost under the cost preset).
+ * When two sources report the same measure, append the source to distinguish their tabs.
+ * Other columns get their own panels with full titles, omitting the arrow because the panel says "lowest first": "Blended price ↓" → "Blended price".
+ */
+function panelStacks(
+  panels: readonly BarPanelData[],
+  shown: ReadonlySet<TableColumnKey>,
+  describe: (key: TableColumnKey) => DashboardColumnTooltip | undefined,
+) {
+  const stacks: BarPanelData[][] = [];
+  for (const panel of panels) {
+    const last = stacks.at(-1);
+    const benchmark = panel.column.of?.benchmark;
+    if (benchmark != null && last?.[0]!.column.of?.benchmark === benchmark) last.push(panel);
+    else stacks.push([panel]);
+  }
+  return stacks.map((stack) => {
+    const { column } = stack[0]!;
+    const tabs = stack.map((panel) => ({
+      panel,
+      card: describe(panel.column.key),
+      measure: panel.column.of == null ? panel.column.label : MEASURES[panel.column.of.measure],
+    }));
+    const shared = (measure: string) => tabs.filter((tab) => tab.measure === measure).length > 1;
+    return {
+      key: column.key,
+      opens: (stack.find((panel) => shown.has(panel.column.key)) ?? stack[0]!).column.key,
+      title:
+        column.of == null
+          ? (tabs[0]!.card?.title.replace(/ ↓$/, "") ?? column.label)
+          : BENCHMARK_CATALOG[column.of.benchmark].presentation.label,
+      tabs: tabs.map(({ panel, card, measure }) => {
+        const source = card?.rows?.find(([label]) => label === "Source")?.[1];
+        return {
+          panel,
+          card,
+          label: shared(measure) && source != null ? `${measure} · ${source}` : measure,
+        };
+      }),
+    };
+  });
+}
+
+type PanelStack = ReturnType<typeof panelStacks>[number];
+
+/** The panels in `count` lanes, each joining the lane its predicted height leaves shortest, so a short panel beside a tall one leaves no gap; `index` keeps a panel's place in the group's order. Heights come from each panel's opening tab and an estimated caption, as panels are placed before they lay out. */
+function packLanes(stacks: readonly PanelStack[], count: number) {
+  const lanes = Array.from({ length: count }, () => ({
+    height: 0,
+    panels: [] as { stack: PanelStack; index: number }[],
+  }));
+  stacks.forEach((stack, index) => {
+    const lane = lanes.reduce((shortest, next) =>
+      next.height < shortest.height ? next : shortest,
+    );
+    const opening =
+      stack.tabs.find(({ panel }) => panel.column.key === stack.opens) ?? stack.tabs[0]!;
+    lane.panels.push({ stack, index });
+    lane.height +=
+      CAPTION.height +
+      (stack.tabs.length > 1 ? CAPTION.tabs : 0) +
+      ROW.top +
+      opening.panel.ranked.length * ROW.height +
+      ROW.foot;
+  });
+  return lanes.map(({ panels }) => panels);
+}
+
+/** A panel's column in place, as its card opens: the card's description, then what weighs into the column: a score's domains, a benchmark's split between the capability scores and its domains, or the benchmarks a ratio counts; memoized, as pointing at a model redraws every panel around it. */
+const ColumnAbout = memo(function ColumnAbout({ card }: { card: DashboardColumnTooltip }) {
+  const facts = card.benchmark;
+  const split = facts?.weights;
+  return (
+    <div className={styles.about}>
+      <p className={styles.body}>{card.body}</p>
+      {card.weights != null ? (
+        <div className={styles.weights}>
+          {card.weights.unit === "count" ? (
+            <span className={styles.counted}>{card.weights.caption}</span>
+          ) : null}
+          <ColumnWeightsLegend weights={card.weights} />
+        </div>
+      ) : facts != null ? (
+        <div className={styles.weights}>
+          {split == null || split.intelligence + split.agentic === 0 ? null : (
+            <ul className="column-weights-legend">
+              {CAPABILITIES.flatMap(({ key, name }) =>
+                split[key] === 0
+                  ? []
+                  : [
+                      <li
+                        key={key}
+                        style={{ "--tile-tone": `var(--capability-${key})` } as CSSProperties}
+                      >
+                        <span>{name}</span>
+                        <span>{formatWeight(split[key])}</span>
+                      </li>,
+                    ],
+              )}
+            </ul>
+          )}
+          {facts.domains.length === 0 ? null : <DomainShareLegend domains={facts.domains} />}
+        </div>
+      ) : null}
+    </div>
+  );
+});
+
+function rowHeight(width: number) {
+  // Two lines of a narrow name use 14px each, leaving 4px between neighbouring labels.
+  return width < 420 ? 32 : ROW.height;
+}
+
+function Rows({
+  panel,
+  title,
+  width,
+  located,
+  lit,
+  litName,
+  darkTheme,
+  matches,
+  onPoint,
+  onPick,
+}: BarRowProps & { panel: BarPanelData; title: string }) {
+  const { column, ranked } = panel;
+  const id = useId();
+  const trails = useMemo(
+    () =>
+      modelTrails(
+        id,
+        ranked.map(({ row }) => providerChartColor(row.model.provider)),
+      ),
+    [id, ranked],
+  );
+  const place = (amount: number) => axisPlace(amount, column);
+  const step = rowHeight(width);
+  const values =
+    ROW.valueGap +
+    Math.ceil(Math.max(...ranked.map(({ reading }) => monoWidth(reading.text, "caption"))));
+  const available = width - NAME_X - ROW.gap - values;
+  const nameWidth =
+    step > ROW.height ? clamp(available / 2, ROW.nameLeast, ROW.nameNarrow) : ROW.name;
+  const characters = Math.floor(nameWidth / ROW.character);
+  const start = NAME_X + nameWidth + ROW.gap;
+  const plotWidth = Math.max(width, start + ROW.span + values);
+  const span = plotWidth - start - values;
+  const scale = axisScale(
+    ranked.map(({ reading }) => place(reading.amount)),
+    column,
+    Math.max(2, Math.floor(span / AXIS_LABEL)),
+  );
+  const across = (place: number) => start + scale.lift(place) * span;
+  // A ratio's 1× reference stays visible when the axis includes it.
+  const reference = column.reference == null ? null : place(column.reference);
+  const rowY = (index: number) => ROW.top + (index + 0.5) * step;
+  const bottom = ROW.top + ranked.length * step;
+  const height = bottom + ROW.foot;
+  // The median of the panel's readings, as Pareto marks its medians; a panel of one or two has none worth drawing.
+  const middle = medianOfFinite(ranked.map(({ reading }) => reading.amount));
+  const median =
+    middle == null || ranked.length < 3
+      ? null
+      : { x: across(place(middle)), value: column.format(middle) };
+  // A lit model this panel holds no result for is named where the lit row would be, so the panel's dimming says why.
+  const missing = lit != null && !ranked.some(({ key }) => key === lit) ? litName : null;
+  const stars = ranked.map(
+    ({ key, reading }, index) =>
+      ({
+        key,
+        x: across(place(reading.amount)),
+        y: rowY(index),
+        role: key === lit ? "leader" : "frontier",
+        scale: key === lit || index === 0 ? 1.15 : 0.96,
+      }) as const,
+  );
+  // The lit model's row reads its value on the axis, as every row chart's pointer does, in each panel that holds it.
+  const litIndex = ranked.findIndex(({ key }) => key === lit);
+  const litEntry = litIndex < 0 ? null : { ...ranked[litIndex]!, star: stars[litIndex]! };
+  const litColor = litEntry == null ? null : providerChartColor(litEntry.row.model.provider);
+  const guides =
+    litEntry == null ? [] : [starGuide(litEntry.star.x, litEntry.star.y, litEntry.reading.text)];
+  const named = new Set([
+    ...(lit == null ? [] : [lit]),
+    ...located.map((row) => modelVariantKey(row.model)),
+  ]);
+  // Only a panel on screen as it draws plays its rows' entrance: SVG transforms animate on the main thread, so a group's dozens of panels growing at once, most of them out of sight, would stall every frame; the rest draw settled.
+  const plot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = plot.current!.getBoundingClientRect();
+    if (box.bottom > 0 && box.top < window.innerHeight) plot.current!.dataset.enter = "";
+  }, []);
+  return (
+    <div className={styles.scroll} ref={plot}>
+      <svg
+        className={styles.plot}
+        viewBox={`0 0 ${plotWidth} ${height}`}
+        width={plotWidth}
+        height={height}
+        role="img"
+        aria-label={`${title}: ${ranked.map(({ row, reading }) => `${modelName(row.model)} ${reading.text}`).join(", ")}`}
+        {...pickHandlers({
+          hitAt: ({ x, y }) => {
+            const index = Math.floor((y - ROW.top) / step);
+            const star = stars[index];
+            if (star == null) return null;
+            const valueStart = plotWidth - values + ROW.valueGap / 2;
+            return x <= star.x + step / 2 || x >= valueStart ? ranked[index]! : null;
+          },
+          onPoint: (hit, { y }) => {
+            // Keep the preview as the pointer crosses from a star to its number. The gap still clears a pin on click.
+            if (hit == null && litEntry != null && Math.abs(y - litEntry.star.y) < step / 2) return;
+            onPoint(hit?.key ?? null);
+          },
+          onPick: (hit) => {
+            if (hit == null) onPoint(null);
+            else onPick(hit.row);
+          },
+        })}
+        onPointerLeave={() => onPoint(null)}
+      >
+        {trails.defs}
+        {stars.length > 1 && (
+          <g className={styles.curve} style={{ transformOrigin: `${start}px 0` }}>
+            <RankCurve stars={stars} start={start} top={ROW.top} bottom={bottom} />
+          </g>
+        )}
+        {reference != null && scale.ticks.some(({ place }) => place === reference) && (
+          <line
+            className={styles.reference}
+            x1={across(reference)}
+            x2={across(reference)}
+            y1={ROW.top - 6}
+            y2={bottom}
+          />
+        )}
+        <XAxisTicks
+          ticks={scale.ticks.map(({ place: tick }) => tick)}
+          xPoint={across}
+          y={bottom}
+          labelMinGap={AXIS_LABEL}
+          format={(tick) => scale.ticks.find(({ place: each }) => each === tick)!.label}
+          readings={guides.map(({ reading }) => reading)}
+          keyPrefix={id}
+        />
+        {median != null && missing == null && (
+          <>
+            <line
+              className={plotStyles.medianAxis}
+              x1={median.x}
+              x2={median.x}
+              y1={ROW.top - 6}
+              y2={ROW.top + 1}
+            />
+            <text
+              className={plotStyles.medianLabel}
+              x={median.x}
+              y={ROW.top - 14}
+              textAnchor="middle"
+            >
+              {`MED ${median.value}`}
+            </text>
+          </>
+        )}
+        {/* The note takes the median's reading's line while it shows, so the two never collide. */}
+        {missing == null ? null : (
+          <text className={`${styles.name} ${styles.lit}`} x={ROW.rank + ROW.gap} y={ROW.top - 14}>
+            {`${clippedName(missing, Math.floor((plotWidth - ROW.rank - ROW.gap) / ROW.character) - MISSING.length)}${MISSING}`}
+          </text>
+        )}
+        {ranked.map((entry, index) => (
+          <RankedRow
+            key={entry.key}
+            entry={entry}
+            rank={index + 1}
+            y={stars[index]!.y}
+            start={start}
+            end={stars[index]!.x}
+            width={plotWidth}
+            characters={characters}
+            trail={trails.fills[index]!}
+            role={stars[index]!.role}
+            scale={stars[index]!.scale}
+            match={matches?.has(entry.key) === true}
+            named={named.has(entry.key)}
+            darkTheme={darkTheme}
+          />
+        ))}
+        {litColor != null && <XAxisGuides color={litColor} bottom={bottom} guides={guides} />}
+      </svg>
+    </div>
+  );
+}
+
+/** One row of a panel, memoized so pointing at a model redraws only the rows it lights or unlights rather than every row of every panel. */
+const RankedRow = memo(function RankedRow({
+  entry: { row, reading },
+  rank,
+  y,
+  start,
+  end,
+  width,
+  characters,
+  trail,
+  role,
+  scale,
+  match,
+  named,
+  darkTheme,
+}: {
+  entry: RankedBar;
+  rank: number;
+  y: number;
+  start: number;
+  end: number;
+  width: number;
+  characters: number;
+  trail: string;
+  role: SkyStarRole;
+  scale: number;
+  match: boolean;
+  named: boolean;
+  darkTheme: boolean;
+}) {
+  const logo = providerLogo(row.model.provider);
+  const color = providerChartColor(row.model.provider);
+  const name = modelName(row.model);
+  const [first, second] =
+    rowHeight(width) > ROW.height ? balancedNameLines(name, characters) : [name, null];
+  return (
+    <g
+      className={[styles.target, role === "leader" && styles.on, match && styles.match]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <text className={styles.rank} x={ROW.rank} y={y} dy="0.34em" textAnchor="end">
+        {rank}
+      </text>
+      <PlotLogo href={logo} x={ROW.rank + ROW.gap} y={y - ROW.logo / 2} size={ROW.logo} />
+      <text
+        className={named || rank === 1 ? `${styles.name} ${styles.lit}` : styles.name}
+        x={NAME_X}
+        y={second == null ? y : y - 7}
+        dy="0.34em"
+      >
+        {clippedName(first, characters)}
+        {second != null && (
+          <tspan x={NAME_X} dy={14}>
+            {clippedName(second, characters)}
+          </tspan>
+        )}
+      </text>
+      <g className={styles.line} opacity={reading.estimated ? MUTED_STAR_GLOW : 1}>
+        <rect
+          x={start}
+          y={y - 0.5}
+          width={end - start}
+          height={1}
+          fill={named && role !== "leader" ? color : trail}
+          shapeRendering="crispEdges"
+        />
+      </g>
+      <g
+        className={styles.rider}
+        style={{ "--run": `${start - end}px` } as CSSProperties}
+        opacity={reading.estimated ? MUTED_STAR_GLOW : 1}
+      >
+        <Star x={end} y={y} color={color} role={role} scale={scale} darkTheme={darkTheme} />
+      </g>
+      <text
+        className={reading.estimated ? `${styles.value} ${styles.estimated}` : styles.value}
+        x={width - 2}
+        y={y}
+        textAnchor="end"
+        dy="0.34em"
+      >
+        {reading.text}
+      </text>
+    </g>
+  );
+});
+
+/** The light theme and browsers without WebGL use the same solid or ringed marks as the live charts. */
+function Star({
+  x,
+  y,
+  color,
+  role,
+  scale,
+  darkTheme,
+}: {
+  x: number;
+  y: number;
+  color: string;
+  role: SkyStarRole;
+  scale: number;
+  darkTheme: boolean;
+}) {
+  const image = darkTheme ? stillStarImage(color, role) : null;
+  if (image == null) return <StarMark cx={x} cy={y} color={color} radius={4 * scale} />;
+  const span = stillStarSpan(role) * scale;
+  return (
+    <image
+      href={image}
+      x={x - span / 2}
+      y={y - span / 2}
+      width={span}
+      height={span}
+      pointerEvents="none"
+    />
+  );
+}
+
+function modelOptions(rows: readonly TableRow[]): ModelOption[] {
+  const byId = new Map<string, ModelOption>();
+  for (const row of rows) {
+    const id = modelLinkName(row.model);
+    if (id == null) continue;
+    const intelligence = row.model.scores.intelligence_score;
+    const known = byId.get(id);
+    if (known != null && known.intelligence >= intelligence) continue;
+    byId.set(id, {
+      id,
+      name: modelName({ ...row.model, reasoning_effort: null }),
+      provider: row.model.provider,
+      lab: providerDisplayName(row.model.provider),
+      intelligence,
+      released: row.model.release_date ?? null,
+    });
+  }
+  return [...byId.values()];
+}
+
+/** The readout names a model and its lab only: each panel already gives the model's place beside its value. */
+function readoutEntry(row: TableRow, unpin: (() => void) | undefined): ReadoutEntry {
+  return {
+    name: modelName(row.model),
+    logo: providerLogo(row.model.provider),
+    facts: [providerDisplayName(row.model.provider)],
+    open: () => openModelSheet(row.model),
+    unpin,
+  };
+}
+
+/** Each panel shares one gradient per lab colour. The fills follow row order so moving the pointer needn't rebuild the gradients. */
+function modelTrails(id: string, colors: readonly string[]) {
+  const byColor = new Map(
+    Array.from(new Set(colors), (color, index) => [color, `${id}-trail-${index}`]),
+  );
+  const defs = (
+    <defs>
+      {Array.from(byColor, ([color, trail]) => (
+        <linearGradient key={color} id={trail}>
+          <stop stopColor="var(--ink)" stopOpacity={0} />
+          <stop offset="0.18" stopColor="var(--ink)" stopOpacity={0.07} />
+          <stop offset="0.52" stopColor="var(--ink)" stopOpacity={0.12} />
+          <stop offset="0.85" stopColor={color} stopOpacity={0.68} />
+          <stop offset="1" stopColor={`color-mix(in srgb, ${color} 78%, var(--ink))`} />
+        </linearGradient>
+      ))}
+    </defs>
+  );
+  return { defs, fills: colors.map((color) => `url(#${byColor.get(color)})`) };
+}

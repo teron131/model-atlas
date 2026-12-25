@@ -137,8 +137,8 @@ const MarkdownImage: NonNullable<Components["img"]> = async ({ src = "", alt = "
   if (typeof src !== "string") {
     return null;
   }
-  const size = documentImageSize(src);
   const asset = methodologyAsset(src);
+  const size = documentImageSize(asset);
   let imageSource = src;
   if (asset != null) {
     const source = await readFile(join(process.cwd(), "docs", documentAssetPath(asset)));

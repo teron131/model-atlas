@@ -1,4 +1,4 @@
-/** The dashboard's checklist: a searchable list of choices with an All row, an optional preset row, and sortable columns, which the benchmark, organization, and provider pickers render, and the sort control and ordering that the evidence tables share with it. */
+/** The dashboard's checklist: a searchable list of choices with an All row, an optional preset row, and sortable columns, which every picker of many choices renders, and the sort control and ordering that the evidence tables share with it. */
 
 import { Boxes, Star } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";

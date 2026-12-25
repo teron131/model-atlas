@@ -6,7 +6,7 @@ import {
   benchmarkDomainShares,
 } from "../../../src/model-atlas/benchmarks/catalog";
 import type { ModelAtlasColumnTooltips } from "../../../src/model-atlas/config/tooltips";
-import { domainShares } from "../../shared/DomainShares";
+import { primaryDomain } from "../../shared/DomainShares";
 import { benchmarkLabels } from "../shared/benchmark-display";
 import {
   filterSearchDocuments,
@@ -140,7 +140,7 @@ const benchmarkSuggestions = benchmarkMetricColumns.map(
         key: column.key,
         name,
         column: column.label,
-        domain: domainShares(column.benchmark)[0]?.domain ?? null,
+        domain: primaryDomain(column.benchmark)?.domain ?? null,
       },
       primary: [name, column.label],
     };
@@ -158,7 +158,7 @@ export function searchedLabels(columnQuery: string): SearchedLabel[] {
   return searchLabels.filter((entry) => named.has(entry)).map(({ label }) => label);
 }
 
-/** Labels, then benchmarks in the table's order, that the part being typed, the text after the last comma, matches by name; a part that already names a label is offered none. */
+/** Labels, then benchmarks in the table's order, that the part being typed, the text after the last comma, matches by name; a part that already names a label is offered benchmarks alone. */
 export function tableSearchSuggestions(query: string): TableSearchSuggestion[] {
   const part = query.slice(query.lastIndexOf(",") + 1);
   if (!hasSearchQuery(part)) return [];
@@ -197,7 +197,7 @@ export function tableColumnView(
     ]),
   ];
   const searchMatchCount = searchMatches.length;
-  const searchQuery = searchMatchCount > 0 ? query : "";
+  const matchedQuery = searchMatchCount > 0 ? query : "";
   // Reuse the full-column ranking so the visible set and match count cannot promote different fuzzy matches.
   const matchingKeys = searchMatchCount > 0 ? new Set(searchMatches) : presetColumnKeys[preset];
   // Community columns show only while an active ranking supplies their header card.
@@ -210,7 +210,7 @@ export function tableColumnView(
     ),
     "change",
   ];
-  return { searchQuery, searchMatchCount, keys };
+  return { matchedQuery, searchMatchCount, keys };
 }
 
 /**

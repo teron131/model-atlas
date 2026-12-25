@@ -3,52 +3,57 @@
 import { memo, useMemo } from "react";
 
 import { canonicalModelKey } from "../../../../src/model-atlas/identity/normalization";
-import { collapsedModels, modelVariantKey } from "../../../../src/model-atlas/stats/model-variants";
-import {
-  type ModelAtlasModel,
-  type ModelAtlasPayload,
-} from "../../../../src/model-atlas/stats/types";
+import { collapsedModels } from "../../../../src/model-atlas/stats/model-variants";
+import type { ModelAtlasModel, ModelAtlasPayload } from "../../../../src/model-atlas/stats/types";
 import { captureFileToken } from "../../capture/png";
+import { scoreAxisScale } from "../../plot/axis-scale";
+import { SCATTER_CHART_MARGIN } from "../../plot/geometry";
 import { ResearchRegion } from "../../ResearchRegions";
-import { modelName, shortLabel } from "../../shared/model-display";
+import { capabilityNames } from "../../shared/benchmark-display";
+import { formatScore } from "../../shared/format";
+import { modelName } from "../../shared/model-display";
 import { modelSearchDocument } from "../../shared/model-filters";
 import { modelSuggestionRow } from "../../shared/ModelSuggestions";
 import { updateDashboardUrl, useUrlState } from "../../use-url-state";
-import { ChartFind, chartFindMatches, termTargets, useChartFind } from "../ChartFind";
-import { finite, formatTooltipNumber, formatTooltipScore } from "../format";
-import { GraphToggle } from "../GraphToggle";
-import { scoreAxisScale } from "../plot/axis-scale";
-import { SCATTER_CHART_MARGIN } from "../plot/Primitives";
+import { ChartFind, type FindableModels, termTargets, useChartFind } from "../ChartFind";
+import { ChartToggle } from "../ChartToggle";
 import {
   automaticResourceKeys,
-  FRONTIER_AXIS_KEYS,
-  frontierBenchmarkCorrelationByBenchmark,
-  frontierBenchmarkOptions,
-  type FrontierBenchmarkRow,
-  frontierBenchmarkRows,
+  benchmarkCorrelations,
   isNormalizedAlone,
   isScoreAxis,
-  performanceComparisonRows,
+  PARETO_AXIS_KEYS,
+  paretoBenchmarkOptions,
+  type ParetoRow,
+  paretoRows,
   positiveMetric,
   readsAsPoints,
-  referenceFrontierBenchmarkRows,
+  referenceParetoRows,
+  strongestRowByFamily,
 } from "./analysis";
 import { BenchmarkSelect } from "./BenchmarkSelect";
-import { commonBenchmarkComparison } from "./common-evidence";
+import { comparedModels } from "./common-evidence";
 import { CommonEvidence } from "./CommonEvidence";
-import { ParetoFigureFoot, ParetoFigureTop } from "./Figure";
+import { formatTooltipNumber } from "./format";
 import {
-  frontierAxisDescription,
-  frontierAxisMetricLabel,
-  frontierBenchmarkAxisConfig,
-  frontierBenchmarkAxisConfigFor,
-  frontierBenchmarkReadoutFacts,
-  frontierScoreAxisScale,
-  frontierXAxisScale,
+  paretoAxisConfig,
+  paretoAxisConfigFor,
+  paretoAxisDescription,
+  paretoAxisMetricLabel,
+  paretoReadoutFacts,
+  paretoScoreAxisScale,
+  paretoXAxisScale,
 } from "./presentation";
-import { FrontierBenchmarkScatterPlot } from "./ScatterPlot";
+import { ParetoScatterPlot } from "./ScatterPlot";
 
 import styles from "../graphs.module.css";
+
+/** The find field offers one model per family, whose every plotted effort a match lights. */
+const FINDABLE_FAMILIES: FindableModels<ModelAtlasModel> = {
+  describe: modelSuggestionRow,
+  publishedId: (model) => model.id ?? model.name,
+  matchKey: canonicalModelKey,
+};
 
 type ParetoPanelProps = {
   payload: ModelAtlasPayload;
@@ -69,27 +74,23 @@ export const ParetoPanel = memo(function ParetoPanel({
   const [performance, setPerformance] = useUrlState("performance");
   const [benchmarkKeys] = useUrlState("benchmark");
   const [axisKey, setAxisKey] = useUrlState("axes");
+  const portfolio = payload.metadata.scoring.benchmark_portfolio;
   const benchmarkRows = useMemo(
-    () => frontierBenchmarkRows(models, payload.metadata.scoring.benchmark_portfolio, axisKey),
-    [models, payload.metadata.scoring.benchmark_portfolio, axisKey],
+    () => paretoRows(models, portfolio, axisKey),
+    [models, portfolio, axisKey],
   );
   const referenceRows = useMemo(
-    () =>
-      referenceFrontierBenchmarkRows(
-        referenceModels,
-        payload.metadata.scoring.benchmark_portfolio,
-        axisKey,
-      ),
-    [referenceModels, payload.metadata.scoring.benchmark_portfolio, axisKey],
+    () => referenceParetoRows(referenceModels, portfolio, axisKey),
+    [referenceModels, portfolio, axisKey],
   );
   const benchmarkOptions = useMemo(
     () =>
-      frontierBenchmarkOptions(benchmarkRows).map((option) => {
+      paretoBenchmarkOptions(benchmarkRows).map((option) => {
         if (isScoreAxis(axisKey)) return option;
         const measured = benchmarkRows.find(
           (row) =>
             row.baseBenchmarkKey === option.key &&
-            positiveMetric(frontierBenchmarkAxisConfig[axisKey].get(row)),
+            positiveMetric(paretoAxisConfig[axisKey].get(row)),
         );
         const unit = measured?.resourcePolicy?.unit === "total" ? "full run" : "per task";
         const measure =
@@ -98,15 +99,12 @@ export const ParetoPanel = memo(function ParetoPanel({
           ...option,
           detail: measured
             ? `${measure} · ${unit}`
-            : `No measured ${frontierBenchmarkAxisConfig[axisKey].shortLabel.toLowerCase()}`,
+            : `No measured ${paretoAxisConfig[axisKey].shortLabel.toLowerCase()}`,
         };
       }),
     [benchmarkRows, axisKey],
   );
-  const correlations = useMemo(
-    () => frontierBenchmarkCorrelationByBenchmark(referenceRows),
-    [referenceRows],
-  );
+  const correlations = useMemo(() => benchmarkCorrelations(referenceRows), [referenceRows]);
   const activeKeys = useMemo(() => {
     if (performance !== "benchmarks") {
       return automaticResourceKeys(referenceRows, axisKey);
@@ -120,62 +118,33 @@ export const ParetoPanel = memo(function ParetoPanel({
   const resourceAxis = !isScoreAxis(axisKey);
   const aggregate = activeKeys.length > 1;
   const needsEvidence = resourceAxis || !publishedPerformance;
+  const selection = useMemo(
+    () => ({ referenceRows, benchmarkKeys: activeKeys, performance, axisKey }),
+    [referenceRows, activeKeys, performance, axisKey],
+  );
   const comparison = useMemo(
-    () => commonBenchmarkComparison(benchmarkRows, referenceRows, activeKeys, axisKey),
-    [benchmarkRows, referenceRows, activeKeys, axisKey],
+    () => comparedModels(models, benchmarkRows, selection),
+    [models, benchmarkRows, selection],
   );
-  const axisConfig = useMemo(
-    () => frontierBenchmarkAxisConfigFor(axisKey, aggregate),
-    [axisKey, aggregate],
-  );
-  const rows = useMemo(
-    () =>
-      performanceComparisonRows(models, comparison.rows, performance, axisKey).filter((row) =>
-        positiveMetric(axisConfig.get(row), aggregate || !resourceAxis),
-      ),
-    [models, comparison.rows, performance, axisKey, axisConfig, aggregate, resourceAxis],
-  );
+  const { rows } = comparison;
   // The evidence lists every reasoning variant even while the plot shows one star per model, so each model's row counts and compares all its efforts.
-  const evidence = useMemo(() => {
-    if (variantModels === models) return { ...comparison, rows };
-    const variantComparison = commonBenchmarkComparison(
-      frontierBenchmarkRows(variantModels, payload.metadata.scoring.benchmark_portfolio, axisKey),
-      referenceRows,
-      activeKeys,
-      axisKey,
-    );
-    return {
-      ...variantComparison,
-      rows: performanceComparisonRows(
-        variantModels,
-        variantComparison.rows,
-        performance,
-        axisKey,
-      ).filter((row) => positiveMetric(axisConfig.get(row), aggregate || !resourceAxis)),
-    };
-  }, [
-    variantModels,
-    models,
-    comparison,
-    rows,
-    payload.metadata.scoring.benchmark_portfolio,
-    axisKey,
-    referenceRows,
-    activeKeys,
-    performance,
-    axisConfig,
-    aggregate,
-    resourceAxis,
-  ]);
-  const findDocuments = useMemo(
-    () => plottedFamilies(rows).map((model) => modelSearchDocument(model, model)),
+  const evidence = useMemo(
+    () =>
+      variantModels === models
+        ? comparison
+        : comparedModels(variantModels, paretoRows(variantModels, portfolio, axisKey), selection),
+    [variantModels, models, comparison, portfolio, axisKey, selection],
+  );
+  const axisConfig = useMemo(() => paretoAxisConfigFor(axisKey, aggregate), [axisKey, aggregate]);
+  const documents = useMemo(
+    () =>
+      [...strongestRowByFamily(rows).values()].map((row) => {
+        const model = { ...row.model, reasoning_effort: null };
+        return modelSearchDocument(model, model);
+      }),
     [rows],
   );
-  const [find, setFind] = useChartFind("pareto-find", findDocuments, modelSuggestionRow, modelId);
-  const matches = useMemo(
-    () => chartFindMatches(find, findDocuments, modelSuggestionRow, canonicalModelKey),
-    [find, findDocuments],
-  );
+  const find = useChartFind("pareto-find", documents, FINDABLE_FAMILIES);
   const snapshotDocuments = useMemo(
     () => collapsedModels(referenceModels).map((model) => modelSearchDocument(model, model)),
     [referenceModels],
@@ -202,36 +171,36 @@ export const ParetoPanel = memo(function ParetoPanel({
           .join(", ")
       : `${activeKeys.length} benchmarks and indexes`;
   const yLabel = publishedPerformance
-    ? `${performance === "intelligence" ? "Intelligence" : "Agentic"} Score`
+    ? `${capabilityNames[performance]} Score`
     : normalizedScore
       ? "Normalized Performance"
       : `${selectedLabel} Score`;
-  const xLabel = frontierAxisMetricLabel(axisKey, aggregate, rows);
+  const xLabel = paretoAxisMetricLabel(axisKey, aggregate, rows);
   const formatScoreTick =
     publishedPerformance || normalizedScore
       ? (value: number) => value.toFixed(0)
       : pointScore
-        ? formatTooltipScore
+        ? formatScore
         : (value: number) => `${value.toFixed(0)}%`;
-  const xAxis = frontierXAxisScale(rows.map(axisConfig.get).filter(finite), axisKey, axisConfig);
   const scoreValues = rows.map((row) => row.score);
   const yAxis =
     publishedPerformance || normalizedScore
       ? scoreAxisScale(scoreValues, { formatTick: (value) => value.toFixed(0) })
-      : frontierScoreAxisScale(scoreValues, pointScore);
+      : paretoScoreAxisScale(scoreValues, pointScore);
   const chartMetric = useMemo(
     () => ({
       // Resource steps read as "6.3× cost"; score axes keep their own names.
       noun: isScoreAxis(axisKey)
         ? axisConfig.shortLabel
-        : frontierBenchmarkAxisConfig[axisKey].shortLabel.toLowerCase(),
-      get: (row: FrontierBenchmarkRow) => axisConfig.get(row)!,
+        : paretoAxisConfig[axisKey].shortLabel.toLowerCase(),
+      get: (row: ParetoRow) => axisConfig.get(row)!,
       format: isScoreAxis(axisKey) ? formatTooltipNumber : axisConfig.format,
       xHigherIsBetter: axisConfig.xHigherIsBetter,
       logarithmic: axisConfig.logarithmic,
     }),
     [axisConfig, axisKey],
   );
+  const xAxis = paretoXAxisScale(rows.map(chartMetric.get), axisKey, axisConfig);
   const evidenceLabel = publishedPerformance
     ? "automatic"
     : benchmarkKeys == null
@@ -249,7 +218,7 @@ export const ParetoPanel = memo(function ParetoPanel({
       : `No models have both ${yLabel} and ${axisConfig.shortLabel}. Change the evidence, axis, or filters.`;
   // Pareto's left margin also holds its score spread beside the tick labels.
   const plotMargin = { ...SCATTER_CHART_MARGIN, left: 76, right: 20 };
-  const note = rows.length > 0 ? frontierAxisDescription(axisKey, aggregate, rows[0]) : null;
+  const note = rows.length > 0 ? paretoAxisDescription(axisKey, aggregate, rows[0]) : null;
   return (
     <ResearchRegion
       id="pareto"
@@ -257,8 +226,9 @@ export const ParetoPanel = memo(function ParetoPanel({
       plane={styles.panel}
       capture={{ title: "Performance tradeoffs", fileName: captureFileName }}
     >
-      <ParetoFigureTop
-        yAxisControl={
+      {/* Each axis's choice sits on the chart edge it controls: performance over the y-axis, the resource under the x-axis. */}
+      <div className={styles.figureTop}>
+        <div className={styles.axisControl}>
           <BenchmarkSelect
             options={benchmarkOptions}
             selectedKeys={activeKeys}
@@ -266,26 +236,21 @@ export const ParetoPanel = memo(function ParetoPanel({
             performance={{ value: performance, onChange: setPerformance }}
             onChange={(keys) => updateDashboardUrl({ performance: "benchmarks", benchmark: keys })}
           />
-        }
-        find={
-          rows.length === 0 ? null : (
+          {rows.length === 0 ? null : (
             <ChartFind
               label="Locate models on the Pareto chart"
               find={find}
-              documents={findDocuments}
-              describe={modelSuggestionRow}
-              onChange={setFind}
               nothingFound={nothingFound}
             />
-          )
-        }
-      />
+          )}
+        </div>
+      </div>
       {rows.length === 0 ? (
         <p className={styles.emptyChart} role="status">
           {emptyMessage}
         </p>
       ) : (
-        <FrontierBenchmarkScatterPlot
+        <ParetoScatterPlot
           rows={[...rows].sort((left, right) => left.score - right.score)}
           metric={chartMetric}
           xDomain={xAxis.domain}
@@ -297,32 +262,26 @@ export const ParetoPanel = memo(function ParetoPanel({
           margin={plotMargin}
           keyPrefix={`pareto-${performance}-${axisKey}-${activeKeys.join("-")}`}
           ariaLabel={`${yLabel} versus ${xLabel}${axisConfig.logarithmic ? " (logarithmic)" : ""} scatter plot`}
-          getScore={(row) => row.score}
-          getModel={(row) => row.model}
-          getKey={(row) => modelVariantKey(row.model)}
-          getFacts={(row) =>
-            frontierBenchmarkReadoutFacts(row, axisConfig, chartMetric.noun, performance)
-          }
-          getLabel={(row) => shortLabel(row.model)}
+          getFacts={(row) => paretoReadoutFacts(row, axisConfig, chartMetric.noun, performance)}
           connectReasoningVariants={showVariants}
-          matches={matches}
+          matches={find.matches}
           located={find.located}
         />
       )}
-      <ParetoFigureFoot
-        xAxisControl={
-          <GraphToggle
+      <div className={styles.figureFoot}>
+        <div className={`${styles.axisControl} ${styles.axisControlX}`}>
+          <ChartToggle
             legend="X axis"
             // Each choice names what the axis would plot: a ratio such as Cost× across several benchmarks, the measured amount for one.
-            options={FRONTIER_AXIS_KEYS.map((key) => ({
+            options={PARETO_AXIS_KEYS.map((key) => ({
               key,
-              label: frontierBenchmarkAxisConfigFor(key, aggregate).shortLabel,
+              label: paretoAxisConfigFor(key, aggregate).shortLabel,
             }))}
             selectedKey={axisKey}
             onSelect={setAxisKey}
           />
-        }
-      />
+        </div>
+      </div>
       {/* The caption and evidence read on the page; an exported image is the figure alone. */}
       <div className={styles.figureCaption} data-capture-exclude>
         {rows.length > 0 && explanation != null ? <p>{explanation}</p> : null}
@@ -340,19 +299,3 @@ export const ParetoPanel = memo(function ParetoPanel({
     </ResearchRegion>
   );
 });
-
-// The id the model sheet's link names a model by.
-function modelId(model: ModelAtlasModel): string | null {
-  return model.id ?? model.name;
-}
-
-/** One model per plotted family, from its highest-scoring row and without an effort, as the find field offers and names it. */
-function plottedFamilies(rows: readonly FrontierBenchmarkRow[]): ModelAtlasModel[] {
-  const strongest = new Map<string, FrontierBenchmarkRow>();
-  for (const row of rows) {
-    const family = canonicalModelKey(row.model);
-    const held = strongest.get(family);
-    if (held == null || row.score > held.score) strongest.set(family, row);
-  }
-  return [...strongest.values()].map((row) => ({ ...row.model, reasoning_effort: null }));
-}

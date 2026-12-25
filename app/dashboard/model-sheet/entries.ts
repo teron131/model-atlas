@@ -14,12 +14,11 @@ import type {
 } from "../../../src/model-atlas/stats/types";
 import {
   automaticResourceKeys,
-  type FrontierBenchmarkRow,
-  frontierBenchmarkRows,
-  performanceComparisonRows,
-  referenceFrontierBenchmarkRows,
+  type ParetoRow,
+  paretoRows,
+  referenceParetoRows,
 } from "../graphs/pareto/analysis";
-import { commonBenchmarkComparison } from "../graphs/pareto/common-evidence";
+import { comparedModels } from "../graphs/pareto/common-evidence";
 import { modelName } from "../shared/model-display";
 import { leaderboardRows, type TableRow } from "../table/leaderboard-rows";
 import { isModelSheetModel, type ModelSheetSlot } from "./open";
@@ -49,7 +48,7 @@ export type SheetEntry = {
 
 type CostEvidence = {
   portfolio: BenchmarkPortfolio;
-  referenceRows: FrontierBenchmarkRow[];
+  referenceRows: ParetoRow[];
   keys: string[];
 };
 
@@ -69,7 +68,7 @@ export function useSheetEntries(
     if (!open) return null;
     const portfolio = payload.metadata.scoring.benchmark_portfolio;
     // The Pareto chart's full-population cost rows set the references and resource keys its effort curves use.
-    const referenceRows = referenceFrontierBenchmarkRows(payload.models, portfolio, "cost");
+    const referenceRows = referenceParetoRows(payload.models, portfolio, "cost");
     return {
       collapsed: leaderboardRows(payload, false),
       variants: leaderboardRows(payload, true),
@@ -110,11 +109,20 @@ export function useSheetEntries(
   }, [populations, modelKey, effort, compareKey, compareEffort]);
 }
 
-/** The effort a sheet model shows: its own, or for a collapsed row the variant whose headline scores and latest change the row carries. */
+/** The effort a sheet model shows: its own, or a collapsed row's best. */
 export function entryEffort(entry: SheetEntry): string | null {
-  if (entry.effort != null) return entry.effort;
+  return entry.effort ?? bestEffort(entry);
+}
+
+/** The variant whose headline scores and latest change a family's collapsed row carries. */
+export function bestEffort(entry: SheetEntry): string | null {
   const [strongest] = strongestModelVariants(entry.variants.map((variant) => variant.model));
   return strongest?.reasoning_effort ?? null;
+}
+
+/** What the population a sheet model is read against holds, as a count names it. */
+export function populationNoun(entry: SheetEntry): string {
+  return entry.effort == null ? "models" : "reasoning variants";
 }
 
 /** A sheet model's family name, without the effort it shows; the sheet states the effort beside it. */
@@ -136,23 +144,16 @@ function effortCurve(
   { portfolio, referenceRows, keys }: CostEvidence,
 ): SheetEntry["efforts"] {
   if (models.length < 2) return { points: [], benchmarkCount: 0 };
-  const comparison = commonBenchmarkComparison(
-    frontierBenchmarkRows(models, portfolio, "cost"),
+  const { rows } = comparedModels(models, paretoRows(models, portfolio, "cost"), {
     referenceRows,
-    keys,
-    "cost",
-  );
-  const rows = performanceComparisonRows(models, comparison.rows, "intelligence", "cost");
+    benchmarkKeys: keys,
+    performance: "intelligence",
+    axisKey: "cost",
+  });
   const points = rows
-    .flatMap((row): EffortPoint[] =>
-      row.model.reasoning_effort != null && row.cost != null && row.cost > 0
-        ? [
-            {
-              effort: row.model.reasoning_effort,
-              cost: row.cost,
-              intelligence: row.score,
-            },
-          ]
+    .flatMap(({ model, cost, score }): EffortPoint[] =>
+      model.reasoning_effort != null && cost != null
+        ? [{ effort: model.reasoning_effort, cost, intelligence: score }]
         : [],
     )
     .sort((left, right) => reasoningEffortRank(left.effort) - reasoningEffortRank(right.effort));

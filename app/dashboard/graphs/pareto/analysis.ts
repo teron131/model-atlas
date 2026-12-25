@@ -1,4 +1,4 @@
-/** Pareto comparison prepares model and benchmark coordinates, common reference normalization, and resource selection independently of plot presentation. */
+/** Pareto's rows: one model variant's result on one benchmark beside what it spent there, normalized against the whole snapshot and combined across benchmarks. `common-evidence.ts` chooses which rows a comparison may combine, and `presentation.ts` says how they read. */
 
 import {
   ARTIFICIAL_ANALYSIS_INDEX_COMPONENT_BENCHMARK_KEYS,
@@ -7,7 +7,9 @@ import {
   residualIndexBreadth,
 } from "../../../../src/model-atlas/benchmarks/index-policy";
 import { benchmarkValue } from "../../../../src/model-atlas/benchmarks/registry";
+import { canonicalModelKey } from "../../../../src/model-atlas/identity/normalization";
 import {
+  finiteNumber,
   linearScore,
   minMaxRange,
   pearsonCorrelation,
@@ -28,16 +30,16 @@ import type {
   BenchmarkResourcePolicy,
   ModelAtlasModel,
 } from "../../../../src/model-atlas/stats/types";
-import { benchmarkLabels } from "../../shared/benchmark-display";
+import { benchmarkLabels, capabilityNames } from "../../shared/benchmark-display";
 import { benchmarkMetricColumns } from "../../table/column-registry";
-import { finiteValue, toPercent } from "../format";
+import { toPercent } from "./format";
 
-export const FRONTIER_AXIS_KEYS = ["cost", "time", "tokens", "speed", "value"] as const;
-export type FrontierBenchmarkAxisKey = (typeof FRONTIER_AXIS_KEYS)[number];
+export const PARETO_AXIS_KEYS = ["cost", "time", "tokens", "speed", "value"] as const;
+export type ParetoAxisKey = (typeof PARETO_AXIS_KEYS)[number];
 export const PERFORMANCE_METRICS = ["intelligence", "agentic", "benchmarks"] as const;
 export type PerformanceMetric = (typeof PERFORMANCE_METRICS)[number];
 
-export type FrontierBenchmarkRow = {
+export type ParetoRow = {
   benchmarkKey: string;
   baseBenchmarkKey: string;
   benchmarkLabel: string;
@@ -47,20 +49,18 @@ export type FrontierBenchmarkRow = {
   score: number;
   cost: number | null;
   seconds: number | null;
-  inputTokens: number | null;
-  outputTokens: number | null;
   totalTokens: number | null;
   resourceCount?: number;
 };
 
-export type FrontierBenchmarkOption = {
+export type BenchmarkOption = {
   key: string;
   label: string;
   count: number;
   detail?: string;
 };
 
-/** Effort curves use the selected task sources with broad effort coverage, plus catalogued index proxies. */
+// Benchmarks charted even where no resource policy covers them, since sources measured them across most models' efforts.
 const EFFORT_BENCHMARK_KEYS = new Set([
   "arc_agi_2",
   "frontier_code",
@@ -74,15 +74,15 @@ const EFFORT_BENCHMARK_KEYS = new Set([
 // The Pareto chart and the model sheet both read a snapshot's whole population against the same references, so its rows are built once per population and axis.
 const referenceRowsByPopulation = new WeakMap<
   readonly ModelAtlasModel[],
-  Map<FrontierBenchmarkAxisKey, FrontierBenchmarkRow[]>
+  Map<ParetoAxisKey, ParetoRow[]>
 >();
 
-/** `frontierBenchmarkRows` for a snapshot's whole population, shared by every reader of that snapshot; `portfolio` must be the same snapshot's, and readers must not modify the rows. */
-export function referenceFrontierBenchmarkRows(
+/** `paretoRows` for a snapshot's whole population, shared by every reader of that snapshot; `portfolio` must be the same snapshot's, and readers must not modify the rows. */
+export function referenceParetoRows(
   models: ModelAtlasModel[],
   portfolio: BenchmarkPortfolio,
-  axisKey: FrontierBenchmarkAxisKey,
-): FrontierBenchmarkRow[] {
+  axisKey: ParetoAxisKey,
+): ParetoRow[] {
   let byAxis = referenceRowsByPopulation.get(models);
   if (byAxis == null) {
     byAxis = new Map();
@@ -90,19 +90,19 @@ export function referenceFrontierBenchmarkRows(
   }
   let rows = byAxis.get(axisKey);
   if (rows == null) {
-    rows = frontierBenchmarkRows(models, portfolio, axisKey);
+    rows = paretoRows(models, portfolio, axisKey);
     byAxis.set(axisKey, rows);
   }
   return rows;
 }
 
 /** Build native quality/resource pairs for the selected axis without substituting output-only telemetry for total tokens. */
-export function frontierBenchmarkRows(
+export function paretoRows(
   models: ModelAtlasModel[],
   portfolio: BenchmarkPortfolio,
-  axisKey: FrontierBenchmarkAxisKey = "cost",
-): FrontierBenchmarkRow[] {
-  const kind = axisKey === "speed" || axisKey === "value" ? "cost" : axisKey;
+  axisKey: ParetoAxisKey,
+): ParetoRow[] {
+  const kind = isScoreAxis(axisKey) ? "cost" : axisKey;
   const observations = resourceRatioObservations(models, portfolio, kind);
   const byModel = groupBy(observations, (observation) => observation.model);
   const keys = Object.entries(portfolio)
@@ -116,7 +116,7 @@ export function frontierBenchmarkRows(
     .map(([key]) => key);
   return models
     .flatMap((model) =>
-      keys.flatMap((key): FrontierBenchmarkRow[] => {
+      keys.flatMap((key): ParetoRow[] => {
         const policy = indexPolicy(key);
         const resourcePolicy = policy?.resources?.policy ?? portfolio[key]?.resourcePolicy ?? null;
         const measured =
@@ -127,16 +127,16 @@ export function frontierBenchmarkRows(
           measured.length > 0
             ? measured
             : [{ benchmarkKey: key, quality: nativeScore!, amount: null, weight: 1 }];
-        return components.map((observation): FrontierBenchmarkRow => {
+        return components.map((observation): ParetoRow => {
           const sourceKey = observation.benchmarkKey;
           const resourceKey = policy?.resources?.key ?? sourceKey;
           const task = benchmarkTaskMetrics(model, resourceKey);
-          const inputTokens = finiteValue(task?.input_tokens);
-          const outputTokens = finiteValue(task?.output_tokens);
+          const inputTokens = finiteNumber(task?.input_tokens);
+          const outputTokens = finiteNumber(task?.output_tokens);
           const totalTokens =
             inputTokens != null && inputTokens >= 0 && outputTokens != null && outputTokens >= 0
               ? inputTokens + outputTokens
-              : finiteValue(task?.tokens);
+              : finiteNumber(task?.tokens);
           return {
             benchmarkKey: policy == null ? sourceKey : key,
             baseBenchmarkKey: key,
@@ -145,11 +145,9 @@ export function frontierBenchmarkRows(
             weight: observation.weight,
             resourcePolicy,
             model,
-            score: policy != null ? observation.quality : toPercent(observation.quality)!,
-            cost: kind === "cost" ? observation.amount : finiteValue(task?.cost),
-            seconds: kind === "time" ? observation.amount : finiteValue(task?.seconds),
-            inputTokens,
-            outputTokens,
+            score: policy != null ? observation.quality : toPercent(observation.quality),
+            cost: kind === "cost" ? observation.amount : finiteNumber(task?.cost),
+            seconds: kind === "time" ? observation.amount : finiteNumber(task?.seconds),
             totalTokens: kind === "tokens" ? observation.amount : totalTokens,
           };
         });
@@ -159,11 +157,9 @@ export function frontierBenchmarkRows(
 }
 
 /** Aggregate each paired variant basket; quality keeps a mean while resource amounts use source-weighted medians. */
-export function aggregateFrontierBenchmarkRows(
-  rows: FrontierBenchmarkRow[],
-): FrontierBenchmarkRow[] {
+export function aggregateParetoRows(rows: ParetoRow[]): ParetoRow[] {
   return [...groupBy(rows, (row) => modelVariantKey(row.model)).values()]
-    .map((modelRows): FrontierBenchmarkRow => {
+    .map((modelRows): ParetoRow => {
       const first = modelRows[0]!;
       return {
         benchmarkKey: "all",
@@ -175,8 +171,6 @@ export function aggregateFrontierBenchmarkRows(
         score: meanMetric(modelRows, (row) => row.score)!,
         cost: medianMetric(modelRows, (row) => row.cost),
         seconds: medianMetric(modelRows, (row) => row.seconds),
-        inputTokens: null,
-        outputTokens: null,
         totalTokens: medianMetric(modelRows, (row) => row.totalTokens),
         resourceCount: new Set(modelRows.map((row) => row.baseBenchmarkKey)).size,
       };
@@ -185,9 +179,9 @@ export function aggregateFrontierBenchmarkRows(
 }
 
 /** One benchmark in its native units: each model variant's source rows become one, quality a source-weighted mean and each resource a source-weighted median, as the aggregate combines them. */
-export function mergedBenchmarkSourceRows(rows: FrontierBenchmarkRow[]): FrontierBenchmarkRow[] {
+export function mergedBenchmarkSourceRows(rows: ParetoRow[]): ParetoRow[] {
   return [...groupBy(rows, (row) => modelVariantKey(row.model)).values()].map(
-    (sources): FrontierBenchmarkRow => {
+    (sources): ParetoRow => {
       const first = sources[0]!;
       if (sources.length === 1) return { ...first, benchmarkKey: first.baseBenchmarkKey };
       return {
@@ -197,8 +191,6 @@ export function mergedBenchmarkSourceRows(rows: FrontierBenchmarkRow[]): Frontie
         score: meanMetric(sources, (row) => row.score)!,
         cost: medianMetric(sources, (row) => row.cost),
         seconds: medianMetric(sources, (row) => row.seconds),
-        inputTokens: medianMetric(sources, (row) => row.inputTokens),
-        outputTokens: medianMetric(sources, (row) => row.outputTokens),
         totalTokens: medianMetric(sources, (row) => row.totalTokens),
       };
     },
@@ -206,18 +198,15 @@ export function mergedBenchmarkSourceRows(rows: FrontierBenchmarkRow[]): Frontie
 }
 
 /** Fixed full-population source medians define resource ratios; quality keeps its min–max reference. */
-export function normalizedFrontierBenchmarkRows(
-  rows: FrontierBenchmarkRow[],
-  referenceRows: FrontierBenchmarkRow[],
-): FrontierBenchmarkRow[] {
-  const references = (get: (row: FrontierBenchmarkRow) => number | null) =>
+export function normalizedParetoRows(rows: ParetoRow[], referenceRows: ParetoRow[]): ParetoRow[] {
+  const references = (get: (row: ParetoRow) => number | null) =>
     resourceRatioReferences(metricObservations(referenceRows, get));
   const costReferences = references((row) => row.cost);
   const tokenReferences = references((row) => row.totalTokens);
   const timeReferences = references((row) => row.seconds);
   const ratio = (value: number | null, reference: number | undefined) =>
     value != null && reference != null && reference > 0 ? value / reference : null;
-  return normalizedFrontierBenchmarkScoreRows(rows, referenceRows).map((row) => ({
+  return normalizedParetoScoreRows(rows, referenceRows).map((row) => ({
     ...row,
     cost: ratio(row.cost, costReferences.get(row.benchmarkKey)),
     seconds: ratio(row.seconds, timeReferences.get(row.benchmarkKey)),
@@ -226,10 +215,10 @@ export function normalizedFrontierBenchmarkRows(
 }
 
 /** Normalize benchmark-native quality values onto the shared 0-100 chart scale without changing resource measurements. */
-export function normalizedFrontierBenchmarkScoreRows(
-  rows: FrontierBenchmarkRow[],
-  referenceRows: FrontierBenchmarkRow[],
-): FrontierBenchmarkRow[] {
+export function normalizedParetoScoreRows(
+  rows: ParetoRow[],
+  referenceRows: ParetoRow[],
+): ParetoRow[] {
   const rangesByBenchmark = new Map(
     [...groupBy(referenceRows, (row) => row.benchmarkKey)].map(([key, benchmarkRows]) => [
       key,
@@ -259,9 +248,9 @@ export function readsAsPoints(benchmarkKey: string | undefined): boolean {
 }
 
 /** One option per benchmark whatever its sources, counting the model variants any source measured. */
-export function frontierBenchmarkOptions(rows: FrontierBenchmarkRow[]): FrontierBenchmarkOption[] {
+export function paretoBenchmarkOptions(rows: ParetoRow[]): BenchmarkOption[] {
   const options = [...groupBy(rows, (row) => row.baseBenchmarkKey)].map(
-    ([key, benchmarkRows]): FrontierBenchmarkOption => ({
+    ([key, benchmarkRows]): BenchmarkOption => ({
       key,
       label: benchmarkRows[0]!.benchmarkLabel,
       count: new Set(benchmarkRows.map((row) => modelVariantKey(row.model))).size,
@@ -274,9 +263,7 @@ export function frontierBenchmarkOptions(rows: FrontierBenchmarkRow[]): Frontier
   );
 }
 
-export function frontierBenchmarkCorrelationByBenchmark(
-  benchmarkRows: FrontierBenchmarkRow[],
-): Map<string, number | null> {
+export function benchmarkCorrelations(benchmarkRows: ParetoRow[]): Map<string, number | null> {
   const correlations = new Map<string, number | null>();
   for (const [benchmarkKey, rows] of groupBy(benchmarkRows, (row) => row.baseBenchmarkKey)) {
     correlations.set(benchmarkKey, benchmarkCorrelation(rows));
@@ -284,14 +271,12 @@ export function frontierBenchmarkCorrelationByBenchmark(
   return correlations;
 }
 
-export function isScoreAxis(axisKey: FrontierBenchmarkAxisKey): boolean {
+/** Whether an axis plots a published resource score rather than a measured resource. */
+export function isScoreAxis(axisKey: ParetoAxisKey): axisKey is "speed" | "value" {
   return axisKey === "speed" || axisKey === "value";
 }
 
-export function frontierAxisValue(
-  row: FrontierBenchmarkRow,
-  key: FrontierBenchmarkAxisKey,
-): number | null {
+export function paretoAxisValue(row: ParetoRow, key: ParetoAxisKey): number | null {
   switch (key) {
     case "cost":
       return row.cost;
@@ -300,40 +285,38 @@ export function frontierAxisValue(
     case "tokens":
       return row.totalTokens;
     case "speed":
-      return finiteValue(row.model.scores?.speed_score);
+      return finiteNumber(row.model.scores?.speed_score);
     case "value":
-      return finiteValue(row.model.scores?.value_score);
+      return finiteNumber(row.model.scores?.value_score);
   }
 }
 
 /** Keep model-wide Y scores intact; measured X values still require selected resource evidence. */
 export function performanceComparisonRows(
   models: ModelAtlasModel[],
-  evidenceRows: FrontierBenchmarkRow[],
+  evidenceRows: ParetoRow[],
   performance: PerformanceMetric,
-  axisKey: FrontierBenchmarkAxisKey,
-): FrontierBenchmarkRow[] {
+  axisKey: ParetoAxisKey,
+): ParetoRow[] {
   if (performance === "benchmarks") return evidenceRows;
   const sourceRows = isScoreAxis(axisKey)
     ? models.map(
-        (model): FrontierBenchmarkRow => ({
+        (model): ParetoRow => ({
           benchmarkKey: performance,
           baseBenchmarkKey: performance,
-          benchmarkLabel: performance === "intelligence" ? "Intelligence" : "Agentic",
+          benchmarkLabel: capabilityNames[performance],
           weight: 1,
           resourcePolicy: null,
           model,
           score: 0,
           cost: null,
           seconds: null,
-          inputTokens: null,
-          outputTokens: null,
           totalTokens: null,
         }),
       )
     : evidenceRows;
   return sourceRows.flatMap((row) => {
-    const score = finiteValue(
+    const score = finiteNumber(
       row.model.scores?.[performance === "intelligence" ? "intelligence_score" : "agentic_score"],
     );
     return score == null ? [] : [{ ...row, score }];
@@ -341,12 +324,9 @@ export function performanceComparisonRows(
 }
 
 /** Resource amounts use every active measured source independently of the selected published performance score. */
-export function automaticResourceKeys(
-  rows: FrontierBenchmarkRow[],
-  axisKey: FrontierBenchmarkAxisKey,
-): string[] {
+export function automaticResourceKeys(rows: ParetoRow[], axisKey: ParetoAxisKey): string[] {
   if (isScoreAxis(axisKey)) return [];
-  const metric = (row: FrontierBenchmarkRow) => frontierAxisValue(row, axisKey);
+  const metric = (row: ParetoRow) => paretoAxisValue(row, axisKey);
   return [
     ...new Set(
       rows.filter((row) => positiveMetric(metric(row))).map((row) => row.baseBenchmarkKey),
@@ -354,23 +334,31 @@ export function automaticResourceKeys(
   ];
 }
 
+/** Each family's highest-scoring row, by `canonicalModelKey`, the first of equal ones, in the order the families first appear. */
+export function strongestRowByFamily(rows: readonly ParetoRow[]): Map<string, ParetoRow> {
+  const strongest = new Map<string, ParetoRow>();
+  for (const row of rows) {
+    const family = canonicalModelKey(row.model);
+    const held = strongest.get(family);
+    if (held == null || row.score > held.score) strongest.set(family, row);
+  }
+  return strongest;
+}
+
 export function positiveMetric(value: number | null, allowZero = false): value is number {
   return value != null && Number.isFinite(value) && (allowZero ? value >= 0 : value > 0);
 }
 
 /** Retain the source/index weights while resisting resource outliers in the aggregate coordinate. */
-function medianMetric(
-  rows: FrontierBenchmarkRow[],
-  get: (row: FrontierBenchmarkRow) => number | null,
-): number | null {
+function medianMetric(rows: ParetoRow[], get: (row: ParetoRow) => number | null): number | null {
   const measured = metricObservations(rows, get);
   return summarizeResourceRatios(measured, new Map(measured.map((row) => [row.benchmarkKey, 1])))
     .ratio;
 }
 
 function metricObservations(
-  rows: FrontierBenchmarkRow[],
-  get: (row: FrontierBenchmarkRow) => number | null,
+  rows: ParetoRow[],
+  get: (row: ParetoRow) => number | null,
 ): ResourceRatioObservation[] {
   return rows.flatMap((row) => {
     const amount = get(row);
@@ -389,11 +377,8 @@ function metricObservations(
   });
 }
 
-function meanMetric(
-  rows: FrontierBenchmarkRow[],
-  get: (row: FrontierBenchmarkRow) => number | null,
-): number | null {
-  const measured = rows.filter((row) => finiteValue(get(row)) != null);
+function meanMetric(rows: ParetoRow[], get: (row: ParetoRow) => number | null): number | null {
+  const measured = rows.filter((row) => finiteNumber(get(row)) != null);
   const includedKeys = [...new Set(measured.map((row) => row.baseBenchmarkKey))];
   return weightedMeanOfFinite(
     measured.map((row) => ({
@@ -403,9 +388,9 @@ function meanMetric(
   );
 }
 
-function benchmarkCorrelation(rows: FrontierBenchmarkRow[]): number | null {
+function benchmarkCorrelation(rows: ParetoRow[]): number | null {
   const points = rows.flatMap((row) => {
-    const intelligenceScore = finiteValue(row.model.scores?.intelligence_score);
+    const intelligenceScore = finiteNumber(row.model.scores?.intelligence_score);
     return intelligenceScore == null ? [] : [{ x: row.score, y: intelligenceScore }];
   });
   if (points.length < 3) return null;

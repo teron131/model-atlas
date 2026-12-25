@@ -1,0 +1,328 @@
+/* The frame every research region stands in: its place on the planet, its head with the section's name, chart index, reading, and actions, and how the head folds on a phone. */
+
+/* The leaderboard's own rows. The strip at the table's right holds its planet edge, which runs on through the page gutter to the window's side. */
+.dashboard-deck {
+  --edge-strip: clamp(112px, calc(112px + (100vw - 1000px) * 0.464), max(250px, 17.5vw));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  padding: 4px var(--research-inset) 20px;
+  overflow: visible;
+}
+
+/* One even gap of sky separates the rail from the first region's name and each region from the next one's. */
+.dashboard-research-section {
+  position: relative;
+  margin-top: var(--research-gap);
+  scroll-margin-top: calc(var(--dashboard-rail-height, 48px) + 18px);
+}
+
+/*
+ * A region has no box. It stands on the planet, whose ground spans the window, rises out of the sky above the region's name and sinks into the next region's sky.
+ * A region whose chart draws its own horizon starts the ground at that plot's foot instead (`--ground-from`, `--ground-rise`), under a sky the chart paints.
+ */
+.dashboard-research-section::before {
+  position: absolute;
+  z-index: -1;
+  inset: var(--ground-from, -130px) calc(50% - 50vw) var(--ground-to, -250px);
+  background: var(--planet);
+  mask-image:
+    linear-gradient(transparent, #000 var(--ground-rise, 210px)),
+    linear-gradient(#000 calc(100% - 230px), transparent);
+  mask-composite: intersect;
+  content: "";
+  pointer-events: none;
+}
+
+/* The last region's ground carries on to the page's end. */
+.dashboard-research-section:last-of-type::before {
+  --ground-to: calc(-28px - var(--research-gap));
+  mask-image: linear-gradient(transparent, #000 var(--ground-rise, 210px));
+}
+
+/* On paper the regions share one opaque sheet that starts at the rail, and their heads are set in its ink. */
+html[data-model-atlas-theme="light"] .dashboard-research-section {
+  --scene-ink: var(--ink);
+  --scene-muted: var(--muted);
+  --scene-faint: var(--faint);
+  --scene-line: var(--line-strong);
+}
+
+html[data-model-atlas-theme="light"] .dashboard-research-section::before {
+  inset-block: calc(-1 * var(--research-gap)) -1px;
+  background: var(--paper);
+  mask-image: none;
+}
+
+html[data-model-atlas-theme="light"] .dashboard-research-section:last-of-type::before {
+  bottom: calc(-28px - var(--research-gap));
+}
+
+/* Each research region opens on the sky the way the hero does: its name at display size, its views, its chart's readout, and its actions. */
+.dashboard-section-head {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(20px, 2.6vw, 40px);
+  /* Room for the longest index, so every region's name stands the same distance above its controls. */
+  min-height: 90px;
+  margin: 0 0 clamp(14px, 1.6vw, 24px);
+  padding: 0 var(--research-inset);
+}
+
+.dashboard-section-title {
+  display: flex;
+  align-items: flex-start;
+  min-width: 0;
+  margin: 0;
+  color: var(--scene-ink);
+  font: var(--type-heading-weight) var(--type-section-size) / 1.12 var(--font-sans);
+  letter-spacing: -0.045em;
+  /* Avenir Next's Ti kerning brings the dot of the i into the T at this spacing. */
+  font-kerning: none;
+}
+
+/* A stacked region's chart names share one place with only the shown one visible. */
+.chart-names {
+  display: grid;
+}
+
+.chart-names > span {
+  grid-area: 1 / 1;
+}
+
+.chart-names > span[data-shown="false"] {
+  visibility: hidden;
+}
+
+.dashboard-section-index {
+  --view-height: 30px;
+  position: relative;
+  display: grid;
+  justify-self: start;
+}
+
+.dashboard-section-index::before {
+  position: absolute;
+  inset: calc(var(--view-height) / 2) auto calc(var(--view-height) / 2) 0;
+  width: 1px;
+  background: var(--scene-line);
+  content: "";
+}
+
+.dashboard-section-index button {
+  position: relative;
+  min-height: var(--view-height);
+  padding: 0 4px 0 14px;
+  border: 0;
+  background: none;
+  color: var(--scene-muted);
+  font: var(--type-label-weight) var(--type-label-size) / 1 var(--font-mono);
+  letter-spacing: var(--type-label-tracking);
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.dashboard-section-index button::before {
+  position: absolute;
+  left: 0.5px;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--scene-faint);
+  content: "";
+}
+
+.dashboard-section-index button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--scene-ink);
+}
+
+.dashboard-section-index button[aria-pressed="true"] {
+  cursor: default;
+  text-shadow:
+    0 0 8px #b096ff,
+    0 0 20px rgb(143 107 255 / 0.85),
+    0 0 34px #8f6bff99;
+}
+
+html[data-model-atlas-theme="light"] .dashboard-section-index button[aria-pressed="true"] {
+  text-shadow: none;
+}
+
+.dashboard-section-index button[aria-pressed="true"]::before {
+  width: 5px;
+  height: 5px;
+  background: var(--selection-star);
+  box-shadow: var(--selection-glow), var(--selection-bloom);
+}
+
+.dashboard-section-index button:focus-visible {
+  outline: 2px solid rgb(238 242 255 / 0.6);
+  outline-offset: 4px;
+}
+
+.dashboard-section-reading {
+  grid-column: 3;
+  min-width: 0;
+  container: reading / inline-size;
+}
+
+.dashboard-section-reading:empty {
+  display: none;
+}
+
+.dashboard-section-actions {
+  grid-column: -2;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  /* The last glyph, not its button, ends where the content does. */
+  margin-right: -9px;
+}
+
+/* A region's or the model sheet's square actions: save an image, copy a link, close. */
+.dashboard-action-button {
+  display: inline-grid;
+  width: var(--dashboard-icon-button-size);
+  height: var(--dashboard-icon-button-size);
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-weight: var(--type-label-weight);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
+}
+
+.dashboard-action-button:hover,
+.dashboard-action-button:focus-visible,
+.dashboard-action-button[data-state="saved"] {
+  background: var(--hover);
+  color: var(--ink);
+  outline: 0;
+}
+
+.dashboard-action-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.dashboard-action-button:active {
+  transform: translateY(1px);
+}
+
+.dashboard-action-button:disabled {
+  cursor: wait;
+  opacity: 0.58;
+}
+
+.dashboard-action-button svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-action-button {
+    transition: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .dashboard-deck {
+    --edge-strip: 0px;
+  }
+}
+
+@media (max-width: 720px), (pointer: coarse) {
+  .dashboard-section-index {
+    --view-height: 44px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* A phone heads each region with one line, starting where its plane's content does. The title already names the shown view, so the index offers only the others, and a view's button shows itself again under keyboard focus. */
+  .dashboard-section-head {
+    display: flex;
+    gap: 8px;
+    min-height: 50px;
+    margin-bottom: 0;
+    padding-inline: calc(var(--research-inset) - var(--page-gutter));
+  }
+
+  .dashboard-section-head .dashboard-section-title {
+    font-size: clamp(19px, 6.4vw, 26px);
+  }
+
+  .dashboard-section-title .chart-names > span[data-shown="false"] {
+    display: none;
+  }
+
+  .dashboard-section-index {
+    display: flex;
+  }
+
+  .dashboard-section-index::before,
+  .dashboard-section-index button::before {
+    display: none;
+  }
+
+  .dashboard-section-index button {
+    padding-inline: clamp(4px, 1.8vw, 8px);
+  }
+
+  .dashboard-section-index button[aria-pressed="true"]:not(:focus-visible) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* The icons' tap boxes reach past the name line's end, so the last glyph ends where the plane's content does. */
+  .dashboard-section-actions {
+    gap: 0;
+    margin: 0 -13px 0 auto;
+  }
+}
+
+@media (max-width: 380px) {
+  /* The narrowest phones fit the longest name, "Leaderboard", on one line with both other views and the two icons. */
+  .dashboard-section-head {
+    gap: 6px;
+  }
+
+  .dashboard-section-head .dashboard-section-title {
+    font-size: 19px;
+  }
+
+  .dashboard-section-index button {
+    padding-inline: 4px;
+    font-size: var(--type-caption-size);
+    letter-spacing: 0;
+  }
+
+  .dashboard-section-actions {
+    margin-right: -9px;
+  }
+
+  .dashboard-section-actions .dashboard-action-button {
+    width: 36px;
+  }
+}

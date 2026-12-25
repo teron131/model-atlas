@@ -39,6 +39,7 @@ import type {
 } from "../../../src/model-atlas/stats/types";
 import { type DomainShare, domainShares } from "../../shared/DomainShares";
 import { benchmarkTooltips } from "../shared/benchmark-display";
+import { formatRefreshDate } from "../shared/format";
 import { providerChartColor } from "../shared/provider-theme";
 import {
   benchmarkMetricColumns,
@@ -47,8 +48,8 @@ import {
   type TaskMetricColumn,
   taskMetricColumns,
 } from "./column-registry";
-import { scoreMetricColumns } from "./Columns";
-import { formatBenchmarkSourceValue, formatBenchmarkSpread, formatRefreshDate } from "./format";
+import { resourceRatioColumns, scoreMetricColumns } from "./Columns";
+import { formatBenchmarkSourceValue, formatBenchmarkSpread } from "./format";
 
 const limitedEvidenceRow = [
   "Limited evidence",
@@ -121,7 +122,7 @@ type TaskMetricTooltipText = {
   body: string;
 };
 
-const defaultTaskMetricText: Record<string, TaskMetricTooltipText> = {
+const defaultTaskMetricText: Record<TaskMetricColumn["metric"], TaskMetricTooltipText> = {
   cost: {
     title: "cost per task",
     body: "Reported cost to complete one task",
@@ -133,10 +134,6 @@ const defaultTaskMetricText: Record<string, TaskMetricTooltipText> = {
   tokens: {
     title: "total tokens per task",
     body: "Reported total token use for one task",
-  },
-  input_tokens: {
-    title: "input tokens per task",
-    body: "Reported input token use for one task",
   },
   output_tokens: {
     title: "output tokens per task",
@@ -300,9 +297,6 @@ function taskMetricTooltipEntry(
     return [];
   }
   const metricTooltip = defaultTaskMetricText[column.metric];
-  if (metricTooltip == null) {
-    throw new Error(`Unsupported task metric tooltip: ${column.metric}`);
-  }
   return [
     [
       column.key,
@@ -363,13 +357,17 @@ export function tableColumnTooltip(
       ),
     };
   }
-  const ratio = ratioKinds[key];
+  const ratio = resourceRatioColumns.find((column) => column.key === key);
   if (ratio != null) {
     return context?.scoring == null
       ? tooltip
       : {
           ...tooltip,
-          weights: ratioBenchmarks(ratio, context.population, context.scoring.benchmark_portfolio),
+          weights: ratioBenchmarks(
+            ratio.kind,
+            context.population,
+            context.scoring.benchmark_portfolio,
+          ),
         };
   }
   if (key === "blend") {
@@ -456,12 +454,6 @@ function scoreWeights(
       })),
   };
 }
-
-const ratioKinds: Partial<Record<TableColumnKey, ResourceRatioKind>> = {
-  taskCostRatio: "cost",
-  totalTokenRatio: "tokens",
-  taskTimeRatio: "time",
-};
 
 /** A resource ratio's benchmarks across the population in blocks by primary domain, each counting once; an index counts only for the parts a model has no measurement of their own, so it is listed apart. */
 function ratioBenchmarks(
@@ -683,7 +675,7 @@ function benchmarkLeaders(
 
 /**
  * The header sets the version beside the name, so a name that already ends in that version drops it rather than showing it twice.
- * Trailing `v` and `.0` parts are ignored when comparing: ("Terminal-Bench v2.0", "2") → "Terminal-Bench".
+ * A leading `v` and trailing `.0` parts are ignored when comparing: ("Terminal-Bench v2.0", "2") → "Terminal-Bench".
  */
 function titleWithoutVersion(title: string, version: string | null): string {
   const trailing = /\s+v?(\d+(?:\.\d+)*)$/i.exec(title);

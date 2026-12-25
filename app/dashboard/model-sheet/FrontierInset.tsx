@@ -5,23 +5,19 @@
 import { useMemo } from "react";
 
 import { modelVariantKey } from "../../../src/model-atlas/stats/model-variants";
-import { formatResourceRatio } from "../../shared/resource-ratio-display";
-import { Horizon } from "../graphs/plot/Horizon";
-import { calloutLabelPlacements } from "../graphs/plot/label-placement";
-import {
-  horizonAcross,
-  polylineSegments,
-  TextPointLabel,
-  useLabelSizes,
-} from "../graphs/plot/Primitives";
-import type { SkyPlotScene } from "../graphs/plot/sky-renderer";
-import { SkyPlot } from "../graphs/plot/SkyPlot";
+import { horizonAcross, polylineSegments } from "../plot/geometry";
+import { Horizon } from "../plot/Horizon";
+import { calloutLabelPlacements } from "../plot/label-placement";
+import { TextPointLabel, useLabelSizes } from "../plot/PointLabels";
+import type { SkyPlotScene } from "../plot/sky-renderer";
+import { SkyPlot } from "../plot/SkyPlot";
+import { formatScore } from "../shared/format";
 import { modelName, shortLabel } from "../shared/model-display";
 import { paretoFrontier } from "../shared/pareto-frontier";
 import { providerChartColor } from "../shared/provider-theme";
-import { formatScore } from "../table/format";
+import { formatResourceRatio } from "../shared/resource-ratio";
 import type { TableRow } from "../table/leaderboard-rows";
-import type { SheetEntry } from "./entries";
+import { populationNoun, type SheetEntry } from "./entries";
 import { SheetSection } from "./Sections";
 import {
   LABEL_MARGIN,
@@ -31,7 +27,7 @@ import {
   useSheetPlot,
 } from "./SheetPlot";
 
-import graphStyles from "../graphs/graphs.module.css";
+import plotStyles from "../plot/plot.module.css";
 import styles from "./model-sheet.module.css";
 
 const INSET_HEIGHT = 176;
@@ -147,10 +143,9 @@ export function FrontierInset({
     found: [],
     compact: plot.compact,
   };
-  // The opened model, last in a comparison, owns the population.
-  const noun = entries.at(-1)!.effort == null ? "models" : "reasoning variants";
   const description = [
-    `Intelligence against Cost× for ${points.length} ${noun}, with the frontier they reach.`,
+    // The opened model, last in a comparison, owns the population.
+    `Intelligence against Cost× for ${points.length} ${populationNoun(entries.at(-1)!)}, with the frontier they reach.`,
     ...lit.map(({ entry, point }, index) =>
       point == null
         ? `${modelName(entry.row.model)}: no measured cost.`
@@ -164,7 +159,7 @@ export function FrontierInset({
       title="Frontier"
       detail={comparing ? "Intelligence against cost" : statuses[0]}
     >
-      <div {...plot.plotHost} className={`${graphStyles.chartTokens} ${styles.plot}`}>
+      <div {...plot.plotHost} className={`${plotStyles.chartTokens} ${styles.plot}`}>
         <SkyPlot
           scene={sky}
           horizon={
@@ -195,7 +190,7 @@ export function FrontierInset({
               ))}
             </g>
             {stars.map(({ key, cx, cy, color }) => (
-              <SheetStar key={key} cx={cx} cy={cy} radius={LIT_STAR_RADIUS} color={color} lit />
+              <SheetStar key={key} cx={cx} cy={cy} color={color} lit />
             ))}
             {labels.map((label) => (
               <TextPointLabel

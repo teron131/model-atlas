@@ -1,9 +1,7 @@
 /* Styles for the Timeline figure: the chart and its replay marks, the time controls, the organization filter, and Labs. */
 
-/* The figure's rows lay themselves out by the width the figure has, not the window's. */
 .content {
   min-width: 0;
-  container-type: inline-size;
 }
 .point {
   cursor: pointer;
@@ -199,10 +197,6 @@
   justify-content: space-between;
   gap: 18px 34px;
   padding-block: 12px 4px;
-}
-/* Readout columns fit the widest index, date, and record step. */
-.readout {
-  --readout-figures: 190px 200px 320px;
 }
 @container reading (max-width: 640px) {
   .readout {

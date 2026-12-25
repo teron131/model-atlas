@@ -1,59 +1,33 @@
 "use client";
 
-/** The model sheet's stateless content sections: facts, scores, and resources for one model or an aligned comparison of two, one model's benchmark evidence, how a benchmark's row asks for the card its leaderboard header opens, and the rule that names the better of two compared values. */
+/** The model sheet's section frame, its facts, scores, and resources for one model or an aligned comparison of two, and the rule that names the better of two compared values. */
 
-import { ChevronDown, Clock3, Coins, Layers } from "lucide-react";
-import {
-  type CSSProperties,
-  type FocusEvent,
-  type MouseEvent,
-  type ReactNode,
-  type Ref,
-} from "react";
+import { Clock3, Coins, Layers } from "lucide-react";
+import type { ReactNode, Ref } from "react";
 
-import {
-  BENCHMARK_DISPLAY_GROUPS,
-  benchmarkDisplayGroup,
-} from "../../../src/model-atlas/benchmarks/catalog";
-import { finiteNumber } from "../../../src/model-atlas/math-utils";
+import { competitionRank, finiteNumber } from "../../../src/model-atlas/math-utils";
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
-import { ModalityIcons, RatioTrack, ScoreMeter } from "../../shared/DashboardMarks";
-import { DomainChip, domainShares } from "../../shared/DomainShares";
-import {
-  columnMedianNote,
-  formatResourceRatio,
-  isDrawableRatio,
-} from "../../shared/resource-ratio-display";
-import { benchmarkLabels } from "../shared/benchmark-display";
-import { providerBrandColor } from "../shared/provider-theme";
-import { BenchmarkDetails, BenchmarkHeading } from "../table/BenchmarkTooltip";
-import {
-  benchmarkMetricColumns,
-  isAmountColumn,
-  speedMetricColumns,
-  TABLE_COLUMN_GROUP_LABELS,
-  type TableColumnKey,
-} from "../table/column-registry";
-import { resourceRatioColumns, scoreMetricColumns } from "../table/Columns";
-import type { HeaderTooltipEnd } from "../table/ColumnTooltip";
 import {
   displayedGap,
   formatContext,
   formatCost,
-  formatDashboardMetric,
   formatEvidenceSupport,
   formatScore,
-} from "../table/format";
+} from "../shared/format";
+import { ModalityIcons, RatioTrack, ScoreMeter } from "../shared/Marks";
+import { providerBrandColor } from "../shared/provider-theme";
 import {
-  benchmarkDisplayValue,
-  benchmarkMeterValue,
-  contextWindowValue,
-  dashboardMetricValue,
-  type TableRow,
-} from "../table/leaderboard-rows";
-import { type SortDirection } from "../table/sort";
-import type { DashboardColumnTooltip } from "../table/tooltips";
-import type { SheetEntry } from "./entries";
+  columnMedianNote,
+  formatResourceRatio,
+  isDrawableRatio,
+  ratioCoverageNote,
+} from "../shared/resource-ratio";
+import { speedMetricColumns, type TableColumnKey } from "../table/column-registry";
+import { resourceRatioColumns, scoreMetricColumns } from "../table/Columns";
+import { formatDashboardMetric } from "../table/format";
+import { contextWindowValue, dashboardMetricValue, type TableRow } from "../table/leaderboard-rows";
+import type { SortDirection } from "../table/sort";
+import { populationNoun, type SheetEntry } from "./entries";
 
 import styles from "./model-sheet.module.css";
 
@@ -64,19 +38,6 @@ type Lead = "better" | "worse";
 type Difference = "points" | "proportion";
 /** One compared value: whether it leads, and for the better value its margin over the other. */
 type Comparison = { lead?: Lead; delta?: string };
-export type BenchmarkCards = { open: TableColumnKey | undefined } & (
-  | {
-      content: DashboardColumnTooltip | undefined;
-      toggle: (event: MouseEvent<Element>, key: TableColumnKey) => void;
-    }
-  | {
-      show: (event: MouseEvent<Element> | FocusEvent<Element>, key: TableColumnKey) => void;
-      end: HeaderTooltipEnd;
-    }
-);
-
-// The exported card's benchmark lists take this many columns.
-const CARD_COLUMNS = 3;
 
 const RESOURCE_ICONS = { cost: Coins, time: Clock3, tokens: Layers };
 const SPEED_LABELS = {
@@ -203,7 +164,9 @@ export function Facts({ entries }: { entries: readonly SheetEntry[] }) {
 }
 
 export function Scores({ entries }: { entries: readonly SheetEntry[] }) {
-  const populations = [...new Set(entries.map(populationLabel))].join(" · ");
+  const populations = [
+    ...new Set(entries.map((entry) => `${entry.rows.length} ${populationNoun(entry)}`)),
+  ].join(" · ");
   const comparing = entries.length > 1;
   return (
     <SheetSection id="model-sheet-scores" title="Scores" detail={<>Rank among {populations}</>}>
@@ -294,7 +257,7 @@ export function Resources({ entries }: { entries: readonly SheetEntry[] }) {
                 return (
                   <BarredValue
                     key={entry.slot}
-                    title={`${summary.benchmarkCount} measured benchmarks · ${summary.sourceCount} source measurements`}
+                    title={ratioCoverageNote(summary)}
                     text={formatResourceRatio(summary.ratio)}
                     comparison={comparisons[index]!}
                     comparing={comparing}
@@ -428,165 +391,6 @@ function BarredValue({
   );
 }
 
-export type BenchmarkResult = {
-  value: number;
-  text: string;
-  meter: number | null;
-  ratio: number | null;
-};
-
-/** One model's benchmark results in the table's evidence groups, each with the table's meter across the observed range. */
-export function BenchmarkEvidence({ entry, cards }: { entry: SheetEntry; cards: BenchmarkCards }) {
-  const color = providerBrandColor(entry.row.model.provider);
-  const groups = BENCHMARK_DISPLAY_GROUPS.map((key) => {
-    const columns = benchmarkMetricColumns.filter(
-      (column) => benchmarkDisplayGroup(column.benchmark) === key,
-    );
-    const rows = columns.flatMap((column) => {
-      const result = benchmarkResult(entry.row, column);
-      if (result == null) return [];
-      return [
-        {
-          key: column.key,
-          label: benchmarkLabels[column.benchmark] ?? column.label,
-          // Its primary label; an index mixes every label and has none.
-          domain: domainShares(column.benchmark)[0],
-          result,
-        },
-      ];
-    });
-    return { key, label: TABLE_COLUMN_GROUP_LABELS[key], rows, total: columns.length };
-  }).filter((group) => group.total > 0);
-  return (
-    <SheetSection id="model-sheet-benchmarks" title="Benchmarks">
-      {groups.map((group) => (
-        <div key={group.key} className={styles.benchmarkGroup}>
-          <h4>
-            {group.label}
-            <small>
-              {group.rows.length} of {group.total} measured
-            </small>
-          </h4>
-          {group.rows.length ? (
-            <ul
-              className={styles.benchmarks}
-              style={
-                {
-                  "--card-benchmark-rows": Math.ceil(group.rows.length / CARD_COLUMNS),
-                } as CSSProperties
-              }
-            >
-              {group.rows.map(({ key, label, domain, result }) => (
-                <BenchmarkRow
-                  key={key}
-                  column={key}
-                  cards={cards}
-                  name={label}
-                  chip={domain && <DomainChip domain={domain.domain} name={domain.name} />}
-                >
-                  <span className={styles.benchmarkCell} title={columnMedianNote(result.ratio)}>
-                    <strong>{result.text}</strong>
-                    <BenchmarkTrack result={result} color={color} />
-                  </span>
-                </BenchmarkRow>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ))}
-    </SheetSection>
-  );
-}
-
-/** A benchmark result's mark: its star on the benchmark's observed range, or for an amount the table's bar from the column median, and an empty track where it has neither. */
-export function BenchmarkTrack({
-  result,
-  color,
-}: {
-  result: BenchmarkResult;
-  color: string | undefined;
-}) {
-  if (result.meter != null) return <ScoreMeter score={result.meter} color={color} />;
-  return result.ratio != null ? <RatioTrack ratio={result.ratio} color={color} /> : <span />;
-}
-
-/** Only the benchmark name opens its card so reading across the results never triggers a preview. */
-export function BenchmarkRow({
-  column,
-  cards,
-  name,
-  chip,
-  className,
-  children,
-}: {
-  column: TableColumnKey;
-  cards: BenchmarkCards;
-  name: string;
-  chip: ReactNode;
-  className?: string;
-  children: ReactNode;
-}) {
-  const open = cards.open === column;
-  const content = open && "toggle" in cards ? cards.content : undefined;
-  return (
-    <li className={className} data-open={open || undefined}>
-      {"toggle" in cards ? (
-        <button
-          type="button"
-          className={styles.benchmarkName}
-          aria-expanded={open}
-          onClick={(event) => cards.toggle(event, column)}
-        >
-          <span className={styles.benchmarkLabel}>
-            {chip}
-            {name}
-          </span>
-          {content?.benchmark && (
-            <span className={styles.expandedHeading} data-capture-exclude>
-              <BenchmarkHeading title={content.title} facts={content.benchmark} />
-            </span>
-          )}
-          <ChevronDown size={14} aria-hidden="true" data-capture-exclude />
-        </button>
-      ) : (
-        <span
-          className={styles.benchmarkName}
-          tabIndex={0}
-          onMouseEnter={(event) => cards.show(event, column)}
-          onMouseLeave={cards.end}
-          onFocus={(event) => cards.show(event, column)}
-          onBlur={cards.end}
-        >
-          {chip}
-          {name}
-        </span>
-      )}
-      {children}
-      {content?.benchmark && (
-        <div className={styles.benchmarkDetails} data-capture-exclude>
-          <BenchmarkDetails title={content.title} body={content.body} facts={content.benchmark} />
-        </div>
-      )}
-    </li>
-  );
-}
-
-export function benchmarkResult(
-  row: TableRow,
-  column: (typeof benchmarkMetricColumns)[number],
-): BenchmarkResult | null {
-  const value = benchmarkDisplayValue(row, column);
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  const ratio = isAmountColumn(column) ? row.metricRatios[column.key] : null;
-  return {
-    value,
-    text: formatDashboardMetric(value, column),
-    meter: benchmarkMeterValue(row, column),
-    // A result reported as an amount draws the table's bar from the column median rather than a score track.
-    ratio: isDrawableRatio(ratio) ? ratio : null,
-  };
-}
-
 /**
  * In a comparison, mark the better of two values in its row's direction and give it its margin, so each column's wins and their size read at a glance.
  * Values that read the same at their displayed precision, missing values, rows without a plain direction, and single sheets mark nothing.
@@ -634,20 +438,9 @@ function percent(fraction: number): string {
   return `${value < 1 ? value.toFixed(1) : Math.round(value)}%`;
 }
 
-function populationLabel(entry: SheetEntry): string {
-  return `${entry.rows.length} ${entry.effort == null ? "models" : "reasoning variants"}`;
-}
-
-/** Rank a score within a sheet model's display population; ties share the higher rank, as on the leaderboard. */
+/** A score's place among those of a sheet model's display population. */
 function scoreRank(rows: readonly TableRow[], score: number | null, get: ScoreGetter) {
   if (score == null) return null;
-  let above = 0;
-  let total = 0;
-  for (const candidate of rows) {
-    const value = finiteNumber(get(candidate.model));
-    if (value == null) continue;
-    total += 1;
-    if (value > score) above += 1;
-  }
-  return { rank: above + 1, total };
+  const scores = rows.flatMap((row) => finiteNumber(get(row.model)) ?? []);
+  return { rank: competitionRank(scores, score), total: scores.length };
 }

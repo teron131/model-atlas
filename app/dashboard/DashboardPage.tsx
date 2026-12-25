@@ -1,4 +1,4 @@
-/** The dashboard shell starts downloading the snapshot beside its scripts and seeds the controls from the request URL. */
+/** The dashboard shell starts downloading the snapshot and the Timeline's points beside its scripts and seeds the controls from the request URL. */
 
 import { preload } from "react-dom";
 
@@ -28,13 +28,23 @@ export async function DashboardPage({
   preload(TIMELINE_CHART_PATH, { as: "fetch", crossOrigin: "anonymous" });
   return (
     <>
-      <link rel="alternate" type="application/json" title="Model Atlas scores" href="/score" />
-      <link rel="alternate" type="application/json" title="Model Atlas core table" href="/core" />
+      <link
+        rel="alternate"
+        type="application/json"
+        title="Model Atlas scores"
+        href="/api/llm-stats"
+      />
+      <link
+        rel="alternate"
+        type="application/json"
+        title="Model Atlas core table"
+        href="/api/llm-stats/models"
+      />
       <link
         rel="alternate"
         type="application/json"
         title="Model Atlas benchmarks"
-        href="/benchmarks"
+        href="/api/llm-stats/benchmarks"
       />
       <DashboardUrlProvider url={`/${section ?? ""}?${search}`}>
         <Dashboard />

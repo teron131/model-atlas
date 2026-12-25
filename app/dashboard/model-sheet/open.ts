@@ -1,7 +1,8 @@
 /** Every dashboard surface opens and closes the model sheet through the URL, so a sheet, or a comparison of two, is shareable and Back leaves it. */
 
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
-import { type DashboardUrlState, modelLinkName } from "../url-state";
+import { modelLinkName } from "../shared/model-display";
+import type { DashboardUrlState } from "../url-state";
 import { currentUrlValue, replaceDashboardUrl, updateDashboardUrl } from "../use-url-state";
 
 export type ModelSheetModel = Pick<ModelAtlasModel, "id" | "name" | "reasoning_effort">;
@@ -23,7 +24,7 @@ export const MODEL_SHEET_CHANGES_REQUESTED = "model-atlas:sheet-changes";
 export function openModelSheet(model: ModelSheetModel) {
   lastOpenedAt = performance.now();
   const patch = { model: modelLinkName(model), effort: model.reasoning_effort ?? null };
-  if (new URL(window.location.href).searchParams.has("model")) replaceDashboardUrl(patch);
+  if (currentUrlValue("model") != null) replaceDashboardUrl(patch);
   else updateDashboardUrl(patch);
 }
 

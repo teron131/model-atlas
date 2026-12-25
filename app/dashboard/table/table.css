@@ -1,0 +1,1370 @@
+/* The leaderboard table: its shell, pinned columns, sticky head and scroll rail, the edge of stars beside it, its rows and cells, and the score-change marks the model sheet shows too. The bare `table`, `th`, and `td` rules reach every table on the site, so a stylesheet for another table overrides them. */
+
+.table-shell {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  padding-right: var(--edge-strip);
+  overflow: visible;
+  background: transparent;
+  --rank-column-width: 48px;
+  --table-visible-rows: 8;
+  --table-row-content-height: 35px;
+  --table-row-padding-y: 9px;
+  --table-initial-row-height: calc(
+    (var(--model-name) + var(--model-id)) * 1.5 + 3px + var(--table-row-padding-y) * 2 + 1px
+  );
+  --table-initial-head-height: max(
+    var(--table-row-content-height),
+    calc(var(--mono-data) * 1.5 + var(--table-row-padding-y) * 2 + 1px)
+  );
+}
+
+/* Columns still to come fade out before the edge's strip. */
+.table-scrollbar[data-overflow-end="true"] ~ :is(.table-sticky-head, .table-wrap) {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+}
+
+.table-edge {
+  position: absolute;
+  inset: 0 calc(-1 * var(--page-gutter)) 0 auto;
+  width: calc(var(--edge-strip) + var(--page-gutter));
+}
+
+/* The strip's marks move with the rows, so what bounds them stays put around them: the sky's fading foot, and the window the table shows its rows through. */
+.table-edge-sky {
+  position: absolute;
+  z-index: -1;
+  /* Room for the sky above the strip, under it, and under the table at its left. */
+  inset: -330px 0 -160px -700px;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    #000 calc(var(--rows-foot) + 325px),
+    rgb(0 0 0 / 0.84) calc(var(--rows-foot) + 362px),
+    rgb(0 0 0 / 0.5) calc(var(--rows-foot) + 400px),
+    rgb(0 0 0 / 0.16) calc(var(--rows-foot) + 437px),
+    transparent calc(var(--rows-foot) + 475px)
+  );
+}
+
+.table-edge-sky > div {
+  position: absolute;
+  inset: 330px 0 160px 700px;
+  width: auto;
+}
+
+.table-edge-window {
+  position: absolute;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+  /* A star's own light spills a little past the last row. */
+  mask-image: linear-gradient(
+    transparent calc(var(--rows-ahead) - 12px),
+    #000 var(--rows-ahead),
+    #000 calc(100% - var(--rows-ahead) + 6px),
+    transparent calc(100% - var(--rows-ahead) + 28px)
+  );
+}
+
+.table-edge-window > div {
+  height: 100%;
+}
+
+.table-edge-scale {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+/* The browser scrolls the table before the page can follow, so what stands outside its scroller rides the same scroll: the strip's marks down and the headings across. Each is moved back by the scroll it was drawn at and carried on by the scroll now, and the page's own update only redraws it. Without scroll timelines they wait for that update. */
+@supports (animation-range: 0 1px) and (timeline-scope: --table-rows) {
+  .table-shell {
+    timeline-scope: --table-rows, --table-columns;
+  }
+
+  .table-wrap {
+    scroll-timeline:
+      --table-rows block,
+      --table-columns inline;
+  }
+
+  /* Both ride a pixel for a pixel, over more than any table's height or width. */
+  .table-edge :is(canvas, svg:not(.table-edge-scale)) {
+    translate: 0 var(--drawn-scroll);
+    animation: table-rows-ride linear both;
+    animation-timeline: --table-rows;
+    animation-range: 0 100000px;
+  }
+
+  .table-sticky-head th:nth-child(n + 3),
+  .table-shell[data-pinned-columns="false"] .table-sticky-head th {
+    translate: var(--drawn-scroll, 0);
+    animation: table-columns-ride linear both;
+    animation-timeline: --table-columns;
+    animation-range: 0 100000px;
+  }
+}
+
+@keyframes table-rows-ride {
+  to {
+    transform: translateY(-100000px);
+  }
+}
+
+@keyframes table-columns-ride {
+  to {
+    transform: translateX(-100000px);
+  }
+}
+
+.table-edge-rows {
+  fill: transparent;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.table-sticky-head {
+  position: sticky;
+  top: var(--dashboard-rail-height, 48px);
+  z-index: 5;
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: none;
+  background: var(--sticky-head-background);
+  border-bottom: 1px solid var(--line-strong);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.table-sticky-head::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.sticky-header-table {
+  width: max-content;
+  min-width: 100%;
+  table-layout: fixed;
+}
+
+.table-wrap {
+  width: 100%;
+  /* The unmeasured table includes its header. Reserve the eight-row viewport until the first layout. */
+  height: var(
+    --table-body-height,
+    calc(
+      var(--table-initial-row-height) * var(--table-visible-rows) + var(--table-initial-head-height)
+    )
+  );
+  overflow-x: auto;
+  overflow-y: auto;
+  /* Vertical scrolling hands off to the page at either end, so the table never traps a reader moving down the dashboard. */
+  overscroll-behavior-x: none;
+  /* Scroll anchoring would follow one row through a sort and leave the table scrolled somewhere the reader never went. */
+  overflow-anchor: none;
+  -webkit-overflow-scrolling: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.table-wrap::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Firefox can count overflow beyond the last cell in the body's scroll range. Both scrollers must end at the table edge. */
+.table-wrap > table,
+.table-sticky-head > table {
+  overflow: clip;
+}
+
+/* The table's group rail is the research rail's flight path laid over its columns: the same measurement labels above a hairline track, a waypoint under each group's name, and the selection star with the path behind it lit in horizon light. */
+.table-scrollbar {
+  display: grid;
+  padding: 8px 0 2px;
+}
+
+.table-scrollbar-labels {
+  position: relative;
+  height: 24px;
+}
+
+.table-scrollbar-labels[data-compact] .table-scrollbar-label {
+  font-family: var(--font-sans);
+  font-size: clamp(var(--type-micro-size), 3vw, var(--type-caption-size));
+  font-weight: var(--type-heading-weight);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Each name is centred on its waypoint, as the region links are. */
+.table-scrollbar-label {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--type-label-size);
+  font-weight: var(--type-label-weight);
+  letter-spacing: var(--type-label-tracking);
+  line-height: 24px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* A group's benchmark count is a quiet tabular figure beside its name. */
+.table-scrollbar-label b {
+  color: var(--faint);
+  font: inherit;
+  font-size: var(--type-caption-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-scrollbar-label:hover,
+.table-scrollbar-label[aria-current] {
+  color: var(--ink);
+}
+
+.table-scrollbar-label:hover b,
+.table-scrollbar-label[aria-current] b {
+  color: var(--muted);
+}
+
+.table-scrollbar-label:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* A name that would crowd its neighbour stays reachable by keyboard and shows while focused. */
+.table-scrollbar-label[data-crowded="true"]:not(:focus-visible) {
+  clip-path: inset(50%);
+}
+
+.table-scrollbar-track {
+  position: relative;
+  width: 100%;
+  height: 15px;
+  cursor: ew-resize;
+  touch-action: none;
+  background: linear-gradient(var(--line-strong), var(--line-strong)) 0 7px / 100% 1px no-repeat;
+}
+
+.table-scrollbar-track::before {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  width: var(--table-scrollbar-journey, 0);
+  height: 1px;
+  background: linear-gradient(90deg, var(--flight-lit-from), var(--flight-lit-to));
+  box-shadow: var(--flight-lit-glow);
+  content: "";
+  pointer-events: none;
+}
+
+.table-scrollbar-track:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--focus-ring);
+  outline: 0;
+}
+
+.table-scrollbar-waypoint {
+  position: absolute;
+  top: 6px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--line-strong);
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: background-color 140ms ease-out;
+}
+
+.table-scrollbar-waypoint[data-passed="true"] {
+  background: var(--flight-passed);
+}
+
+.table-scrollbar-star {
+  position: absolute;
+  z-index: 1;
+  top: 5px;
+  left: var(--table-scrollbar-journey, 0);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--selection-star);
+  box-shadow: var(--selection-glow);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.table-scrollbar[data-scrollable="false"] {
+  display: none;
+}
+
+table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-family: var(--font-mono);
+  font-size: var(--mono-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.table-shell[data-fit-column-content="true"] table {
+  min-width: max-content;
+}
+
+th,
+td {
+  height: var(--table-row-content-height);
+  padding: var(--table-row-padding-y) 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  vertical-align: middle;
+}
+
+tbody tr {
+  position: relative;
+  --sticky-cell-background: var(--paper);
+  transition: background-color 0.18s ease;
+}
+
+/* A trace of the row's own provider colour rides the hover wash, faint enough that the table still reads as one colour. */
+tbody tr:hover {
+  background: color-mix(in srgb, var(--row-provider, var(--ink)) 6%, var(--hover));
+  --sticky-cell-background: color-mix(in srgb, var(--paper) 92%, var(--row-provider, var(--ink)));
+}
+
+tbody tr:nth-child(2n) {
+  background: var(--row-alt);
+  --sticky-cell-background: var(--row-alt);
+}
+
+tbody tr:nth-child(2n):hover {
+  background: color-mix(in srgb, var(--row-provider, var(--ink)) 6%, var(--hover));
+  --sticky-cell-background: color-mix(in srgb, var(--paper) 93%, var(--row-provider, var(--ink)));
+}
+
+/* Every model row opens its model sheet; the row whose sheet is open keeps a stronger trace of its provider colour and a provider rule at its leading edge. */
+.model-row {
+  /* Opaque, so rows crossing on their way to a new order hide each other instead of mixing their numbers. */
+  background: var(--paper);
+  cursor: pointer;
+}
+
+tbody tr.model-row[data-sheet-open] {
+  background: color-mix(in srgb, var(--row-provider, var(--ink)) 12%, var(--hover));
+  --sticky-cell-background: color-mix(in srgb, var(--paper) 86%, var(--row-provider, var(--ink)));
+}
+
+tbody tr.model-row[data-sheet-open] td:first-child {
+  box-shadow: inset 2px 0 0 var(--row-provider, var(--ink));
+}
+
+.model-sheet-trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.model-sheet-trigger:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.model-sheet-trigger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* A row's compare control waits at the model column's trailing edge until its row is pointed at or it holds focus, on the cell's own ground so a long name ends under it; the kept model's stays, lit by the selection star. A touch screen has no pointer to reveal it, so a comparison starts from the sheet's search there. */
+.model-compare {
+  --selection-star-bottom: 1px;
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: inherit;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-50%);
+}
+
+.model-compare svg {
+  width: 15px;
+  height: 15px;
+}
+
+.model-row:hover .model-compare,
+.model-compare:focus-visible,
+.model-compare[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.model-compare:hover,
+.model-compare[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+.model-compare:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+@media (hover: none) {
+  .model-compare:not([aria-pressed="true"]) {
+    display: none;
+  }
+}
+
+/* The kept row's slug gives way to what to do next, in full ink. */
+.id[data-compare-hint] {
+  color: var(--ink);
+}
+
+thead {
+  position: relative;
+  z-index: 2;
+  background: var(--paper);
+}
+
+th {
+  position: relative;
+  background: var(--paper);
+  border-bottom-color: transparent;
+  color: var(--muted);
+  font-size: var(--mono-label);
+  font-weight: var(--type-label-weight);
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+
+thead th {
+  position: relative;
+  z-index: 3;
+}
+
+th:nth-child(2),
+td:nth-child(2) {
+  text-align: left;
+}
+
+/* Close semantic measurement groups without coupling separators to column positions. */
+th.column-group-end:not(:last-child),
+td.column-group-end:not(:last-child) {
+  border-right: 1px solid var(--line);
+}
+
+.table-wrap thead {
+  pointer-events: none;
+  visibility: collapse;
+}
+
+.table-shell[data-sticky-head-ready="false"] .table-sticky-head {
+  display: none;
+}
+
+.table-shell[data-sticky-head-ready="false"] .table-wrap thead {
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.table-shell[data-sticky-head-ready="false"] .table-wrap thead th {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--paper);
+}
+
+.table-shell[data-pinned-columns="true"] th:nth-child(1),
+.table-shell[data-pinned-columns="true"] th:nth-child(2),
+.table-shell[data-pinned-columns="true"] tbody td:nth-child(1):not(.empty),
+.table-shell[data-pinned-columns="true"] tbody td:nth-child(2):not(.empty) {
+  position: sticky;
+  z-index: 4;
+}
+
+.table-shell[data-pinned-columns="true"] th:nth-child(1),
+.table-shell[data-pinned-columns="true"] tbody td:nth-child(1):not(.empty) {
+  left: 0;
+}
+
+.table-shell[data-pinned-columns="true"] th:nth-child(2),
+.table-shell[data-pinned-columns="true"] tbody td:nth-child(2):not(.empty) {
+  left: var(--rank-column-width);
+}
+
+.table-shell[data-pinned-columns="true"] thead th:nth-child(1),
+.table-shell[data-pinned-columns="true"] thead th:nth-child(2) {
+  background: var(--paper);
+}
+
+.table-shell[data-pinned-columns="true"] tbody td:nth-child(1):not(.empty),
+.table-shell[data-pinned-columns="true"] tbody td:nth-child(2):not(.empty) {
+  background: var(--sticky-cell-background);
+}
+
+.table-shell[data-pinned-columns="true"] th:nth-child(2),
+.table-shell[data-pinned-columns="true"] tbody td:nth-child(2):not(.empty) {
+  box-shadow: 1px 0 0 var(--line);
+}
+
+th:last-child,
+td:last-child {
+  min-width: 80px;
+}
+
+.header-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: auto;
+  margin: -7px -8px;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-transform: inherit;
+  cursor: pointer;
+  transition:
+    color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.header-button:hover,
+.header-button:focus-visible {
+  color: var(--ink);
+  outline: 0;
+}
+
+.header-button:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+.sort-indicator {
+  display: inline-grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 2px;
+  width: 7px;
+  height: 12px;
+  align-items: center;
+  justify-items: center;
+}
+
+.sort-indicator::before,
+.sort-indicator::after {
+  content: "";
+  width: 0;
+  height: 0;
+  border-right: 3px solid transparent;
+  border-left: 3px solid transparent;
+  opacity: 0.3;
+}
+
+.sort-indicator::before {
+  border-bottom: 4px solid currentColor;
+}
+
+.sort-indicator::after {
+  border-top: 4px solid currentColor;
+}
+
+/* Reserve the indicator's width so sorting never moves a header or resizes the table. */
+.sort-button[data-sort-state="none"]:not(:hover, :focus-visible) .sort-indicator {
+  visibility: hidden;
+}
+
+.sort-button:not([data-sort-state="none"]) {
+  color: var(--ink);
+}
+
+.sort-button:not([data-sort-state="none"]) .sort-indicator {
+  grid-template-rows: 1fr;
+  color: var(--selection-star);
+}
+
+.sort-button[data-sort-state="ascending"] .sort-indicator::after,
+.sort-button[data-sort-state="descending"] .sort-indicator::before {
+  display: none;
+}
+
+[data-sort-state="ascending"] .sort-indicator::before,
+[data-sort-state="descending"] .sort-indicator::after {
+  opacity: 1;
+}
+
+.metric-head {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.metric-head svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.9;
+}
+
+.rank {
+  width: 48px;
+  color: var(--faint);
+}
+
+/* Ranks are set in the display face at the scores' size, bright for the leading three. */
+td.rank {
+  font-family: var(--font-sans);
+  font-size: var(--mono-data);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+tbody tr:nth-child(-n + 3) .rank {
+  color: var(--ink);
+}
+
+.model-column {
+  width: var(--model-column-width);
+  min-width: var(--model-column-width);
+  max-width: var(--model-column-width);
+}
+
+.model-cell {
+  display: grid;
+  grid-template-columns: 24px max-content;
+  gap: 9px;
+  align-items: center;
+  width: max-content;
+}
+
+.model-copy {
+  width: max-content;
+}
+
+.model {
+  font-family: var(--font-sans);
+  font-size: var(--model-name);
+  font-weight: var(--type-heading-weight);
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+
+.id {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: var(--model-id);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.provider-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 3px;
+  object-fit: contain;
+  filter: saturate(0.96) contrast(1.08);
+}
+
+/* A row's mark stands a little over its name, no taller than its score and meter. */
+:where(.model-cell) .provider-logo {
+  width: 24px;
+  height: 24px;
+}
+
+.provider-logo-empty {
+  display: block;
+}
+
+.score-cell {
+  min-width: 66px;
+}
+
+.score-value {
+  display: block;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.place-cell .score-meter {
+  visibility: hidden;
+}
+
+/* Each score is a star on its 0–100 track: the trail brightens toward it in the model's provider colour. */
+.score-meter {
+  --score-star-size: 5px;
+  --score-star-inset: 2.5px;
+  position: relative;
+  display: block;
+  width: 52px;
+  height: 9px;
+  margin: 4px 0 0 auto;
+  background: linear-gradient(var(--score-track), var(--score-track)) 50% 50% / 1px 7px no-repeat;
+}
+
+.score-meter::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background:
+    linear-gradient(
+        90deg,
+        var(--score-track),
+        var(--line-strong) 52%,
+        var(--score-color, var(--ink))
+      )
+      0 0 / calc(var(--score, 0) * 1%) 100% no-repeat,
+    var(--score-track);
+  transform: translateY(-50%);
+}
+
+.score-meter::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: clamp(
+    var(--score-star-inset),
+    calc(var(--score, 0) * 1%),
+    calc(100% - var(--score-star-inset))
+  );
+  width: var(--score-star-size);
+  height: var(--score-star-size);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--score-color, var(--ink)) 45%, #fff);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--score-color, var(--ink)) 55%, transparent);
+  transform: translate(-50%, -50%);
+}
+
+/* The end of a measurement needs a hard edge against paper. */
+html[data-model-atlas-theme="light"] .score-meter::after {
+  background: oklch(from var(--score-color, var(--ink)) min(l, var(--mark-lightness-limit)) c h);
+  box-shadow: none;
+}
+
+.benchmark-cell {
+  min-width: 78px;
+}
+
+.data-cell {
+  min-width: 70px;
+  font-weight: 600;
+}
+
+/* The ratio track plus the cell's padding, held even where no ratio is measured: only rows near the table's viewport draw their cells, so a column's width must not depend on which of them carry a bar. */
+.ratio-cell {
+  min-width: 76px;
+}
+
+/* A result or amount scoring estimated rather than measured reads in italic, its meter or bar unchanged. */
+.estimated-cell {
+  font-style: italic;
+}
+
+/* The legend beneath the table takes the type of the analyses' caption notes. */
+.table-legend {
+  max-width: calc(100% - var(--edge-strip) - 24px);
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: var(--sans-note);
+  line-height: 1.5;
+}
+
+/* The bright end of a ratio bar faces the measured value on either side of the 1× median. */
+.ratio-track {
+  --bar-color: var(--row-provider, var(--ink));
+  --median-tick: var(--muted);
+  position: relative;
+  display: block;
+  width: 60px;
+  height: 10px;
+  margin: 4px 0 0 auto;
+  background:
+    linear-gradient(var(--median-tick), var(--median-tick)) 50% 50% / 1px 9px no-repeat,
+    linear-gradient(var(--score-track), var(--score-track)) 0 50% / 100% 1px no-repeat;
+}
+
+html[data-model-atlas-theme="light"] .ratio-track {
+  --bar-color: oklch(from var(--row-provider, var(--ink)) min(l, var(--mark-lightness-limit)) c h);
+}
+
+.ratio-track::before,
+.ratio-track::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+}
+
+.ratio-track::before {
+  left: var(--ratio-bar-start);
+  width: var(--ratio-bar-width);
+  height: 2px;
+  background: linear-gradient(
+    to right,
+    color-mix(in srgb, var(--bar-color) 34%, transparent),
+    var(--bar-color)
+  );
+  transform: translateY(-50%);
+}
+
+.ratio-track[data-below]::before {
+  transform: translateY(-50%) scaleX(-1);
+}
+
+/* The cap stays visible even at exactly 1×, when the bar has no length. */
+.ratio-track::after {
+  left: calc(var(--ratio-bar-start) + var(--ratio-bar-width));
+  width: 2px;
+  height: 7px;
+  background: color-mix(in srgb, var(--bar-color) 75%, var(--ink));
+  transform: translate(-50%, -50%);
+}
+
+.ratio-track[data-below]::after {
+  left: var(--ratio-bar-start);
+}
+
+/* On the table's short tracks the median can sit only a pixel from the cap. */
+.ratio-cell .ratio-track {
+  --median-tick: rgb(var(--ink-rgb) / 0.36);
+  background-size:
+    1px 6px,
+    100% 1px;
+}
+
+.ratio-cell .ratio-track::after {
+  height: 6px;
+}
+
+.evidence-support-cell {
+  min-width: 220px;
+  text-align: right;
+}
+
+.change-cell {
+  position: relative;
+  min-width: 96px;
+  text-align: right;
+}
+
+/* The move reads as a plain value; its button stretches a layer over the whole cell, so the entire cell opens the model sheet at its changes and shows the hover fill and focus ring. */
+.score-change-button {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.score-change-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.score-change-button:hover::after {
+  background: var(--hover);
+}
+
+.score-change-button:focus-visible {
+  outline: none;
+}
+
+.score-change-button:focus-visible::after {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+.score-change-button[data-direction="down"] {
+  color: var(--muted);
+}
+
+.score-change-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* The variant's most recent updates, oldest first: each bar rises for a gain or drops for a loss by the update's largest move, a dot marks an entry, and the newest is lit. */
+.change-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+}
+
+.change-strip > span {
+  position: relative;
+  width: 2px;
+  height: 12px;
+}
+
+.change-strip > span::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 2px;
+  height: calc(1px + var(--move, 0) * 5px);
+  background: rgb(var(--ink-rgb) / 0.55);
+}
+
+.change-strip > [data-direction="up"]::before {
+  bottom: 50%;
+}
+
+.change-strip > [data-direction="down"]::before {
+  top: 50%;
+  background: rgb(var(--ink-rgb) / 0.3);
+}
+
+.change-strip > [data-direction="new"]::before {
+  top: calc(50% - 1px);
+  height: 2px;
+}
+
+.change-strip > :last-child::before {
+  background: var(--ink);
+}
+
+.score-change-date {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: var(--type-caption-size);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.score-change {
+  margin-top: 14px;
+  font-family: var(--font-mono);
+  font-size: var(--mono-label);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.score-change small {
+  color: var(--faint);
+  font-size: inherit;
+}
+
+/* The update's moved scores, one line each, so the rows below can name them without repeating their numbers. */
+.score-change-ledger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(var(--columns), auto);
+  gap: 7px 14px;
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  list-style: none;
+}
+
+/* Narrower columns keep three-digit rank steps clear of the score names on a phone; the smallest phones give each name its own line. */
+@media (max-width: 560px) {
+  .score-change-ledger {
+    column-gap: 9px;
+  }
+}
+
+@media (max-width: 385px) {
+  .score-change-ledger .score-change-name {
+    grid-column: 1 / -1;
+  }
+
+  .score-change-ledger .score-change-name + * {
+    grid-column: 2;
+  }
+}
+
+.score-change-ledger li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.score-change-ledger .score-change-name {
+  font-weight: var(--type-label-weight);
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.score-change-ledger strong {
+  color: var(--ink);
+  font-size: var(--mono-data);
+  font-weight: 700;
+}
+
+.score-change-arrow {
+  margin-inline: 4px;
+}
+
+.score-change-delta {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.score-change-ledger :is([data-direction="down"], [data-direction="new"]) .score-change-delta {
+  color: var(--faint);
+}
+
+.score-change-reasons {
+  display: grid;
+  gap: 14px;
+}
+
+.score-change-reasons:not(:empty) {
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.score-change-group ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.score-change-group-title {
+  margin: 0 0 7px;
+  color: var(--faint);
+  font: inherit;
+}
+
+.score-change-reason {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+}
+
+.score-change-reason-label {
+  min-width: 0;
+  color: var(--muted);
+}
+
+.score-change-reason-value {
+  color: var(--ink);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.score-change-note {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: var(--sans-note);
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.evidence-support-values {
+  display: inline-flex;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.score-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+  font: var(--type-heading-weight) var(--type-data-size) var(--font-sans);
+}
+
+.score-legend > span,
+.evidence-support-values > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+:is(.score-change-button, .evidence-support-values, .score-legend) svg {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.modality-cell {
+  min-width: 112px;
+  text-align: right;
+}
+
+.modality-cell .sort-button {
+  justify-content: flex-end;
+  margin-left: auto;
+}
+
+td.modality-cell {
+  text-align: right;
+}
+
+.modality-icons {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  color: var(--ink);
+}
+
+.modality-icon {
+  display: inline-grid;
+  width: 16px;
+  height: 16px;
+  place-items: center;
+}
+
+.modality-icon svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 2.25;
+}
+
+.modality-icon.unavailable {
+  color: var(--faint);
+  opacity: 0.36;
+}
+
+.missing {
+  color: var(--faint);
+  font-weight: 500;
+}
+
+.empty {
+  padding: 24px 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--mono-label);
+  letter-spacing: 0;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+@media (max-width: 720px) {
+  .table-legend {
+    font: var(--type-body-weight) var(--type-caption-size) / 1.45 var(--font-sans);
+  }
+
+  .table-scrollbar[data-overflow-end="true"] ~ :is(.table-sticky-head, .table-wrap) {
+    mask-image: linear-gradient(90deg, #000 calc(100% - 14px), transparent);
+  }
+}
+
+@media (max-width: 760px) {
+  .table-legend {
+    max-width: none;
+  }
+
+  .table-shell {
+    container-type: inline-size;
+    /* A phone shows no scrollbar at rest, so half of the next row says that the list goes on. */
+    --table-visible-rows: 8.5;
+    --table-row-padding-y: 4px;
+    --phone-rank-width: 32px;
+    /* The pinned name leaves room for four scores or three resource ratios alongside it. */
+    --measurements-width: 56cqi;
+    --model-column-width: min(166px, 100cqi - var(--measurements-width) - var(--phone-rank-width));
+    --model-name: clamp(12px, 3.45vw, 13px);
+  }
+
+  .table-shell table :is(th, td) {
+    padding-inline: 7px;
+  }
+
+  /* Keep a constant row height even for long names, later columns, and rows outside the rendered window. */
+  .table-shell .model-row td {
+    height: 54px;
+  }
+
+  .table-shell table .rank {
+    width: var(--phone-rank-width);
+    padding-inline: 2px;
+    text-align: center;
+    font-size: 12px;
+  }
+
+  .table-shell .rank .provider-logo {
+    display: block;
+    width: 18px;
+    height: 18px;
+    margin: 2px auto 0;
+  }
+
+  .table-shell table .model-column {
+    padding-inline: 5px;
+  }
+
+  .table-shell .model-cell {
+    display: block;
+    width: calc(var(--model-column-width) - 10px);
+  }
+
+  .table-shell .model-copy {
+    width: auto;
+  }
+
+  .table-shell .model-sheet-trigger {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-wrap: balance;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-height: 15px;
+  }
+
+  .table-shell .id {
+    display: none;
+  }
+
+  .table-shell table .score-cell {
+    --score-width: min(60px, var(--measurements-width) / 4);
+    width: var(--score-width);
+    min-width: var(--score-width);
+    padding-inline: 3px;
+    text-align: center;
+  }
+
+  .table-shell .score-cell .score-meter {
+    width: 100%;
+    margin-top: 3px;
+  }
+
+  .table-shell th .sort-button {
+    min-height: 44px;
+    margin-block: -4px;
+  }
+
+  .table-shell .score-cell .sort-button {
+    position: relative;
+    justify-content: center;
+    width: calc(100% + 6px);
+    margin-inline: -3px;
+    padding: 0;
+    font: 600 clamp(10px, 2.9vw, 12px) var(--font-sans);
+    text-transform: none;
+  }
+
+  .table-shell .score-cell .metric-head {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .table-shell .score-cell .metric-head svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .table-shell :is(.rank, .score-cell, .resource-ratio) .sort-indicator {
+    position: absolute;
+    top: 7px;
+    right: 2px;
+  }
+
+  .score-meter,
+  .ratio-track {
+    width: 40px;
+  }
+
+  /* Cost, time and tokens fit together beside the pinned name on a typical phone. */
+  .table-shell table .resource-ratio {
+    min-width: clamp(56px, var(--measurements-width) / 3, 78px);
+    padding-inline: 2px;
+    text-align: center;
+  }
+
+  .table-shell .resource-ratio .sort-button {
+    position: relative;
+    justify-content: center;
+    padding: 0;
+    margin-inline: 0;
+    font-size: var(--type-micro-size);
+  }
+
+  .resource-ratio .ratio-track {
+    margin-inline: auto;
+  }
+
+  .data-cell {
+    min-width: 62px;
+  }
+
+  .evidence-support-cell {
+    min-width: 104px;
+  }
+
+  .evidence-support-values {
+    display: inline-grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 5px 6px;
+    vertical-align: middle;
+  }
+
+  .table-shell .change-cell {
+    min-width: 62px;
+    line-height: 1.2;
+  }
+
+  .score-change-button {
+    vertical-align: middle;
+  }
+
+  .score-change-meta {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    margin-top: 1px;
+  }
+}

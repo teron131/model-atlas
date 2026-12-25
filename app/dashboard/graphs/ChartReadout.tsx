@@ -7,7 +7,7 @@ import { createContext, Fragment, useContext, useId } from "react";
 import { createPortal } from "react-dom";
 
 import { useMediaQuery } from "../../shared/use-media-query";
-import { COMPACT_CHART_MEDIA_QUERY } from "./use-chart-layout";
+import { COMPACT_CHART_MEDIA_QUERY } from "../plot/use-chart-layout";
 
 import styles from "./graphs.module.css";
 import instrument from "./readout.module.css";
@@ -33,7 +33,7 @@ export function ChartReadout({ label, entry }: { label: string; entry: ReadoutEn
   );
 }
 
-/** Words set in full on a wide plane and in their short form beneath the compact breakpoint, where an empty short form drops them. */
+/** Words set in full, and in their short form on a phone or where the room beside the section's name is narrow; an empty short form drops them there. */
 type Words = string | { full: string; short: string };
 
 /** A measured value with what it measures; a step is the change from the model before it, set in the frontier's light. */
@@ -42,7 +42,6 @@ export type ReadoutFigure = { value: string; label: Words; step?: true };
 /**
  * A model's figures: its name and lab with its evidence, then each figure's value in data type with what it measures beside it.
  * On a wide screen they stand beside the section's name; a phone sets them over the plot.
- * Each chart sets `--readout-figures` (and `--readout-compact-figures` on phones) through `className`, columns wide enough for its longest values, so a figure never moves as the pointer reads its neighbours.
  */
 export function InstrumentReadout({
   label,

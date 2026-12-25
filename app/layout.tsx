@@ -5,7 +5,11 @@ import type { ReactNode } from "react";
 
 import { ThemeBootstrap } from "./shared/ThemeBootstrap";
 
+// Each later sheet wins a tie, so this order is part of the styles.
 import "./globals.css";
+import "./dashboard/regions.css";
+import "./dashboard/table/tooltip.css";
+import "./dashboard/table/table.css";
 
 export const metadata: Metadata = {
   title: "Model Atlas",

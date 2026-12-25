@@ -4,8 +4,7 @@
 
 import { useLayoutEffect, useRef } from "react";
 
-const ACTIVE_CHOICE =
-  'button[aria-pressed="true"], summary[aria-current="true"], a[aria-current="page"]';
+const ACTIVE_CHOICE = 'button[aria-pressed="true"], summary[aria-current="true"]';
 
 /** A pixel of tolerance keeps fractional scroll positions from leaving a fade at the end. */
 export function updateOverflowEdges(viewport: HTMLElement) {

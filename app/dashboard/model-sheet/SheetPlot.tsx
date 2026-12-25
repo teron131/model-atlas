@@ -5,12 +5,12 @@
 import { scaleLinear, scaleLog } from "d3-scale";
 import type { CSSProperties } from "react";
 
-import { formatRatioTick } from "../../shared/resource-ratio-display";
-import { logRatioAxisScale } from "../graphs/plot/axis-scale";
-import { type Margin, plotBoundsFor, stableSvgScale } from "../graphs/plot/Primitives";
-import { useChartLayout } from "../graphs/use-chart-layout";
+import { logRatioAxisScale } from "../plot/axis-scale";
+import { type Margin, plotBoundsFor, stableSvgScale } from "../plot/geometry";
+import { useChartLayout } from "../plot/use-chart-layout";
+import { formatRatioTick } from "../shared/resource-ratio";
 
-import graphStyles from "../graphs/graphs.module.css";
+import plotStyles from "../plot/plot.module.css";
 import styles from "./model-sheet.module.css";
 
 const PLOT_MAX_WIDTH = 840;
@@ -23,8 +23,8 @@ const MIN_TICK_GAP = 46;
 const AXIS_TITLE_BOX = { width: 92, height: 18 };
 /** Point labels place themselves within the plot bounds, so they clamp to the plot with no extra margin. */
 export const LABEL_MARGIN: Margin = { top: 0, right: 0, bottom: 0, left: 0 };
-/** A lit model's star takes the leaderboard score star's size. */
 export const LIT_STAR_RADIUS = 3;
+const STAR_RADIUS = 2.4;
 
 /** Fit a plot to its host: Cost× on a log scale that always reaches the 1× median, Intelligence over `scoreDomain`. */
 export function useSheetPlot(
@@ -75,16 +75,14 @@ type SheetPlotGeometry = ReturnType<typeof useSheetPlot>;
 export function SheetStar({
   cx,
   cy,
-  radius,
   color,
-  lit = false,
+  lit,
   muted = false,
 }: {
   cx: number;
   cy: number;
-  radius: number;
   color: string;
-  lit?: boolean;
+  lit: boolean;
   muted?: boolean;
 }) {
   return (
@@ -94,7 +92,7 @@ export function SheetStar({
       data-muted={muted || undefined}
       cx={cx}
       cy={cy}
-      r={radius}
+      r={lit ? LIT_STAR_RADIUS : STAR_RADIUS}
       style={{ "--star": color } as CSSProperties}
       aria-hidden="true"
     />
@@ -121,7 +119,7 @@ export function SheetPlotFrame({
       {scoreTicks.map((tick) => (
         <g key={`score-${tick}`}>
           <line
-            className={graphStyles.scaleGrid}
+            className={plotStyles.scaleGrid}
             x1={bounds.left}
             x2={bounds.right}
             y1={y(tick)}
@@ -144,7 +142,7 @@ export function SheetPlotFrame({
         </text>
       ))}
       <line
-        className={graphStyles.medianAxis}
+        className={plotStyles.medianAxis}
         x1={x(1)}
         x2={x(1)}
         y1={bounds.top}

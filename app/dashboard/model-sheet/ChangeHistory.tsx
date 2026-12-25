@@ -10,24 +10,22 @@ import {
   useState,
 } from "react";
 
+import { clamp } from "../../../src/model-atlas/math-utils";
 import type {
   ModelAtlasModel,
   ModelAtlasScoreChange,
   ModelAtlasScoreKey,
 } from "../../../src/model-atlas/stats/types";
+import { formatRefreshDate, formatScore, signedDelta } from "../shared/format";
 import { providerBrandColor } from "../shared/provider-theme";
-import { scoreColumnsByKey } from "../table/Columns";
-import { formatScore } from "../table/format";
+import { scoreColumnsByKey, scoreMetricColumns } from "../table/Columns";
 import {
-  changeEntry,
   changeScores,
   changeShortDate,
   type MoveDirection,
   moveDirection,
-  ScoreChangeDetails,
-  scoreChangeSummary,
-  signedDelta,
-} from "../table/ScoreChange";
+} from "../table/score-change";
+import { changeEntry, ScoreChangeDetails, scoreChangeSummary } from "./ChangeDetails";
 import { SheetSection } from "./Sections";
 
 import styles from "./model-sheet.module.css";
@@ -50,23 +48,8 @@ type Trail = {
   values: number[];
 };
 
-const SCORE_FIELDS = [
-  ["intelligence", "intelligence_score"],
-  ["agentic", "agentic_score"],
-  ["speed", "speed_score"],
-  ["value", "value_score"],
-] as const satisfies readonly (readonly [ModelAtlasScoreKey, keyof ModelAtlasModel["scores"]])[];
 // Every trail shares one vertical scale so a row's rise reads against the others; a quiet history still spans this many points.
 const MIN_TRAIL_SPAN = 4;
-
-const stepDate = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-  timeZone: "UTC",
-});
 
 export const MODEL_SHEET_CHANGES_ID = "model-sheet-change";
 
@@ -139,7 +122,7 @@ export function ChangeHistory({
               <ChevronLeft size={17} aria-hidden="true" />
             </button>
             <span className={styles.stepLabel} aria-live="polite">
-              {stepDate.format(update.refresh_id * 1000)} UTC
+              {formatRefreshDate(update.refresh_id, "recent")} UTC
               {updates.length > 1 ? (
                 <span>
                   {selectedIndex + 1} / {updates.length}
@@ -216,13 +199,11 @@ function Trails({
   const [first, ...later] = updates;
   const last = later.at(-1) ?? first;
   const x = (index: number) => ((index + 0.5) / updates.length) * 100;
-  const trails = SCORE_FIELDS.map(([scoreKey, scoreField]) =>
+  const trails = scoreMetricColumns.map(({ key, score }) =>
     trailOf(
-      scoreKey,
-      scoreKey === "intelligence"
-        ? model.component_scores.intelligence_score
-        : model.scores[scoreField],
-      model.scores[scoreField],
+      key,
+      key === "intelligence" ? model.component_scores.intelligence_score : score(model),
+      score(model),
       updates,
       x,
     ),
@@ -236,7 +217,7 @@ function Trails({
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
     const { left, width } = event.currentTarget.getBoundingClientRect();
     const index = Math.floor(((event.clientX - left) / width) * updates.length);
-    onSelect(Math.max(0, Math.min(index, updates.length - 1)));
+    onSelect(clamp(index, 0, updates.length - 1));
   };
   const step = (event: KeyboardEvent<HTMLDivElement>) => {
     const next = {
@@ -338,7 +319,7 @@ function Trails({
         {updates.map((update, index) => (
           <button
             aria-checked={index === selected}
-            aria-label={`${stepDate.format(update.refresh_id * 1000)} UTC`}
+            aria-label={`${formatRefreshDate(update.refresh_id, "recent")} UTC`}
             className={styles.trailColumn}
             key={update.refresh_id}
             onClick={() => onSelect(index)}

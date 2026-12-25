@@ -4,22 +4,22 @@ import assert from "node:assert/strict";
 
 import {
   automaticResourceKeys,
-  type FrontierBenchmarkRow,
-  frontierBenchmarkRows,
+  type ParetoRow,
+  paretoRows,
   performanceComparisonRows,
 } from "../app/dashboard/graphs/pareto/analysis";
 import { commonBenchmarkComparison } from "../app/dashboard/graphs/pareto/common-evidence";
 import {
-  frontierBenchmarkAxisConfig,
-  frontierBenchmarkAxisConfigFor,
-  frontierBenchmarkReadoutFacts,
-  frontierXAxisScale,
+  paretoAxisConfig,
+  paretoAxisConfigFor,
+  paretoReadoutFacts,
+  paretoXAxisScale,
 } from "../app/dashboard/graphs/pareto/presentation";
 import {
   linearAxisScale,
   logRatioAxisScale,
   scoreAxisScale,
-} from "../app/dashboard/graphs/plot/axis-scale";
+} from "../app/dashboard/plot/axis-scale";
 import {
   resourceRatioObservations,
   resourceRatioReferences,
@@ -62,7 +62,7 @@ function row(
   score: number,
   cost: number,
   seconds: number,
-): FrontierBenchmarkRow {
+): ParetoRow {
   return {
     benchmarkKey,
     baseBenchmarkKey: benchmarkKey,
@@ -73,8 +73,6 @@ function row(
     score,
     cost,
     seconds,
-    inputTokens: null,
-    outputTokens: null,
     totalTokens: 100,
   };
 }
@@ -92,13 +90,7 @@ const referenceEvidence = [
   row(reference, "b", 50, 1500, 30),
 ];
 
-assert.deepEqual(Object.keys(frontierBenchmarkAxisConfig), [
-  "cost",
-  "time",
-  "tokens",
-  "speed",
-  "value",
-]);
+assert.deepEqual(Object.keys(paretoAxisConfig), ["cost", "time", "tokens", "speed", "value"]);
 assert.deepEqual(
   performanceComparisonRows([low, high], [], "intelligence", "cost"),
   [],
@@ -110,18 +102,18 @@ assert.deepEqual(
   [65, 75],
 );
 assert.equal(
-  frontierBenchmarkAxisConfig.value.get(scoreRows[0]!),
+  paretoAxisConfig.value.get(scoreRows[0]!),
   55,
   "Published Value is independent of evidence selection",
 );
 assert.equal(
-  frontierBenchmarkAxisConfig.speed.get(scoreRows[0]!),
+  paretoAxisConfig.speed.get(scoreRows[0]!),
   null,
   "Missing Speed does not inherit Value or become zero",
 );
 const zero = { ...low, scores: { ...low.scores, speed_score: 0, value_score: 0 } };
 const zeroRows = performanceComparisonRows([zero], [], "intelligence", "speed");
-assert.equal(frontierBenchmarkAxisConfig.speed.get(zeroRows[0]!), 0);
+assert.equal(paretoAxisConfig.speed.get(zeroRows[0]!), 0);
 assert.equal(
   performanceComparisonRows([low], [evidence[0]!], "intelligence", "cost")[0]?.score,
   80,
@@ -218,9 +210,9 @@ assert.equal(
   3000,
   "Single-source views retain native token values",
 );
-const readout = frontierBenchmarkReadoutFacts(
+const readout = paretoReadoutFacts(
   { ...combinedLow, score: 80 },
-  frontierBenchmarkAxisConfigFor("cost", true),
+  paretoAxisConfigFor("cost", true),
   "cost",
   "intelligence",
 );
@@ -245,7 +237,7 @@ assert.deepEqual(
   ["a"],
   "Published X scores still compare Y on consistent evidence across efforts",
 );
-assert.equal(frontierBenchmarkAxisConfig.value.get(qualityBasket.rows[0]!), 55);
+assert.equal(paretoAxisConfig.value.get(qualityBasket.rows[0]!), 55);
 
 const automaticPortfolio = {
   a: {
@@ -295,7 +287,7 @@ const displayPortfolio = { hle: { ...automaticPortfolio.a }, mlcr_aa: { ...autom
 for (const kind of ["cost", "time", "tokens"] as const) {
   const observations = resourceRatioObservations([displayedA, displayedB], displayPortfolio, kind);
   const references = resourceRatioReferences(observations);
-  const graphRows = frontierBenchmarkRows([displayedA, displayedB], displayPortfolio, kind);
+  const graphRows = paretoRows([displayedA, displayedB], displayPortfolio, kind);
   const keys = automaticResourceKeys(graphRows, kind);
   const graph = commonBenchmarkComparison(graphRows, graphRows, keys, kind);
   const table = summarizeResourceRatios(
@@ -303,30 +295,23 @@ for (const kind of ["cost", "time", "tokens"] as const) {
     references,
   );
   close(
-    frontierBenchmarkAxisConfig[kind].get(graph.rows.find((entry) => entry.model === displayedA)!),
+    paretoAxisConfig[kind].get(graph.rows.find((entry) => entry.model === displayedA)!),
     table.ratio!,
   );
 }
 const outputOnly = { ...displayedA, task_metrics: { hle: { output_tokens: 50 } } };
 assert.equal(
-  frontierBenchmarkRows([outputOnly], displayPortfolio, "tokens").find(
+  paretoRows([outputOnly], displayPortfolio, "tokens").find(
     (entry) => entry.baseBenchmarkKey === "hle",
   )?.totalTokens,
   null,
   "Graph total tokens never inherit output-only telemetry",
 );
-assert.equal(
-  frontierBenchmarkRows([outputOnly], displayPortfolio, "tokens").find(
-    (entry) => entry.baseBenchmarkKey === "hle",
-  )?.outputTokens,
-  50,
-);
-assert.match(frontierBenchmarkAxisConfigFor("cost", true).format(0.5), /0.50×/);
+assert.match(paretoAxisConfigFor("cost", true).format(0.5), /0.50×/);
 
-assert.match(frontierBenchmarkAxisConfigFor("time", true).format(0.5), /0.50×/);
+assert.match(paretoAxisConfigFor("time", true).format(0.5), /0.50×/);
 assert.ok(
-  frontierXAxisScale([0.5, 1.5], "time", frontierBenchmarkAxisConfigFor("time", true)).domain[1] <
-    10,
+  paretoXAxisScale([0.5, 1.5], "time", paretoAxisConfigFor("time", true)).domain[1] < 10,
   "Time× uses a ratio axis instead of a 0–100 score axis",
 );
 
@@ -336,11 +321,7 @@ for (const [kind, maximum, upperLimit] of [
   ["time", 3.42, 3.65],
   ["tokens", 6.8, 7.2],
 ] as const) {
-  const axis = frontierXAxisScale(
-    [0.02, maximum],
-    kind,
-    frontierBenchmarkAxisConfigFor(kind, false),
-  );
+  const axis = paretoXAxisScale([0.02, maximum], kind, paretoAxisConfigFor(kind, false));
   assert.ok(axis.domain[1] > maximum && axis.domain[1] < upperLimit);
   assert.ok(axis.ticks.length >= 3 && axis.ticks.length <= 7);
   assert.ok(axis.ticks.every((tick) => tick >= axis.domain[0] && tick <= axis.domain[1]));
@@ -358,9 +339,9 @@ assert.ok(scoreAxisScale([0, 50, 100]).domain[1] === 100);
 
 // Ratio rulers use base-10 logarithms, retain all positive observations, and always include 1×.
 for (const kind of ["cost", "time", "tokens"] as const) {
-  const config = frontierBenchmarkAxisConfigFor(kind, true);
+  const config = paretoAxisConfigFor(kind, true);
   assert.equal(config.logarithmic, true);
-  const axis = frontierXAxisScale([0.02, 7.89], kind, config);
+  const axis = paretoXAxisScale([0.02, 7.89], kind, config);
   assert.ok(axis.domain[0] > 0 && axis.domain[0] < 0.02 && axis.domain[1] > 7.89);
   assert.ok(axis.ticks.includes(1));
   assert.ok(!axis.ticks.includes(0));
@@ -369,7 +350,7 @@ for (const kind of ["cost", "time", "tokens"] as const) {
     (Math.log10(axis.domain[1]) - Math.log10(axis.domain[0]));
   close(position(1) - position(0.1), position(10) - position(1));
   assert.ok(position(7.89) > 0.94 && position(7.89) < 1);
-  assert.equal(frontierBenchmarkAxisConfigFor(kind, false).logarithmic, undefined);
+  assert.equal(paretoAxisConfigFor(kind, false).logarithmic, undefined);
 }
 assert.deepEqual(logRatioAxisScale([0, -1, NaN]), {
   domain: [0.1, 10],
@@ -379,6 +360,6 @@ const flatRatio = logRatioAxisScale([1]);
 assert.ok(flatRatio.domain[0] > 0 && flatRatio.domain[0] < 1 && flatRatio.domain[1] > 1);
 assert.ok(flatRatio.ticks.includes(1));
 assert.ok(logRatioAxisScale([1.0001, 1.0002]).ticks.includes(1));
-assert.equal(frontierBenchmarkAxisConfigFor("value", true).logarithmic, undefined);
+assert.equal(paretoAxisConfigFor("value", true).logarithmic, undefined);
 
 console.log("Unified Pareto comparison checks passed.");

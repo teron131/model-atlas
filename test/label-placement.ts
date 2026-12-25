@@ -7,7 +7,7 @@ import {
   calloutLabelPlacements,
   NAME_CLEARANCE,
   placeInSky,
-} from "../app/dashboard/graphs/plot/label-placement";
+} from "../app/dashboard/plot/label-placement";
 
 const labels = [
   { key: "low", label: "Low", cx: 25, cy: 130, radius: 5 },

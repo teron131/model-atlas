@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ComponentProps, SyntheticEvent } from "react";
 
-/** Keep Next's navigation and browser link behavior while fetching the destination ahead of activation. */
 export function NavigationLink({
   onMouseEnter,
   onFocus,

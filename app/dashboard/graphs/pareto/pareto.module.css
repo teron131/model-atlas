@@ -1,0 +1,288 @@
+/* Pareto's own marks and evidence table: the axes' distribution strips, the frontier's steps, the lines between a model's efforts, and the benchmarks each shared core rests on. */
+
+.axisRange {
+  stroke: var(--whisker-line);
+  stroke-width: 1;
+}
+
+.axisQuartiles {
+  fill: none;
+  stroke: var(--whisker-line);
+  stroke-width: 1;
+}
+
+.axisMedian {
+  stroke: var(--whisker-median);
+  stroke-width: 1.5;
+}
+
+/* A frontier step answers the pointer along a band wider than its rim, and its stretch of rim lights while its trade is read. */
+.frontierStepReach {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 14;
+  stroke-linecap: round;
+  pointer-events: stroke;
+}
+
+.frontierStep {
+  stroke: var(--chart-horizon-core);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px var(--chart-horizon-core));
+  pointer-events: none;
+}
+
+:global(html[data-model-atlas-theme="light"]) .frontierStep {
+  filter: none;
+}
+
+.reasoningVariantLine {
+  fill: none;
+  stroke: var(--line-color);
+  stroke-width: 0.95;
+  stroke-dasharray: 5 4;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    stroke 0.12s ease,
+    stroke-width 0.12s ease;
+}
+
+.reasoningVariantLineActive {
+  opacity: 0.9;
+  stroke-width: 1.6;
+}
+
+:global(html[data-model-atlas-theme="light"]) .reasoningVariantLine {
+  stroke: oklch(from var(--line-color) min(l, var(--mark-lightness-limit)) c h);
+}
+
+/* Lines between stars wait for them to land when a sky plot changes its view. A saved image is a fresh copy of the plot, whose lines would start their wait again. */
+@media (prefers-reduced-motion: no-preference) {
+  .landingLines:not([data-capture-layout="artifact"] *) {
+    animation: lines-land 0.35s ease-out 0.55s backwards;
+  }
+}
+
+@keyframes lines-land {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A benchmark's header in the evidence field is a toggle, focused as the sort controls beside it are. */
+.evidenceHead:focus-visible {
+  color: var(--ink);
+  outline: 0;
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+
+/* Each model's row of marks: a lit star where the benchmark is common to every shown variant, a faint point where it is not, so sparse benchmarks read as empty columns and thin models as empty rows. */
+.evidenceField {
+  min-width: 0;
+}
+
+.evidenceField th,
+.evidenceField td {
+  padding: 0;
+}
+
+.evidenceField thead th {
+  padding: 0 0 10px;
+  text-align: center;
+}
+
+/* Benchmark names and summary labels stand upright over their columns, reading upward, so a column is only as wide as its figures; bottom-aligned so no line box leaves a gap beneath them. */
+.evidenceUpright {
+  display: inline-block;
+  vertical-align: bottom;
+  max-block-size: 132px;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: var(--type-micro-size);
+  letter-spacing: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+/* Half the names' 10px, since each sort button adds its own 5px, so every header label ends on one line. */
+.evidenceField thead th:first-child,
+.evidenceField thead .evidenceSummary {
+  padding-bottom: 5px;
+  color: var(--faint);
+  font-size: var(--type-micro-size);
+  text-transform: uppercase;
+}
+
+.evidenceField thead th:first-child {
+  padding-right: 14px;
+  text-align: left;
+}
+
+/* Each upright label stands over what runs along the rank label's line: a benchmark's count of models sharing it, the figure the core sentence summarizes, or a summary column's sort mark. */
+.evidenceHead,
+.evidenceField thead .evidenceSummary .evidenceSort {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* A benchmark's header is a toggle that keeps only the models sharing it. */
+.evidenceHead {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: none;
+  cursor: pointer;
+}
+
+/* A button shrinks to its content even as a block, so it is stretched to center its label over the figures. */
+.evidenceField thead .evidenceSummary .evidenceSort {
+  width: 100%;
+}
+
+.evidenceCount,
+.evidenceSharing {
+  color: var(--faint);
+  font-size: var(--type-micro-size);
+  font-weight: 500;
+}
+
+/* The rank header's line ends by naming the counts that continue it. */
+.evidenceRankHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.evidenceSharing {
+  text-transform: none;
+  white-space: nowrap;
+}
+
+/* Block-level, so no line box leaves a gap beneath the label either. */
+.evidenceField .evidenceSort {
+  display: flex;
+}
+
+/* The pointer's column lights only in the body; its header label turns ink and bold instead, so a tall header over a short label stays dark. */
+.evidenceField col[data-hover],
+.evidenceField col[data-picked] {
+  background: var(--hover);
+}
+
+/* A picked benchmark keeps the hovered look, so the column the rows are filtered by stays named. */
+.evidenceField thead th:is([data-hover], [data-picked]),
+.evidenceField thead th:is([data-hover], [data-picked]) .evidenceUpright,
+.evidenceField thead th:is([data-hover], [data-picked]) .evidenceCount {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.evidenceField tbody th {
+  padding-right: 14px;
+  font-family: var(--font-sans);
+  font-size: var(--type-data-size);
+  font-weight: var(--type-heading-weight);
+}
+
+/* A row outside the picked benchmarks collapses rather than leaving the table, so its name still sets the column widths and the header stays put under the pointer. */
+.evidenceField tbody tr[data-out] {
+  visibility: collapse;
+}
+
+.evidenceField td {
+  width: 20px;
+  min-width: 20px;
+  text-align: center;
+}
+
+.evidenceField td i,
+.evidenceLegend i {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: rgb(var(--ink-rgb) / 0.22);
+  vertical-align: middle;
+}
+
+.evidenceField td[data-common] i,
+.evidenceLegend i[data-common] {
+  width: 5px;
+  height: 5px;
+  background: var(--ink);
+  box-shadow: 0 0 6px 1px var(--lab);
+}
+
+:global(html[data-model-atlas-theme="light"]) .evidenceField td[data-common] i,
+:global(html[data-model-atlas-theme="light"]) .evidenceLegend i[data-common] {
+  background: oklch(from var(--lab) min(l, var(--mark-lightness-limit)) c h);
+  box-shadow: none;
+}
+
+/* Only the data rows belong to a lab, so the legend stays neutral. */
+.evidenceLegend {
+  --lab: var(--muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.evidenceLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.evidenceLegend .evidenceFilter {
+  color: var(--ink);
+}
+
+/* Even side padding, so a lit summary column frames its figures instead of ending flush on them. */
+.evidenceField .evidenceSummary {
+  width: auto;
+  min-width: 0;
+  padding-inline: 6px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* The summary columns stand apart from the field as one group. */
+.evidenceField .evidenceSummary[data-column="common"] {
+  padding-left: 16px;
+}
+
+.evidenceModel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.evidenceModel :global(.provider-logo) {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+/* Wide enough for the longest rank, so every logo and name starts on one line. */
+.evidenceRank {
+  min-width: calc(var(--rank-digits) * 1ch);
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: var(--type-micro-size);
+  font-weight: 500;
+  text-align: right;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-/** The dashboard's research regions: the pinned rail that indexes them and follows the reader, the frame each region opens with, its name on the sky over one opaque plane, and the chart a stacked region shows. */
+/** The dashboard's research regions: the pinned rail that indexes them and follows the reader, the frame each region opens with, the chart a stacked region shows, and the hold on the reader's place while a switch changes the page's height. */
 
 import { ArrowDown } from "lucide-react";
 import {
@@ -17,7 +17,7 @@ import { CaptureButton } from "./capture/CaptureButton";
 import { ARTIFACT_WIDTH } from "./capture/png";
 import { CopyDashboardLink } from "./CopyDashboardLink";
 import { SectionReading } from "./graphs/ChartReadout";
-import { redrawPlotsForCapture } from "./graphs/use-chart-layout";
+import { redrawPlotsForCapture } from "./plot/use-chart-layout";
 import {
   isStackedRegion,
   REGION_CHARTS,

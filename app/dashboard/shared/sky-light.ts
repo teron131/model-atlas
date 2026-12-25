@@ -1,17 +1,13 @@
 /**
- * What the hero and the charts' WebGL layers share: the sky's colours and light, its one animation clock, how a chart's layers time the flight between two views, and how a layer fits its canvas and compiles its shaders.
+ * What the hero and the charts' WebGL layers share: the sky's colours and light, how that light eases, and its one animation clock.
  * Chart stars have defined edges so nearby results stay distinct.
  */
-
-import { smoothstep } from "../../../src/model-atlas/math-utils";
 
 // A star's sprite spans this many times its size; frontier sprites span more to hold their rays.
 export const STAR_SPRITE = 3;
 export const FRONTIER_SPRITE = 7;
 // Time constant, in seconds, of the light that follows the pointer: the explored star's flare, and the dimming of the stars and the edge around it.
 export const FOCUS_EASE = 0.08;
-// Chart light lengths are CSS pixels for a full dashboard plot this tall and shrink with smaller plots, such as the phone layout and the model sheet's inset, so the light never outweighs them.
-export const REFERENCE_PLOT_HEIGHT = 480;
 
 // Includes `grainHash`, a per-point hash to [0, 1), `valueNoise`, which blends it smoothly between whole points, and `dither`, which every sky adds to its final colour.
 export const GRAIN_GLSL = /* glsl */ `
@@ -38,7 +34,7 @@ float dither(vec2 pixel) {
 }
 `;
 
-// The horizon's colours: the deep sky's cobalt near the rim and its night far above, the planet's dark body, and the rim's light, which shifts from cobalt through violet to rose as `t` runs from 0 to 1.
+// The horizon's colours: the deep sky's cobalt near the rim and its night far above, the planet's dark body, the hero's amber, and the rim's light, which shifts from cobalt through violet to rose as `t` runs from 0 to 1.
 export const HORIZON_LIGHT_GLSL = /* glsl */ `
 const vec3 SKY_NEAR = vec3(0.05, 0.09, 0.38);
 const vec3 SKY_DEEP = vec3(0.006, 0.01, 0.045);
@@ -65,7 +61,7 @@ vec4 pageLight(vec3 light) {
 }
 `;
 
-// Model stars and faint sky points share the same light profile, measured in radii of a plain star.
+// The hero's model stars and every sky's faint points share one light profile, measured in radii of a plain star.
 export const STAR_LIGHT_GLSL = /* glsl */ `
 vec3 starLight(vec3 tint, float r) {
   float core = exp(-r * r * 60.0);
@@ -133,22 +129,6 @@ void main() {
 }
 `;
 
-// Chart stars keep a separate flare so a search can light a whole trace at once.
-export const FLARE_FRAGMENT = /* glsl */ `
-uniform vec3 flareTint;
-varying float vGlow;
-${PAGE_LIGHT_GLSL}
-void main() {
-  vec2 p = gl_PointCoord - 0.5;
-  float radius = length(p) * 2.0;
-  float halo = exp(-radius * 7.0) * 0.3;
-  float rays = (exp(-abs(p.x) * 150.0) + exp(-abs(p.y) * 150.0)) * pow(max(1.0 - radius, 0.0), 1.6);
-  vec3 light = mix(vec3(0.84, 0.88, 1.0), flareTint, 0.35);
-  light *= (halo + rays * 0.8) * smoothstep(1.0, 0.6, radius) * vGlow;
-  gl_FragColor = pageLight(light);
-}
-`;
-
 // A gap between frames longer than this, such as a hidden tab, moves the sky on by this much only, so motion resumes where it stopped instead of jumping ahead.
 const MAX_STEP_MS = 80;
 let clockSeconds = 0;
@@ -176,103 +156,14 @@ export function frameSeconds(last: number, now: number): number {
   return Math.min(now - last, MAX_STEP_MS) / 1000;
 }
 
-/** The share of the way to its goal that a light with the time constant `ease` goes in `elapsed` seconds, all of it for Infinity. */
+/** The share of the way to its goal that a light with the time constant `ease` goes in `elapsed`, both in one unit of time, all of it for Infinity. */
 export function easeShare(elapsed: number, ease: number): number {
   return 1 - Math.exp(-elapsed / ease);
-}
-
-const TRAVEL_SECONDS = 0.8;
-/** The same flight for what the page draws beside a canvas; this curve is `smoothstep`, which times the canvases. */
-export const TRAVEL_TIMING = {
-  duration: TRAVEL_SECONDS * 1000,
-  easing: "cubic-bezier(0.3333, 0, 0.6667, 1)",
-} as const;
-
-/** Times one layer's flight from a chart's last view to its new one, so a plot's stars and its horizon, each on a canvas of its own, move together. */
-export function createTravel() {
-  let progress = 1;
-  return {
-    start() {
-      progress = 0;
-    },
-    /** How far the flight has come, from 0 at the last view to 1 at rest in this one. */
-    share: () => smoothstep(progress),
-    /** Moves on by `elapsed` seconds, or to the end for Infinity, and reports whether the flight still runs. */
-    advance(elapsed: number): boolean {
-      progress = Math.min(1, progress + elapsed / TRAVEL_SECONDS);
-      return progress < 1;
-    },
-  };
-}
-
-/** Whether a layer flies from the scene it shows to `next`: only between two named views. */
-export function changesView(
-  shown: { view: string | null } | null,
-  next: { view: string | null },
-): boolean {
-  return shown?.view != null && next.view != null && shown.view !== next.view;
 }
 
 /** The full-width hero caps its frame cost earlier than charts, whose small marks sit beside sharp SVG lines. */
 export function skyPixelRatio(surface: "hero" | "chart" = "hero"): number {
   return Math.min(window.devicePixelRatio || 1, surface === "chart" ? 2 : 1.5);
-}
-
-/** Size `canvas` to cover `width` by `height` CSS pixels, leaving it alone where it already does, since setting a canvas's size clears it. */
-export function fitCanvas(
-  canvas: HTMLCanvasElement,
-  { width, height }: { width: number; height: number },
-  pixelRatio: number,
-) {
-  const pixels = (length: number) => Math.max(1, Math.round(length * pixelRatio));
-  if (canvas.width !== pixels(width)) canvas.width = pixels(width);
-  if (canvas.height !== pixels(height)) canvas.height = pixels(height);
-}
-
-export type SkyProgram = ReturnType<typeof linkProgram>;
-
-/** Compile and link one of a layer's shader pairs, each led by the declarations in `header`. */
-export function linkProgram(
-  gl: WebGLRenderingContext | WebGL2RenderingContext,
-  { header, vertex, fragment }: { header: string; vertex: string; fragment: string },
-) {
-  const program = gl.createProgram()!;
-  for (const [type, source] of [
-    [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
-  ] as const) {
-    const shader = gl.createShader(type)!;
-    gl.shaderSource(shader, header + source);
-    gl.compileShader(shader);
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-      throw new Error(`Sky shader failed to compile: ${gl.getShaderInfoLog(shader)}`);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-    throw new Error(`Sky shader failed to link: ${gl.getProgramInfoLog(program)}`);
-  const uniforms = new Map<string, WebGLUniformLocation | null>();
-  const attributes = new Map<string, number>();
-  return {
-    program,
-    // A uniform the compiler dropped has no location, and setting it is a no-op.
-    uniform(name: string) {
-      if (!uniforms.has(name)) uniforms.set(name, gl.getUniformLocation(program, name));
-      return uniforms.get(name) ?? null;
-    },
-    /** Read the bound buffer's floats into the attributes in `fields`, which it packs one after another, each a name and how many numbers it takes. */
-    readBuffer(fields: readonly (readonly [name: string, count: number])[]) {
-      const stride = fields.reduce((sum, [, count]) => sum + count, 0);
-      let offset = 0;
-      for (const [name, count] of fields) {
-        if (!attributes.has(name)) attributes.set(name, gl.getAttribLocation(program, name));
-        const location = attributes.get(name)!;
-        gl.enableVertexAttribArray(location);
-        gl.vertexAttribPointer(location, count, gl.FLOAT, false, stride * 4, offset * 4);
-        offset += count;
-      }
-    },
-  };
 }
 
 // Light ink, since a sky is dark wherever it draws.

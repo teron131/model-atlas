@@ -21,7 +21,7 @@ import { useMediaQuery } from "../../shared/use-media-query";
 import { CaptureButton } from "../capture/CaptureButton";
 import { ARTIFACT_WIDTH, WIDE_ARTIFACT_WIDTH } from "../capture/png";
 import { CopyDashboardLink } from "../CopyDashboardLink";
-import { redrawPlotsForCapture } from "../graphs/use-chart-layout";
+import { redrawPlotsForCapture } from "../plot/use-chart-layout";
 import { fadeIn } from "../shared/motion";
 import { providerDisplayName } from "../shared/provider-theme";
 import { ProviderLogo } from "../shared/ProviderLogo";
@@ -30,6 +30,7 @@ import { useRowCards } from "../table/ColumnTooltip";
 import { columnCard } from "../table/tooltips";
 import { useUrlState } from "../use-url-state";
 import { BenchmarkComparison } from "./BenchmarkComparison";
+import { type BenchmarkCards, BenchmarkEvidence } from "./Benchmarks";
 import { ChangeHistory, MODEL_SHEET_CHANGES_ID } from "./ChangeHistory";
 import { CompareSearch } from "./CompareSearch";
 import {
@@ -52,7 +53,7 @@ import {
   unpinModelSheet,
 } from "./open";
 import { ReasoningEffort } from "./ReasoningEffort";
-import { type BenchmarkCards, BenchmarkEvidence, Facts, Resources, Scores } from "./Sections";
+import { Facts, Resources, Scores } from "./Sections";
 
 import styles from "./model-sheet.module.css";
 
@@ -310,10 +311,7 @@ export const ModelSheet = memo(function ModelSheet({
       title={captureTitle}
       kind="sheet"
       captureWidth={comparing ? WIDE_ARTIFACT_WIDTH : ARTIFACT_WIDTH}
-      onStaged={(card, sheet) => {
-        clearCopiedLabelColumn(card);
-        redrawPlotsForCapture(card, sheet);
-      }}
+      onStaged={redrawPlotsForCapture}
     />
   );
   return (
@@ -454,12 +452,6 @@ function usePullToClose(sheetRef: RefObject<HTMLElement | null>) {
 function letGo(sheet: HTMLElement) {
   sheet.removeAttribute("data-pulled");
   sheet.style.removeProperty("translate");
-}
-
-/** Staging copies the sheet's resolved custom properties onto the card, a phone's narrower label column among them; the card drops that column to take its own, so a phone-saved image keeps a desktop one's labels whole. */
-function clearCopiedLabelColumn(card: HTMLElement) {
-  card.style.removeProperty("--sheet-label");
-  card.style.removeProperty("--sheet-columns");
 }
 
 /** Marks the head folded once the evidence scrolls; the height a phone's folded head gives up stays as its margin, so the evidence never jumps as it folds or unfolds. */

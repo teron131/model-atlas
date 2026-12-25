@@ -10,7 +10,7 @@ import { finiteNumber } from "../../../src/model-atlas/math-utils";
 import { modelsForVariantDisplay } from "../../../src/model-atlas/stats/model-variants";
 import { modelDisplayExclusion } from "../../../src/model-atlas/stats/model-visibility";
 import type { ModelAtlasModel } from "../../../src/model-atlas/stats/types";
-import { modelDisplayName, modelName, shortLabel } from "./model-display";
+import { modelCount, modelDisplayName, modelName, shortLabel } from "./model-display";
 import { providerDisplayName } from "./provider-theme";
 import { filterSearchDocuments, type SearchDocument } from "./search";
 
@@ -33,7 +33,7 @@ export type ProviderOption = {
   label: string;
 };
 
-/** Dashboard-wide model filters, keyed by their URL fields and shared by the sky, Pareto chart, leaderboard, and saved profiles. */
+/** Dashboard-wide model filters, keyed by their URL fields. Every view reads the models they admit, and saved profiles store them. */
 export type GlobalModelFilters = {
   q: string;
   provider: string[];
@@ -51,7 +51,8 @@ export const DEFAULT_MODEL_RANK_FILTER: ModelRankFilter = "all";
 export const DEFAULT_RECENCY_FILTER: RecencyFilter = 180;
 
 /**
- * Apply the global filters in one order for every view: search, then provider and cost, then release recency, then the rank limit, which keeps the strongest of what the others admit.
+ * Apply the global filters in one order for every view: reasoning effort, then search, then provider and cost, then release recency, then the rank limit, which keeps the strongest of what the others admit.
+ * A row that stands for every effort of its model carries no effort to match, so a caller holding such rows passes "best" for `efforts` whatever the reader chose.
  * Search relevance is relative to its candidates, so searching first keeps narrower provider or cost filters from promoting weak matches.
  * Release recency is measured from `observedAtEpochSeconds`, the payload's fetch time; without it no model counts as recent.
  */
@@ -62,7 +63,8 @@ export function filterByGlobalModelFilters<T>(
   observedAtEpochSeconds: number | null,
 ): T[] {
   const providerKeys = filters.provider.length === 0 ? null : new Set(filters.provider);
-  const controlled = filterByModelQuery(items, getModel, filters.q).filter((item) =>
+  const listed = filterByEfforts(items, getModel, filters.efforts);
+  const controlled = filterByModelQuery(listed, getModel, filters.q).filter((item) =>
     modelMatchesControls(getModel(item), filters["max-cost"], providerKeys),
   );
   const recent = filterByReleaseRecency(controlled, getModel, filters.days, observedAtEpochSeconds);
@@ -149,6 +151,22 @@ export function providerOptions(models: ModelAtlasModel[]): ProviderOption[] {
     .map((option) => ({ slug: option.slug, label: option.label }));
 }
 
+/** How many model families the filters admit, including variants that lack plot coordinates. */
+export function matchingModelCount(
+  models: readonly ModelAtlasModel[],
+  filters: GlobalModelFilters,
+  observedAtEpochSeconds: number | null,
+): number {
+  return modelCount(
+    filterByGlobalModelFilters(
+      modelsForVariantDisplay(models, true),
+      (model) => model,
+      filters,
+      observedAtEpochSeconds,
+    ),
+  );
+}
+
 /**
  * How many model families of each provider, keyed by provider slug, the search, cost, release recency, and effort filters admit.
  * The provider choice and the rank limit are left out: the counts guide the one, and the other caps the combined list rather than any provider's share of it.
@@ -160,7 +178,7 @@ export function providerModelCounts(
 ): Map<string, number> {
   const families = new Map<string, Set<string>>();
   const admitted = filterByGlobalModelFilters(
-    filterByEfforts(modelsForVariantDisplay(models, true), (model) => model, filters.efforts),
+    modelsForVariantDisplay(models, true),
     (model) => model,
     { ...filters, provider: [], rank: "all" },
     observedAtEpochSeconds,
@@ -207,7 +225,7 @@ export function effortVariantCounts(
   const admitted = filterByGlobalModelFilters(
     modelsForVariantDisplay(models, true),
     (model) => model,
-    { ...filters, rank: "all" },
+    { ...filters, rank: "all", efforts: "all" },
     observedAtEpochSeconds,
   );
   for (const model of admitted) {
@@ -223,12 +241,12 @@ export function listsEfforts(efforts: EffortFilter): boolean {
 }
 
 /** The reasoning variants among `items` at a listed effort; every item under "best" or "all", since a best-effort row stands for every effort and "all" keeps each. */
-export function filterByEfforts<T>(
+function filterByEfforts<T>(
   items: readonly T[],
   getModel: (item: T) => ModelAtlasModel,
   efforts: EffortFilter,
-): T[] {
-  if (!Array.isArray(efforts)) return [...items];
+): readonly T[] {
+  if (!Array.isArray(efforts)) return items;
   const chosen = new Set(efforts);
   return items.filter((item) => chosen.has(variantEffort(getModel(item).reasoning_effort)));
 }

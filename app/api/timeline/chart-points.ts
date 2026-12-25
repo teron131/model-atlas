@@ -9,9 +9,11 @@ import { anchorTimeline } from "../../../src/model-atlas/timeline/calibration";
 import { capabilityModelId } from "../../../src/model-atlas/timeline/capability";
 import { timelineCoverage } from "../../../src/model-atlas/timeline/coverage";
 import type { HistoricalDataset, HistoricalModel } from "../../../src/model-atlas/timeline/schemas";
-import { timelineModelName, type TimelinePoint } from "../../dashboard/graphs/timeline/chart-data";
-
-const TIMELINE_START_DATE = "2023-03-14";
+import {
+  TIMELINE_START_DATE,
+  timelineModelName,
+  type TimelinePoint,
+} from "../../dashboard/graphs/timeline/chart-data";
 
 /** Choose one placed configuration per family before excluding hidden models, scores below 70 and releases before the chart starts. */
 export function timelineChartPoints(
@@ -32,7 +34,7 @@ export function timelineChartPoints(
     data.models.map((model) => ({
       ...model,
       listedScore: listed.get(model.id) ?? null,
-      representativeScore: estimates.get(model.id)?.value ?? null,
+      estimatedScore: estimates.get(model.id)?.value ?? null,
     })),
   )
     .flatMap((model) => {
@@ -66,7 +68,7 @@ type Candidate = HistoricalModel & {
   /** The configuration's leaderboard Intelligence score, `null` when the leaderboard does not list it. */
   listedScore: number | null;
   /** The configuration's Timeline estimate, `null` when the Timeline cannot place it. */
-  representativeScore: number | null;
+  estimatedScore: number | null;
 };
 
 /**
@@ -76,7 +78,7 @@ type Candidate = HistoricalModel & {
 export function modelRepresentatives<T extends Candidate>(models: T[]): T[] {
   const families = groupBy(models, (model) => model.family);
   return [...families.values()].map((variants) => {
-    const scored = variants.filter((model) => model.representativeScore != null);
+    const scored = variants.filter((model) => model.estimatedScore != null);
     const listed = scored.filter((model) => model.listedScore != null);
     const current = scored.filter((model) => model.current);
     const candidates = listed.length ? listed : current.length ? current : variants;
@@ -89,7 +91,7 @@ export function modelRepresentatives<T extends Candidate>(models: T[]): T[] {
         scores: {
           intelligence_score: listed.length
             ? model.listedScore!
-            : (model.representativeScore ?? -Infinity),
+            : (model.estimatedScore ?? -Infinity),
         },
       })),
     )[0]!.model;
