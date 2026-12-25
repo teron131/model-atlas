@@ -35,6 +35,7 @@ import {
   type TableColumnKey,
 } from "../table/column-registry";
 import { resourceRatioColumns, scoreMetricColumns } from "../table/Columns";
+import type { HeaderTooltipEnd } from "../table/ColumnTooltip";
 import {
   displayedGap,
   formatContext,
@@ -70,7 +71,7 @@ export type BenchmarkCards = { open: TableColumnKey | undefined } & (
     }
   | {
       show: (event: MouseEvent<Element> | FocusEvent<Element>, key: TableColumnKey) => void;
-      end: () => void;
+      end: HeaderTooltipEnd;
     }
 );
 
@@ -563,7 +564,7 @@ export function BenchmarkRow({
       {children}
       {content?.benchmark && (
         <div className={styles.benchmarkDetails} data-capture-exclude>
-          <BenchmarkDetails body={content.body} facts={content.benchmark} />
+          <BenchmarkDetails title={content.title} body={content.body} facts={content.benchmark} />
         </div>
       )}
     </li>

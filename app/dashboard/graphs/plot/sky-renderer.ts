@@ -60,6 +60,8 @@ export type SkyPlotScene = {
 
 /** A star's share of light while another model holds the chart's focus, matching the opacity its SVG mark keeps. */
 export const MUTED_STAR_GLOW = 0.34;
+/** The same share for a star on a lit edge, whose light would swallow a fainter one. */
+export const MUTED_EDGE_STAR_GLOW = 2 * MUTED_STAR_GLOW;
 
 // Sizes in CSS pixels on the hero's scale, where a sprite spans STAR_SPRITE times its size and a frontier sprite FRONTIER_SPRITE times.
 // The lowest stars stay large enough to find and point at, not only to see.
@@ -217,6 +219,7 @@ export function createSkyRenderer(canvas: HTMLCanvasElement) {
   };
 
   return {
+    context: gl,
     setScene(next: SkyPlotScene, nextPixelRatio: number) {
       const first = scene == null;
       if (scene != null && changesView(scene, next)) {

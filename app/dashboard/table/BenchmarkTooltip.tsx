@@ -1,18 +1,18 @@
-/** The benchmark card shared by the table, Duels and model sheets shows source leaders against results in view, then coverage and scoring weights. */
+/** The benchmark card shared by the table, Duels and model sheets: the source's leaders stand on a lit edge that falls away through every other result in view, over the benchmark's labels and the scores it counts toward. */
 
-import { type CSSProperties, useId, useMemo } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 
-import { DomainShareBar, usePointedShare } from "../../shared/ShareBar";
-import { modelTrails, monoWidth, RankCurve } from "../graphs/plot/Primitives";
-import { clippedName } from "../graphs/plot/RowChart";
+import { clamp01, inverseCurve, monotoneCurve } from "../../../src/model-atlas/math-utils";
+import { DomainShareBar, usePointed } from "../../shared/ShareBar";
+import { Horizon } from "../graphs/plot/Horizon";
+import type { ScreenPoint } from "../graphs/plot/Primitives";
+import { clippedName, EdgeBar, QUIET } from "../graphs/plot/RowChart";
+import { MUTED_EDGE_STAR_GLOW } from "../graphs/plot/sky-renderer";
+import { type FigureStar, StarMarks } from "../graphs/plot/SkyFigure";
+import { SkyPlot } from "../graphs/plot/SkyPlot";
 import type { BenchmarkTooltipFacts, BenchmarkTooltipLeaders } from "./tooltips";
 
 import graphs from "../graphs/graphs.module.css";
-
-const insetWidth = 332;
-const trackLeft = 134;
-const rowTop = 11;
-const rowStep = 21;
 
 export function BenchmarkHeading({
   title,
@@ -21,244 +21,320 @@ export function BenchmarkHeading({
   title: string;
   facts: BenchmarkTooltipFacts;
 }) {
-  const { version, group } = facts;
+  const { version } = facts;
   return (
-    <span className="benchmark-tooltip-head">
-      <span className="column-tooltip-title">
-        {title}
-        {version != null && <span className="benchmark-tooltip-version">v{version}</span>}
-      </span>
-      {group != null && (
-        <span className="benchmark-tooltip-class" data-group={group}>
-          {group}
-        </span>
-      )}
+    <span className="benchmark-tooltip-title">
+      {title}
+      {version != null && <span className="benchmark-tooltip-version">v{version}</span>}
     </span>
   );
 }
 
-export function BenchmarkDetails({ body, facts }: { body: string; facts: BenchmarkTooltipFacts }) {
-  const { details, weights, domains, coverage, leaders, cachedSince } = facts;
+export function BenchmarkDetails({
+  title,
+  body,
+  facts,
+}: {
+  title: string;
+  body: string;
+  facts: BenchmarkTooltipFacts;
+}) {
+  const { details, group, weights, domains, coverage, leaders, cachedSince } = facts;
+  const results =
+    coverage.total === 0
+      ? `No ${coverage.unit} in current view`
+      : `${coverage.observed} of ${coverage.total} ${coverage.unit}`;
   return (
-    <>
+    <div className="benchmark-tooltip">
       <p className="column-tooltip-body">{body}</p>
-      {details.length > 0 && (
-        <dl className="benchmark-tooltip-details">
-          {details.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
+      <dl className="benchmark-tooltip-details">
+        {details.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+        {leaders?.standardErrorLabel != null && (
+          <div>
+            <dt>Standard error</dt>
+            <dd>±{leaders.standardErrorLabel}</dd>
+          </div>
+        )}
+      </dl>
+      {leaders?.rescaled && (
+        <p className="benchmark-tooltip-note">Atlas scales these source scores to 0–100%.</p>
       )}
       {cachedSince != null && (
         <p className="benchmark-tooltip-alert">
           Couldn't refresh the source; showing results fetched {cachedSince}.
         </p>
       )}
-      <div className="column-tooltip-rule" />
-      {leaders != null && <LeadersInset leaders={leaders} />}
-      <div className="benchmark-tooltip-block">
-        <BlockLabel
-          label="Coverage"
-          value={
-            coverage.total === 0
-              ? `No ${coverage.unit} in current view`
-              : `${coverage.observed} of ${coverage.total} ${coverage.unit} · ${Math.round((coverage.observed / coverage.total) * 100)}%`
-          }
-        />
-        {coverage.total > 0 && (
-          <div className="benchmark-tooltip-bar" data-kind="coverage">
-            <span style={{ width: `${(coverage.observed / coverage.total) * 100}%` }} />
-          </div>
-        )}
-      </div>
-      {weights != null && <WeightsBlock weights={weights} />}
-      {domains.length > 0 && (
-        <div className="benchmark-tooltip-block">
-          <BlockLabel label="Domains" />
-          <DomainShareBar domains={domains} />
-        </div>
+      {leaders == null ? (
+        <p className="benchmark-tooltip-note">{results}</p>
+      ) : (
+        <LeadersEdge benchmark={title} leaders={leaders} results={results} />
       )}
-    </>
+      {domains.length > 0 && <DomainShareBar domains={domains} />}
+      <p className="benchmark-tooltip-foot">
+        {weights != null && <WeightsLine weights={weights} />}
+        <span className="benchmark-tooltip-class">{GROUP_NAMES[group]}</span>
+      </p>
+    </div>
   );
 }
 
-/** The two capability scores a benchmark's weight splits between, named and coloured alike wherever the split shows. */
+const GROUP_NAMES: Record<BenchmarkTooltipFacts["group"], string> = {
+  frontier: "Frontier",
+  indexes: "Index",
+  baseline: "Baseline",
+};
+
+/** The two capability scores a benchmark's weight splits between. Each `key` also names its colour in globals.css, `--capability-KEY`. */
 export const CAPABILITIES = [
   { key: "intelligence", name: "Intelligence" },
   { key: "agentic", name: "Agentic" },
 ] as const;
 
-function WeightsBlock({ weights }: { weights: NonNullable<BenchmarkTooltipFacts["weights"]> }) {
-  const pointable = usePointedShare<(typeof CAPABILITIES)[number]["key"]>();
+/** A benchmark that counts toward one score alone needs no figure. */
+function WeightsLine({ weights }: { weights: NonNullable<BenchmarkTooltipFacts["weights"]> }) {
+  const counted = CAPABILITIES.filter(({ key }) => weights[key] > 0);
+  if (counted.length === 0) return <span>Counts toward no score directly</span>;
   return (
-    <div className="benchmark-tooltip-block">
-      {/* A benchmark with no direct score weight says so in words, which an empty bar would only obscure. */}
-      {weights.intelligence + weights.agentic === 0 ? (
-        <BlockLabel label="Weights" value="none" />
-      ) : (
-        <>
-          <BlockLabel label="Weights" />
-          <div className="benchmark-tooltip-bar">
-            {CAPABILITIES.map(({ key }) => (
-              <span
-                key={key}
-                data-capability={key}
-                style={{ flexGrow: weights[key] }}
-                {...pointable(key)}
-              />
-            ))}
-          </div>
-          <div className="benchmark-tooltip-bar-labels">
-            {CAPABILITIES.map(({ key, name }) => (
-              <span key={key} data-capability={key} {...pointable(key)}>
-                {name} {formatWeight(weights[key])}
-              </span>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
+    <span>
+      Counts toward{" "}
+      {counted.map(({ key, name }, index) => (
+        <span key={key}>
+          {index > 0 && " and "}
+          <strong>{counted.length === 1 ? name : `${name} ${formatWeight(weights[key])}`}</strong>
+        </span>
+      ))}
+    </span>
   );
 }
 
-function BlockLabel({ label, value }: { label: string; value?: string }) {
-  return (
-    <div className="benchmark-tooltip-block-label">
-      <span>{label}</span>
-      {value != null && <span>{value}</span>}
-    </div>
-  );
-}
+// The leaders' stars outshine their bars and the rim's own light. The first row leaves room for the rays above its star, which the card's stylesheet lays over the facts' last line.
+const LEADER_SCALE = 1.6;
+// Leaders stand one to a row, and every other result crowds into the fall below them.
+const ROW = { first: 38, step: 27 };
+const FALL = { height: 92, power: 0.8 };
+const FOOT = 34;
+// The edge leaves the card's side this far above the first leader, and its light starts a little above that.
+const ENTRY = 62;
+const LIGHT_LEAD = 14;
+// The strongest result stands this far inside the card's side.
+const SIDE = 34;
+// A phone's card draws its stars smaller and cuts a long name sooner.
+const COMPACT_WIDTH = 420;
+// The rows' type, `leaders-value` and `leaders-name` in globals.css, advances about this much a character.
+const VALUE_ADVANCE = 7.8;
+const NAME_ADVANCE = 7.4;
+const NAME_CHARACTERS = { compact: 18, wide: 24 };
+// Room between a row's text and its star, and between the note under the rows and the edge.
+const CLEARANCE = 26;
+const NOTE = { first: 25, step: 17, advance: 6.4 };
+// The fall is drawn through this many of its results, since a line through every one would shiver.
+const FALL_KNOTS = 7;
 
 /**
- * The curve uses the benchmark's full observed range, with a ±1 standard error bar where the source publishes one.
- * Beneath the rows, the field strip shares their scale, marking every result in view as a faint tick with the leaders lit among them, so each leader's star stands straight above its tick.
+ * Places the leaders and the field on one linear scale of the benchmark's results.
+ * The scale starts as far left as the text allows: every leader stands clear of its own name and the fall clear of the note, even where the runner-up reaches a sixth of the best result.
  */
-function LeadersInset({ leaders }: { leaders: BenchmarkTooltipLeaders }) {
-  const { range, rangeLabels, field, stars, spreadLabel, standardError, standardErrorLabel } =
-    leaders;
-  const point = usePointedShare<string>();
-  const id = useId();
-  const trails = useMemo(
-    () =>
-      modelTrails(
-        id,
-        stars.map((star) => star.color),
-      ),
-    [id, stars],
+function layoutEdge(
+  { stars, field }: BenchmarkTooltipLeaders,
+  { width, inset, note }: { width: number; inset: number; note: number },
+) {
+  const valueWidth = Math.max(...stars.map((star) => star.valueLabel.length)) * VALUE_ADVANCE;
+  const nameX = inset + valueWidth + 14;
+  const characters = NAME_CHARACTERS[width < COMPACT_WIDTH ? "compact" : "wide"];
+  const rows = stars.map((star, index) => {
+    const label = clippedName(star.name, characters);
+    return {
+      ...star,
+      label,
+      y: ROW.first + index * ROW.step,
+      end: nameX + label.length * NAME_ADVANCE,
+    };
+  });
+  const last = rows.at(-1)!;
+  const high = rows[0]!.value;
+  const fall = field.filter((result) => result.value < last.value);
+  const low = fall.at(-1)?.value ?? last.value;
+  const share = (value: number) => (high === low ? 1 : clamp01((value - low) / (high - low)));
+  const fallY = (index: number) => last.y + ((index + 1) / fall.length) ** FALL.power * FALL.height;
+  const besideNote = fall
+    .filter((_, index) => fallY(index) <= last.y + NOTE.first + NOTE.step + 8)
+    .at(-1);
+  // Each result the text stands beside, and where that text ends.
+  const beside = [...rows, ...(besideNote == null ? [] : [{ ...besideNote, end: inset + note }])];
+  const right = width - SIDE;
+  const left = Math.max(
+    inset,
+    ...beside.flatMap(({ value, end }) => {
+      const at = share(value);
+      return at === 1 ? [] : [(end + CLEARANCE - at * right) / (1 - at)];
+    }),
   );
-  // A standard error of padding at each end keeps every error bar on the track.
-  const padding = standardError ?? 0;
-  const trackRight =
-    insetWidth - Math.max(...stars.map((star) => monoWidth(star.valueLabel, "caption"))) - 14;
-  const x = scale(range[0] - padding, range[1] + padding, trackLeft, trackRight);
-  const points = stars.map((star, index) => ({ x: x(star.value), y: rowTop + index * rowStep }));
-  const fieldY = rowTop + (stars.length - 1) * rowStep + 22;
-  const height = fieldY + 20;
-  const summary = [
-    spreadLabel == null || stars.length < 2 ? null : `Top ${stars.length} spread ${spreadLabel}`,
-    standardErrorLabel == null ? null : `±${standardErrorLabel} std. error`,
-  ]
-    .filter((part) => part != null)
-    .join(" · ");
-  return (
-    <div className="benchmark-tooltip-block benchmark-tooltip-leaders">
-      <BlockLabel label="Leaders" value={summary || undefined} />
-      {leaders.rescaled && (
-        <p className="benchmark-tooltip-scale">Atlas scales these source scores to 0–100%.</p>
-      )}
-      <svg
-        className={graphs.chartTokens}
-        viewBox={`0 0 ${insetWidth} ${height}`}
-        role="img"
-        aria-label={`Top ${stars.length}: ${stars
-          .map((star) => `${star.name} ${star.valueLabel}`)
-          .join(", ")}`}
-      >
-        {trails.defs}
-        {points.length > 1 && (
-          <RankCurve stars={points} start={trackLeft} top={0} bottom={fieldY - 10} />
-        )}
-        {stars.map((star, index) => {
-          const { x: starX, y } = points[index]!;
-          const name = clippedName(star.name, 18);
-          return (
-            <g
-              key={star.name}
-              className="leaders-row"
-              style={{ "--star": star.color } as CSSProperties}
-              {...point(star.name)}
-            >
-              {name !== star.name && <title>{star.name}</title>}
-              <rect width={insetWidth} height={rowStep} y={y - rowStep / 2} fill="transparent" />
-              <text className="leaders-name" x={0} y={y + 4}>
-                {name}
-              </text>
-              <rect
-                className="leaders-track"
-                x={trackLeft}
-                y={y - 0.5}
-                width={starX - trackLeft}
-                height={1}
-                fill={trails.fills[index]}
-                shapeRendering="crispEdges"
-              />
-              {standardError != null && (
-                <path
-                  className="leaders-error"
-                  d={`M${x(star.value - standardError)},${y - 3}v6m0,-3H${x(star.value + standardError)}m0,-3v6`}
-                />
-              )}
-              <circle className="leaders-star" cx={starX} cy={y} r={2.6} />
-              <text className="leaders-value" x={insetWidth} y={y + 4} textAnchor="end">
-                {star.valueLabel}
-              </text>
-            </g>
-          );
-        })}
-        <text className="leaders-tick" x={0} y={fieldY + 4}>
-          Results in view
-        </text>
-        <line className="leaders-axis" x1={trackLeft} x2={trackRight} y1={fieldY} y2={fieldY} />
-        {field.map((value, index) => (
-          <line
-            className="leaders-field"
-            key={index}
-            x1={x(value)}
-            x2={x(value)}
-            y1={fieldY - 4}
-            y2={fieldY + 4}
-          />
-        ))}
-        {/* The strongest is drawn last, so it stays on top where leaders sit close together. */}
-        {[...stars].reverse().map((star) => (
-          <circle
-            className="leaders-star"
-            cx={x(star.value)}
-            cy={fieldY}
-            key={star.name}
-            r={1.5}
-            style={{ "--star": star.color } as CSSProperties}
-            {...point(star.name)}
-          />
-        ))}
-        <text className="leaders-tick" x={x(range[0])} y={fieldY + 19}>
-          {rangeLabels[0]}
-        </text>
-        <text className="leaders-tick" x={x(range[1])} y={fieldY + 19} textAnchor="end">
-          {rangeLabels[1]}
-        </text>
-      </svg>
-    </div>
-  );
+  const x = (value: number) => left + share(value) * (right - left);
+  const leaders = rows.map((row) => ({ ...row, x: x(row.value) }));
+  const stride = Math.max(1, Math.round(fall.length / FALL_KNOTS));
+  const edge: ScreenPoint[] = [
+    ...leaders,
+    ...fall.flatMap(({ value }, index) =>
+      index % stride === stride - 1 || index === fall.length - 1
+        ? [{ x: x(value), y: fallY(index) }]
+        : [],
+    ),
+  ];
+  const foot = edge.at(-1)!.y;
+  const edgeX = monotoneCurve(edge.map((point) => [point.y, point.x]));
+  const edgeY = inverseCurve(edgeX, { from: ROW.first, to: foot });
+  return {
+    nameX,
+    leaders,
+    edge,
+    field: field.map(({ key, value, color }) => ({
+      key,
+      color,
+      x: x(value),
+      y: edgeY(x(value)),
+    })),
+    noteY: last.y + NOTE.first,
+    height: Math.round(last.y + (fall.length === 0 ? 0 : FALL.height) + FOOT),
+  };
 }
 
-function scale(low: number, high: number, left: number, right: number) {
-  return (value: number) =>
-    high === low ? (left + right) / 2 : left + ((value - low) / (high - low)) * (right - left);
+/** The card's lit edge: a row for each leader, with its star where the row meets the edge, then every other result in view on the fall beneath them. */
+function LeadersEdge({
+  benchmark,
+  leaders,
+  results,
+}: {
+  benchmark: string;
+  leaders: BenchmarkTooltipLeaders;
+  results: string;
+}) {
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
+  const [size, setSize] = useState({ width: 460, inset: 22 });
+  const [pointed, pointing] = usePointed();
+  // The stage reaches the card's sides with a negative margin, which is therefore also its text's inset.
+  useLayoutEffect(() => {
+    if (host == null) return;
+    const measure = () => {
+      if (host.clientWidth === 0) return;
+      setSize({
+        width: host.clientWidth,
+        inset: -parseFloat(getComputedStyle(host).marginLeft),
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [host]);
+  const { width, inset } = size;
+  const notes = [
+    results,
+    ...(leaders.lowestLabel == null ? [] : [`down to ${leaders.lowestLabel}`]),
+  ];
+  const note = Math.max(...notes.map((line) => line.length)) * NOTE.advance;
+  const plot = useMemo(
+    () => layoutEdge(leaders, { width, inset, note }),
+    [leaders, width, inset, note],
+  );
+  const from = ROW.first - ENTRY;
+  const stars: FigureStar[] = [
+    ...plot.field.map((star) => ({
+      ...star,
+      role: "star" as const,
+      glow: 1,
+      scale: 0.5,
+      radius: 1.3,
+    })),
+    ...plot.leaders.map(({ name, x, y, color }, index) => ({
+      key: name,
+      x,
+      y,
+      color,
+      role: index === 0 ? ("leader" as const) : ("frontier" as const),
+      glow: pointed == null || pointed === name ? 1.15 : MUTED_EDGE_STAR_GLOW,
+      scale: LEADER_SCALE,
+      radius: 3.5,
+    })),
+  ];
+  return (
+    <div className={`benchmark-tooltip-edge ${graphs.chartTokens}`} ref={setHost}>
+      <SkyPlot
+        scene={{
+          width,
+          height: plot.height,
+          bounds: { left: 0, right: width, top: 0, bottom: plot.height },
+          altitude: false,
+          stars,
+          view: benchmark,
+          flare: pointed,
+          found: [],
+          compact: width < COMPACT_WIDTH,
+        }}
+        horizon={
+          <Horizon
+            stars={plot.edge}
+            from={from}
+            within={{ left: 0, right: width, top: from - LIGHT_LEAD, bottom: plot.height }}
+            view={benchmark}
+            width={width}
+          />
+        }
+        underlay={plot.leaders.map(({ name, end, x, y, color }) => (
+          <EdgeBar
+            key={name}
+            from={end + 10}
+            to={x}
+            y={y}
+            color={color}
+            dimmed={pointed != null && pointed !== name}
+          />
+        ))}
+      >
+        <svg
+          viewBox={`0 0 ${width} ${plot.height}`}
+          role="img"
+          aria-label={`Top ${plot.leaders.length}: ${plot.leaders
+            .map(({ name, valueLabel }) => `${name} ${valueLabel}`)
+            .join(", ")}. ${notes.join(", ")}.`}
+        >
+          {plot.leaders.map(({ name, label, valueLabel, y }) => (
+            <g
+              key={name}
+              className={`leaders-row ${graphs.dims}`}
+              opacity={pointed != null && pointed !== name ? QUIET.text : 1}
+              {...pointing(name)}
+            >
+              {label !== name && <title>{name}</title>}
+              <rect width={width} height={ROW.step} y={y - ROW.step / 2} fill="transparent" />
+              <text className="leaders-value" x={inset} y={y} dy="0.35em">
+                {valueLabel}
+              </text>
+              <text className="leaders-name" x={plot.nameX} y={y} dy="0.35em">
+                {label}
+              </text>
+            </g>
+          ))}
+          {notes.map((line, index) => (
+            <text
+              key={line}
+              className="leaders-note"
+              x={inset}
+              y={plot.noteY + index * NOTE.step}
+              dy="0.35em"
+            >
+              {line}
+            </text>
+          ))}
+          <StarMarks stars={stars} />
+        </svg>
+      </SkyPlot>
+    </div>
+  );
 }
 
 /** A weight fraction as a percent to one decimal, trailing zeros dropped: 0.25 → "25%", 0.123 → "12.3%". */

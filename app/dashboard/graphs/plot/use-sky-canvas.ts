@@ -12,6 +12,7 @@ import { useMediaQuery } from "../../../shared/use-media-query";
 import { frameSeconds, readSkyClock, skyPixelRatio } from "../../shared/sky-light";
 
 type SkyCanvasRenderer<Scene> = {
+  context: WebGLRenderingContext | WebGL2RenderingContext;
   setScene: (scene: Scene, pixelRatio: number) => void;
   /** Draws one frame, `elapsed` seconds after the last and `dawn` of the way from the light it waits in, 0, to its full light, 1, and reports whether something is still settling; an `elapsed` of Infinity settles it at once. */
   draw: (time: number, elapsed: number, dawn: number) => boolean;
@@ -78,6 +79,17 @@ export function useSkyCanvas<Scene>({
       setRenderer(null);
     };
   }, [create, dark]);
+
+  // A browser keeps about sixteen contexts and drops the oldest for a new one, so a canvas gives its own back when it leaves the page: closed cards would otherwise put out the hero and the charts.
+  // A canvas that stays, as when the theme changes, keeps its context, since a canvas never gets a second one.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    return () => {
+      if (canvas?.isConnected === false) {
+        renderer?.context.getExtension("WEBGL_lose_context")?.loseContext();
+      }
+    };
+  }, [renderer]);
 
   const live = renderer != null && scene != null;
   useLayoutEffect(() => {

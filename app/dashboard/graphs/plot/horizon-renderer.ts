@@ -424,6 +424,7 @@ export function createHorizonRenderer(canvas: HTMLCanvasElement) {
   };
 
   return {
+    context: gl,
     setScene(next: HorizonScene, pixelRatio: number) {
       const travels = changesView(scene, next);
       scene = next;

@@ -82,11 +82,13 @@ function StarBar({
   from,
   to,
   y,
+  thickness,
   gradient,
 }: {
   from: number;
   to: number;
   y: number;
+  thickness: number;
   gradient: string;
 }) {
   const width = Math.abs(to - from);
@@ -100,31 +102,32 @@ function StarBar({
         fill={`url(#${gradient}-halo)`}
       />
       <g fill={`url(#${gradient})`} shapeRendering="crispEdges">
-        <rect y={-1} width={width} height={2} />
-        <rect x={width / 4} y={-1.5} width={width * 0.75} height={3} />
+        <rect y={(1 - thickness) / 2} width={width} height={thickness - 1} />
+        <rect x={width / 4} y={-thickness / 2} width={width * 0.75} height={thickness} />
       </g>
     </g>
   );
 }
 
-/** A bar brightens from the axis to its star. */
-export function Trail({
-  from,
-  to,
-  y,
-  color,
-}: {
-  from: number;
-  to: number;
-  y: number;
-  color: string;
-}) {
+type BarLine = { from: number; to: number; y: number; color: string };
+
+/** A bar brightens from the axis to its star, where it reaches its full `thickness` in pixels. */
+export function Trail({ from, to, y, color, thickness = 3 }: BarLine & { thickness?: number }) {
   const id = useId();
   return (
     <>
       <BarGradient id={id} color={color} />
-      <StarBar from={from} to={to} y={y} gradient={id} />
+      <StarBar from={from} to={to} y={y} thickness={thickness} gradient={id} />
     </>
+  );
+}
+
+/** A row's bar out to its star on a lit edge: the table's own 2px, since a thicker one outweighs its star beside that light. */
+export function EdgeBar({ dimmed, ...bar }: BarLine & { dimmed: boolean }) {
+  return (
+    <g className={styles.dims} opacity={dimmed ? QUIET.mark : 1}>
+      <Trail {...bar} thickness={2} />
+    </g>
   );
 }
 

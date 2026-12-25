@@ -1,9 +1,9 @@
 /** Draws a community index's inequalities left to right, strongest first, with each relation sign as its link's arrowhead. */
 
 import type { CSSProperties } from "react";
-import { useState } from "react";
 
 import type { ModelAtlasColumnTooltipGraph } from "../../../src/model-atlas/config/tooltips";
+import { usePointed } from "../../shared/ShareBar";
 import { providerChartColor, providerLogo } from "../shared/provider-theme";
 
 type Relation = ModelAtlasColumnTooltipGraph["edges"][number]["relation"];
@@ -42,7 +42,7 @@ type Link = { from: string; to: string; relation: OrderedRelation; route: Unit[]
 type InequalityGraphLayout = ReturnType<typeof layoutInequalityGraph>;
 
 export function InequalityGraph({ layout }: { layout: InequalityGraphLayout }) {
-  const [focus, setFocus] = useState<string | null>(null);
+  const [focus, pointing] = usePointed();
   const lit = focus == null ? null : chainGroups(layout, focus);
   const state = (to: string, from: readonly string[]) =>
     lit == null ? undefined : lit.has(to) && from.some((group) => lit.has(group)) ? "lit" : "dim";
@@ -77,16 +77,7 @@ export function InequalityGraph({ layout }: { layout: InequalityGraphLayout }) {
         {layout.nodes.map((node) => {
           const logo = providerLogo(node.provider);
           return (
-            <g
-              data-state={state(node.group, [node.group])}
-              key={node.id}
-              onPointerEnter={(event) => event.pointerType === "mouse" && setFocus(node.id)}
-              onPointerLeave={(event) => event.pointerType === "mouse" && setFocus(null)}
-              onPointerUp={(event) =>
-                event.pointerType !== "mouse" &&
-                setFocus((current) => (current === node.id ? null : node.id))
-              }
-            >
+            <g data-state={state(node.group, [node.group])} key={node.id} {...pointing(node.id)}>
               <title>{`${node.name} · ${node.place}`}</title>
               <rect
                 className="column-tooltip-graph-hit"

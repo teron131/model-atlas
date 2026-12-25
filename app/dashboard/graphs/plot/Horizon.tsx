@@ -9,7 +9,7 @@
 import { useId, useLayoutEffect, useMemo, useState } from "react";
 
 import { clamp, monotoneCurve } from "../../../../src/model-atlas/math-utils";
-import { useFadeOnChange } from "../../shared/motion";
+import { mix, useFadeOnChange } from "../../shared/motion";
 import { hashUnit, REFERENCE_PLOT_HEIGHT } from "../../shared/sky-light";
 import { type Bleed, useCaptureBleed } from "../use-chart-layout";
 import { createHorizonRenderer, type HorizonScene } from "./horizon-renderer";
@@ -80,12 +80,19 @@ type HorizonProps = {
       /** Stands the edge upright with the planet on its left: it leaves the window's right side at height `from` and passes through `stars`, topmost first. */
       stars: readonly ScreenPoint[];
       from: number;
+      /** Keeps the edge inside a card, whose side it then leaves from in place of the window's. */
+      within?: PlotBounds;
+      /** Carries the sky this much further below its last star, for a caller that moves the edge with a scroll and fades its foot itself. */
+      reach?: number;
     }
 );
 
 export function Horizon(props: HorizonProps) {
   const { muted = false, moving = false, clearing = null, view = null, width } = props;
-  const contained = "across" in props && props.across === "plot";
+  const within = "stars" in props ? props.within : undefined;
+  const container =
+    within != null ? "card" : "across" in props && props.across === "plot" ? "plot" : undefined;
+  const contained = container != null;
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const pageBleed = usePageBleed(contained ? null : canvas);
   const captureBleed = useCaptureBleed(canvas);
@@ -98,15 +105,15 @@ export function Horizon(props: HorizonProps) {
     if (bleed == null) return null;
     const common = { muted, contained, moving, clearing, view, seed };
     if ("stars" in props) {
-      const { stars, from } = props;
+      const { stars, from, reach = 0 } = props;
       const lowest = stars.at(-1);
       if (lowest == null) return null;
       const right = Math.ceil(width + bleed.right);
-      const bottom = Math.round(lowest.y + SINK);
+      const bottom = within?.bottom ?? Math.round(lowest.y + SINK + reach);
       const rim = [...uprightRim(stars, { right, from }), ...sinkingTail(stars, bottom)];
       return {
         ...common,
-        area: {
+        area: within ?? {
           left: Math.floor(rim.at(-1)!.x) - 4,
           right,
           top: Math.round(from - UPRIGHT_LEAD),
@@ -118,7 +125,10 @@ export function Horizon(props: HorizonProps) {
           { x: -FAR, y: from - FAR },
           { x: right + FAR, y: from - FAR },
         ],
-        upright: { top: from - 60, bottom: lowest.y + 250 },
+        upright:
+          within == null
+            ? { top: from - 60, bottom: lowest.y + 250 }
+            : { top: from, bottom: within.bottom },
         leader: stars[0]!,
       };
     }
@@ -175,7 +185,7 @@ export function Horizon(props: HorizonProps) {
       <canvas
         ref={canvasRef}
         className={styles.horizonCanvas}
-        data-contained={contained || undefined}
+        data-contained={container}
         style={
           area == null
             ? undefined
@@ -196,7 +206,11 @@ export function Horizon(props: HorizonProps) {
         aria-hidden="true"
       >
         {"stars" in props ? (
-          <DrawnUprightEdge stars={props.stars} from={props.from} side={width} />
+          within == null ? (
+            <DrawnUprightEdge stars={props.stars} top={props.from + UPRIGHT_DROP} side={width} />
+          ) : (
+            <DrawnCardEdge stars={props.stars} from={props.from} side={width} />
+          )
         ) : (
           <DrawnEdge rim={props.rim} bounds={props.bounds} contained={contained} />
         )}
@@ -234,7 +248,7 @@ function uprightRim(
   return [...entry, ...through].map((point) => ({ ...point, level: 1 }));
 }
 
-/** Below the last star the edge carries its lean a little further and turns upright, running past the canvas's foot. */
+/** Below the last star the edge carries its lean a little further and turns upright, running past the canvas's foot, with its points closest where it still bends. */
 function sinkingTail(stars: readonly ScreenPoint[], bottom: number): RimPoint[] {
   const last = stars.at(-1)!;
   const before = stars.at(-2);
@@ -242,7 +256,7 @@ function sinkingTail(stars: readonly ScreenPoint[], bottom: number): RimPoint[] 
     before == null ? 0.3 : clamp((before.x - last.x) / (last.y - before.y || 1), 0.3, 1.1);
   const run = bottom + FOOT_LAP - last.y;
   return Array.from({ length: 16 }, (_, step) => {
-    const down = (run * (step + 1)) / 16;
+    const down = run * ((step + 1) / 16) ** 1.5;
     return { x: last.x - lean * 110 * (1 - Math.exp(-down / 110)), y: last.y + down, level: 1 };
   });
 }
@@ -286,16 +300,15 @@ function usePageBleed(canvas: HTMLCanvasElement | null): Bleed | null {
 
 function DrawnUprightEdge({
   stars,
-  from,
+  top,
   side,
 }: {
   stars: readonly ScreenPoint[];
-  from: number;
+  top: number;
   side: number;
 }) {
   const last = stars.at(-1);
   if (last == null) return null;
-  const top = from + UPRIGHT_DROP;
   return (
     <g className={styles.uprightEdge}>
       {/* The fade clips to the group's own box, which this widens to hold the rim's haze. */}
@@ -303,6 +316,24 @@ function DrawnUprightEdge({
       <RankCurve stars={[{ x: side, y: top }, ...stars]} start={side} top={top} bottom={last.y} />
     </g>
   );
+}
+
+/** A card's edge carries marks between its stars, so its drawing follows the curve they stand on, from where that curve crosses the card's side. */
+function DrawnCardEdge({
+  stars,
+  from,
+  side,
+}: {
+  stars: readonly ScreenPoint[];
+  from: number;
+  side: number;
+}) {
+  if (stars.length === 0) return null;
+  const rim = uprightRim(stars, { right: side, from });
+  const inside = rim.findIndex(({ x }) => x < side);
+  const [outer, inner] = [rim[inside - 1]!, rim[inside]!];
+  const top = mix(outer.y, inner.y, (outer.x - side) / (outer.x - inner.x));
+  return <DrawnUprightEdge stars={rim.slice(inside)} top={top} side={side} />;
 }
 
 /**

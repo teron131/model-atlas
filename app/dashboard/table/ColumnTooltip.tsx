@@ -32,6 +32,8 @@ const tooltipInset = 28;
 const headerGap = 12;
 // A weights map takes a card this wide where the screen leaves room for it.
 const weightsWidth = 520;
+// A benchmark's card gives its edge room to fall; beside a list it narrows to the usual width before it gives up that place.
+const benchmarkWidth = 460;
 // A benchmark name is a dedicated target. Sortable headers wait longer so a click needn't open their card.
 const openDelayMs = { beside: 320, under: 800 };
 // A card stays live this long after its header loses the pointer, enough for the pointer to cross the gap into it.
@@ -57,7 +59,10 @@ export type HeaderTooltipHandler<TKey extends string = string> = (
   list?: Element,
 ) => void;
 
-/** Times a header's card: it opens once the pointer rests on its header, at once for keyboard focus, a click, a touch screen's tap, or while another card is showing, and on leaving stays live briefly so the pointer can move into it before it fades. */
+/** A header passes its event as the pointer or focus leaves it; a scroll ends whichever card is showing, so it passes none. */
+export type HeaderTooltipEnd = (event?: MouseEvent<Element> | FocusEvent<Element>) => void;
+
+/** Times a header's card: it opens once the pointer rests on its header, at once for keyboard focus, a click, a touch screen's tap, or while another card is showing, and on leaving stays live briefly so the pointer can move into it before it fades. A finger never leaves a card as a pointer does, so its next press outside closes it. */
 export function useColumnTooltip<TKey extends string>(
   hasTooltip: (key: TKey) => boolean,
   side: CardSide = "under",
@@ -66,10 +71,13 @@ export function useColumnTooltip<TKey extends string>(
     null,
   );
   const showing = useRef(false);
+  const held = useRef(false);
+  const asked = useRef<Element | null>(null);
   const timer = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     showing.current = tooltip != null;
+    if (tooltip == null) held.current = false;
   }, [tooltip]);
   useEffect(() => () => cancel(timer), []);
 
@@ -81,6 +89,7 @@ export function useColumnTooltip<TKey extends string>(
       if (!hasTooltip(key) || (isFocus && !header.matches(":focus-visible"))) {
         return;
       }
+      asked.current = header;
       const open = () =>
         setTooltip({ key, phase: "visible", anchor: cardAnchor(header, side, list) });
       if (isFocus || event.type === "click" || showing.current || !canHover()) {
@@ -93,7 +102,9 @@ export function useColumnTooltip<TKey extends string>(
     [hasTooltip, side],
   );
 
-  const end = useCallback(() => {
+  const end = useCallback<HeaderTooltipEnd>((event) => {
+    // A press moves the focus after the pointer: into a card from its own header, or to the next header from the last one, whose card has already given way. Neither may close the card in use.
+    if (held.current || (event != null && event.currentTarget !== asked.current)) return;
     if (!showing.current) {
       cancel(timer);
       return;
@@ -105,7 +116,25 @@ export function useColumnTooltip<TKey extends string>(
   }, []);
 
   // A leaving card ignores the pointer, so only a live one can be held.
-  const hold = useCallback(() => cancel(timer), []);
+  const hold = useCallback(() => {
+    held.current = true;
+    cancel(timer);
+  }, []);
+  const release = useCallback(() => {
+    held.current = false;
+    end();
+  }, [end]);
+
+  const open = tooltip != null;
+  useEffect(() => {
+    if (!open) return;
+    const pressOutside = (event: PointerEvent) => {
+      const inside = (event.target as Element).closest(".column-tooltip") != null;
+      if (event.pointerType !== "mouse" && !inside) release();
+    };
+    document.addEventListener("pointerdown", pressOutside);
+    return () => document.removeEventListener("pointerdown", pressOutside);
+  }, [open, release]);
 
   /** Closes the card at once, for when what it describes leaves the screen without the pointer or focus leaving it first. */
   const close = useCallback(() => {
@@ -113,12 +142,7 @@ export function useColumnTooltip<TKey extends string>(
     setTooltip(null);
   }, []);
 
-  /** Closes the card at once when its header sorts, except on a touch screen, where the tap that sorts is also the only way to open it. */
-  const closeOnSort = useCallback(() => {
-    if (canHover()) close();
-  }, [close]);
-
-  return { tooltip, show, end, hold, close, closeOnSort };
+  return { tooltip, show, end, hold, release, close };
 }
 
 /**
@@ -128,7 +152,7 @@ export function useColumnTooltip<TKey extends string>(
 export function useRowCards<TKey extends string>(
   content: (key: TKey) => DashboardColumnTooltip | undefined,
 ) {
-  const { tooltip, show, end, hold, close } = useColumnTooltip<TKey>(everyRow, "beside");
+  const { tooltip, show, end, hold, release, close } = useColumnTooltip<TKey>(everyRow, "beside");
   const open = tooltip?.key;
   const shown = useMemo(() => (open == null ? undefined : content(open)), [content, open]);
   const card =
@@ -138,7 +162,7 @@ export function useRowCards<TKey extends string>(
         anchor={tooltip.anchor}
         phase={tooltip.phase}
         onMouseEnter={hold}
-        onMouseLeave={end}
+        onMouseLeave={release}
       />
     );
   return { open, show, end, close, card, content: shown };
@@ -177,6 +201,7 @@ export function ColumnTooltip({
       tooltipMaxWidth,
       (graphLayout?.width ?? 0) + tooltipInset,
       content.weights == null ? 0 : weightsWidth,
+      content.benchmark == null ? 0 : benchmarkCardWidth(anchor),
     ),
     availableWidth,
   );
@@ -191,6 +216,7 @@ export function ColumnTooltip({
   return (
     <div
       className={`column-tooltip visible${phase === "leaving" ? " leaving" : ""}${graphLayout != null || content.benchmark != null || content.weights != null ? " has-graph" : ""}`}
+      data-card={content.benchmark == null ? undefined : "benchmark"}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       ref={tooltipRef}
@@ -205,7 +231,7 @@ export function ColumnTooltip({
       {content.benchmark != null ? (
         <>
           <BenchmarkHeading title={content.title} facts={content.benchmark} />
-          <BenchmarkDetails body={content.body} facts={content.benchmark} />
+          <BenchmarkDetails title={content.title} body={content.body} facts={content.benchmark} />
         </>
       ) : (
         <>
@@ -317,7 +343,7 @@ function BlendMixBar({ mix }: { mix: NonNullable<DashboardColumnTooltip["mix"]> 
   );
 }
 
-function canHover() {
+export function canHover() {
   return window.matchMedia("(hover: hover)").matches;
 }
 
@@ -347,6 +373,19 @@ function cardAnchor(element: Element, side: CardSide, list: Element = element): 
   return { left, right, top, bottom, side };
 }
 
+// The widest card that fits on each side of a list.
+function roomBeside({ left, right }: CardAnchor) {
+  const taken = headerGap + viewportMargin;
+  return { left: left - taken, right: window.innerWidth - right - taken };
+}
+
+// A header's card has the whole window, and a row's the wider side of its list.
+function benchmarkCardWidth(anchor: CardAnchor): number {
+  if (anchor.side === "under") return benchmarkWidth;
+  const room = roomBeside(anchor);
+  return Math.min(benchmarkWidth, Math.max(room.left, room.right));
+}
+
 // Where a card of the usual width starts when centred on its anchor.
 function centredLeft(anchor: CardAnchor): number {
   const width = Math.min(tooltipMaxWidth, window.innerWidth - viewportMargin * 2);
@@ -360,15 +399,14 @@ function centredLeft(anchor: CardAnchor): number {
  */
 function placeCard(anchor: CardAnchor, width: number, height: number): Placement {
   if (anchor.side === "beside") {
-    const onRight = anchor.right + headerGap;
-    const onLeft = anchor.left - headerGap - width;
-    const fitsRight = onRight + width <= window.innerWidth - viewportMargin;
-    if (fitsRight || onLeft >= viewportMargin) {
-      const room = window.innerHeight - viewportMargin * 2;
+    const room = roomBeside(anchor);
+    const fitsRight = width <= room.right;
+    if (fitsRight || width <= room.left) {
+      const tallest = window.innerHeight - viewportMargin * 2;
       return {
-        left: fitsRight ? onRight : onLeft,
-        top: clamp(anchor.top, viewportMargin, viewportMargin + Math.max(0, room - height)),
-        maxHeight: height > room ? room : undefined,
+        left: fitsRight ? anchor.right + headerGap : anchor.left - headerGap - width,
+        top: clamp(anchor.top, viewportMargin, viewportMargin + Math.max(0, tallest - height)),
+        maxHeight: height > tallest ? tallest : undefined,
       };
     }
   }

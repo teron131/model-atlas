@@ -4,34 +4,44 @@
  */
 
 import {
+  type CSSProperties,
   memo,
   type MouseEvent,
   type RefObject,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { clamp } from "../../../src/model-atlas/math-utils";
 import { modelVariantKey } from "../../../src/model-atlas/stats/model-variants";
 import { Horizon } from "../graphs/plot/Horizon";
-import { modelTrails } from "../graphs/plot/Primitives";
-import { MUTED_STAR_GLOW } from "../graphs/plot/sky-renderer";
+import { EdgeBar } from "../graphs/plot/RowChart";
+import { MUTED_EDGE_STAR_GLOW } from "../graphs/plot/sky-renderer";
 import { type FigureStar, StarMarks } from "../graphs/plot/SkyFigure";
 import { SkyPlot } from "../graphs/plot/SkyPlot";
 import { openModelSheet } from "../model-sheet/open";
 import { mix, REORDER_MS, useGlide } from "../shared/motion";
 import { providerChartColor } from "../shared/provider-theme";
-import { axisScale, type BarColumn, barColumn } from "./bar-panels";
+import { axisPlace, axisScale, type BarColumn, barColumn } from "./bar-panels";
 import type { TableRow } from "./leaderboard-rows";
 import type { SortState } from "./sort";
 
 import graphs from "../graphs/graphs.module.css";
 
-const VISIBLE_ROWS = 8;
+// Rows drawn beyond each end of the table's window, which a scroll carries into view before the page can redraw.
+const ROWS_AHEAD = 6;
+// Large enough to outshine the bars and the rim's own light, without crowding the curve.
+const STAR_SCALE = 2;
+// The table draws a row's small bars this far below the row's middle, and its bar here continues their line.
+const BAR_DROP = 11.3;
+// Bars start this far into the strip, clear of the table's fade.
+const BAR_START = 10;
+// The least a star stands into the strip, which leaves its bar long enough to see.
+const INNER_LEAST = 28;
 // The edge leaves the window's side this far above the first row, beside the section's heading.
 const EDGE_ABOVE = 210;
 // Scale figures keep this far apart, and this far from the outermost star, where one would sit on the edge.
@@ -46,8 +56,7 @@ type EdgeFrame = {
   /** Where the table's rows begin, and how tall their window is. */
   top: number;
   view: number;
-  /** Rows scrolled past, with their fraction. */
-  scrolled: number;
+  scrollTop: number;
 };
 
 export const LeaderboardEdge = memo(function LeaderboardEdge({
@@ -63,32 +72,35 @@ export const LeaderboardEdge = memo(function LeaderboardEdge({
   tableScrollRef: RefObject<HTMLDivElement | null>;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
-  const frame = useEdgeFrame(stageRef, tableScrollRef, rowHeight);
+  const frame = useEdgeFrame(stageRef, tableScrollRef);
   const [hovered, setHovered] = useHoveredRow(tableScrollRef);
-  const trailId = useId();
   // The rank is the Intelligence order, so it reads on that score's scale.
   const column = useMemo(
     () => barColumn(sort.key === "rank" ? "intelligence" : sort.key),
     [sort.key],
   );
   const places = useMemo(() => (column == null ? [] : columnPlaces(rows, column)), [rows, column]);
-  const { width, height, top, view, scrolled } = frame ?? EMPTY_FRAME;
+  const { width, height, top, view, scrollTop } = frame ?? EMPTY_FRAME;
+  // Rows scrolled past, with their fraction.
+  const scrolled = scrollTop / rowHeight;
+  const inView = Math.round(view / rowHeight);
   const foot = top + view;
   // The rows in view and one beyond each end, so the edge runs on past the table's window.
   const first = Math.max(0, Math.floor(scrolled) - 1);
-  const scale = visibleScale(places, scrolled);
+  const scale = visibleScale(places, scrolled, inView);
   // The edge slides from the old order to the new, and follows the scroll at once.
   const shares = useGlide({
-    target: places.slice(first, Math.ceil(scrolled) + VISIBLE_ROWS + 1).map(scale.share),
+    target: places.slice(first, Math.ceil(scrolled) + inView + 1).map(scale.share),
     change: `${sort.key}:${sort.direction}:${rows.length}`,
     ms: REORDER_MS,
     between: (from, to, share) => to.map((place, index) => mix(from?.[index], place, share)),
   });
 
   const outer = width - clamp(width * 0.23, 40, 80);
-  const inner = clamp(width * 0.2, 28, 64);
-  const x = (share: number) => outer - (outer - inner) * share;
-  const y = (index: number) => top + (index + 0.5 - scrolled) * rowHeight;
+  const inner = clamp(width * 0.2, INNER_LEAST, 64);
+  // The row about to come into view can lie far below the scale, and would take the edge in under the table.
+  const x = (share: number) => Math.max(INNER_LEAST, outer - (outer - inner) * share);
+  const y = (index: number) => top + (index + 0.5 - scrolled) * rowHeight + BAR_DROP;
   const measured = shares.length > 0;
   const edge = measured
     ? shares.map((share, index) => ({ x: x(share), y: y(first + index) }))
@@ -96,61 +108,90 @@ export const LeaderboardEdge = memo(function LeaderboardEdge({
         x: x(share),
         y: top + (view * (index + 0.25)) / RESTING_SHARES.length,
       }));
-  const stars: FigureStar[] = [];
-  if (measured)
-    edge.forEach((point, index) => {
-      const row = rows[first + index];
-      if (row == null || point.y < top - 4 || point.y > foot + 4) return;
-      stars.push({
-        ...point,
-        key: modelVariantKey(row.model),
-        color: providerChartColor(row.model.provider),
-        role: first + index === 0 ? "leader" : "frontier",
-        glow: hovered == null || hovered === first + index ? 1 : 2 * MUTED_STAR_GLOW,
-        scale: 1.6,
+  const ahead = ROWS_AHEAD * rowHeight;
+  const lift = ahead - top;
+  const start = Math.max(0, Math.floor(scrolled) - ROWS_AHEAD);
+  const stars = places
+    .slice(start, Math.ceil(scrolled) + inView + ROWS_AHEAD)
+    .map((_, offset): FigureStar => {
+      const index = start + offset;
+      const { model } = rows[index]!;
+      return {
+        // A row still beyond the edge waits where it will arrive, at the end of the scale on its side.
+        x: edge[index - first]?.x ?? (index < first ? outer : inner),
+        y: y(index) + lift,
+        key: modelVariantKey(model),
+        color: providerChartColor(model.provider),
+        role: index === 0 ? "leader" : "frontier",
+        glow: hovered == null || hovered === index ? 1 : MUTED_EDGE_STAR_GLOW,
+        scale: STAR_SCALE,
         radius: 4,
-      });
+      };
     });
   const hoveredModel = hovered == null ? undefined : rows[hovered]?.model;
   const lit = hoveredModel == null ? null : modelVariantKey(hoveredModel);
-  const trails = modelTrails(
-    trailId,
-    stars.map(({ color }) => color),
-  );
   const rowAt = (event: MouseEvent<SVGRectElement>) => {
     const down = event.clientY - event.currentTarget.getBoundingClientRect().top;
     return clamp(Math.floor(down / rowHeight + scrolled), 0, rows.length - 1);
   };
+  const plotHeight = view + ahead * 2;
   return (
-    <div ref={stageRef} className="table-edge" aria-hidden="true">
+    <div
+      ref={stageRef}
+      className="table-edge"
+      style={
+        {
+          "--drawn-scroll": `${scrollTop}px`,
+          "--rows-foot": `${foot}px`,
+          "--rows-ahead": `${ahead}px`,
+        } as CSSProperties
+      }
+      aria-hidden="true"
+    >
       {frame == null ? null : (
-        <SkyPlot
-          scene={{
-            width,
-            height,
-            bounds: { left: 0, right: width, top, bottom: foot },
-            altitude: false,
-            stars,
-            view: null,
-            flare: lit,
-            found: [],
-            compact: false,
-          }}
-          horizon={<Horizon stars={edge} from={top - EDGE_ABOVE} muted={!measured} width={width} />}
-        >
-          <svg viewBox={`0 0 ${width} ${height}`}>
-            {trails.defs}
-            {stars.map((star, index) => (
-              <rect
-                key={star.key}
-                x={10}
-                y={star.y - 0.5}
-                width={Math.max(0, star.x - 24)}
-                height={1}
-                fill={trails.fills[index]}
-                opacity={lit == null ? 0.7 : lit === star.key ? 1 : 0.25}
+        <>
+          <div className="table-edge-sky">
+            <div className={graphs.skyStage}>
+              <Horizon
+                stars={edge}
+                from={top - EDGE_ABOVE}
+                muted={!measured}
+                width={width}
+                reach={ahead}
               />
-            ))}
+            </div>
+          </div>
+          <div className="table-edge-window" style={{ top: -lift, height: plotHeight }}>
+            <SkyPlot
+              scene={{
+                width,
+                height: plotHeight,
+                bounds: { left: 0, right: width, top: 0, bottom: plotHeight },
+                altitude: false,
+                stars,
+                view: null,
+                flare: lit,
+                found: [],
+                compact: false,
+              }}
+              underlay={
+                <>
+                  {stars.map(({ key, x, y, color }) => (
+                    <EdgeBar
+                      key={key}
+                      from={BAR_START}
+                      to={x}
+                      y={y}
+                      color={color}
+                      dimmed={lit != null && lit !== key}
+                    />
+                  ))}
+                  <StarMarks stars={stars} />
+                </>
+              }
+            />
+          </div>
+          <svg className="table-edge-scale" viewBox={`0 0 ${width} ${height}`}>
             {column == null || !measured
               ? null
               : scaleFigures(column, scale, outer - inner).map(({ label, share }) => (
@@ -164,7 +205,6 @@ export const LeaderboardEdge = memo(function LeaderboardEdge({
                     {label}
                   </text>
                 ))}
-            <StarMarks stars={stars} />
             <rect
               className="table-edge-rows"
               x={0}
@@ -179,21 +219,21 @@ export const LeaderboardEdge = memo(function LeaderboardEdge({
               }}
             />
           </svg>
-        </SkyPlot>
+        </>
       )}
     </div>
   );
 });
 
-const EMPTY_FRAME: EdgeFrame = { width: 0, height: 0, top: 0, view: 0, scrolled: 0 };
+const EMPTY_FRAME: EdgeFrame = { width: 0, height: 0, top: 0, view: 0, scrollTop: 0 };
 
-/** Each measured row's place on the column's scale, logged where the scale is, up to the first row without a value; an amount of zero, which has no log, takes the lowest place. */
+/** Each measured row's place on the column's scale, up to the first row without a value; an amount of zero, which has no log, takes the lowest place. */
 function columnPlaces(rows: readonly TableRow[], column: BarColumn): number[] {
   const places: number[] = [];
   for (const row of rows) {
     const reading = column.read(row);
     if (reading == null) break;
-    places.push(column.scale === "linear" ? reading.amount : Math.log10(reading.amount));
+    places.push(axisPlace(reading.amount, column));
   }
   const lowest = Math.min(...places.filter(Number.isFinite));
   return Number.isFinite(lowest)
@@ -204,7 +244,7 @@ function columnPlaces(rows: readonly TableRow[], column: BarColumn): number[] {
 type EdgeScale = ReturnType<typeof visibleScale>;
 
 /** The scale the rows in view set: `share` runs from 0 at the first one's place, outermost, to 1 at the last one's, and both ends glide with the scroll between rows. */
-function visibleScale(places: readonly number[], scrolled: number) {
+function visibleScale(places: readonly number[], scrolled: number, inView: number) {
   const last = places.length - 1;
   const at = (position: number) => {
     if (last < 0) return 0;
@@ -213,7 +253,7 @@ function visibleScale(places: readonly number[], scrolled: number) {
     return before + (places[Math.ceil(held)]! - before) * (held - Math.floor(held));
   };
   const outermost = at(scrolled);
-  const innermost = at(scrolled + VISIBLE_ROWS - 1);
+  const innermost = at(scrolled + inView - 1);
   const span = innermost - outermost;
   return {
     outermost,
@@ -241,11 +281,10 @@ function scaleFigures(column: BarColumn, scale: EdgeScale, length: number) {
   return kept;
 }
 
-/** The strip's size and the table's rows within it, measured again as either resizes or the rows scroll. */
+/** The strip's size and the table's rows within it, measured again as either resizes or the rows scroll. A scroll is drawn before its own frame ends, since React would otherwise leave it to the next. */
 function useEdgeFrame(
   stageRef: RefObject<HTMLDivElement | null>,
   tableScrollRef: RefObject<HTMLDivElement | null>,
-  rowHeight: number,
 ): EdgeFrame | null {
   const [frame, setFrame] = useState<EdgeFrame | null>(null);
   useLayoutEffect(() => {
@@ -260,7 +299,7 @@ function useEdgeFrame(
         height: stage.clientHeight,
         top: table.getBoundingClientRect().top - stage.getBoundingClientRect().top,
         view: table.clientHeight,
-        scrolled: Math.max(0, table.scrollTop / rowHeight),
+        scrollTop: Math.max(0, table.scrollTop),
       };
       setFrame((current) =>
         next.width === 0
@@ -278,13 +317,14 @@ function useEdgeFrame(
     const observer = new ResizeObserver(schedule);
     observer.observe(stage);
     observer.observe(table);
-    table.addEventListener("scroll", schedule, { passive: true });
+    const follow = () => flushSync(measure);
+    table.addEventListener("scroll", follow, { passive: true });
     return () => {
       cancelAnimationFrame(pending);
       observer.disconnect();
-      table.removeEventListener("scroll", schedule);
+      table.removeEventListener("scroll", follow);
     };
-  }, [stageRef, tableScrollRef, rowHeight]);
+  }, [stageRef, tableScrollRef]);
   return frame;
 }
 

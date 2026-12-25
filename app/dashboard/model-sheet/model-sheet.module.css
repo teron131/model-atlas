@@ -1293,11 +1293,9 @@ button.benchmarkName {
     flex: 1;
   }
 
-  .expandedHeading :global(.column-tooltip-title) {
-    margin-bottom: 0;
-  }
-
+  /* The card's edge runs out to the sides of its open row's wash. */
   .benchmarkDetails {
+    --card-inset: 6px;
     grid-column: 1 / -1;
     min-width: 0;
     padding: 6px 0 14px;

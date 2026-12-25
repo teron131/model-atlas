@@ -9,7 +9,7 @@ import {
   useRef,
 } from "react";
 
-import { clamp, monotoneCurve } from "../../../src/model-atlas/math-utils";
+import { clamp, inverseCurve, monotoneCurve } from "../../../src/model-atlas/math-utils";
 import { TABLE_COLUMN_GROUP_LABELS, type TableColumnRun } from "./column-registry";
 import { useTableScrollSnapshot } from "./viewport";
 
@@ -266,22 +266,8 @@ function flightKnots(
  * The star keeps to each waypoint and never moves backwards, while its pace changes gradually between groups instead of turning a corner at every waypoint.
  */
 function smoothFlight(knots: readonly FlightKnot[]) {
-  const first = knots[0]!;
-  const last = knots.at(-1)!;
   const trackAt = monotoneCurve(knots.map(({ scroll, track }) => [scroll, track]));
-  /** The scroll that puts the star at a track position, found by halving since the curve only rises. */
-  const scrollAt = (track: number) => {
-    if (track <= first.track) return first.scroll;
-    if (track >= last.track) return last.scroll;
-    let low = first.scroll;
-    let high = last.scroll;
-    for (let step = 0; step < 40; step += 1) {
-      const middle = (low + high) / 2;
-      if (trackAt(middle) < track) low = middle;
-      else high = middle;
-    }
-    return high;
-  };
+  const scrollAt = inverseCurve(trackAt, { from: knots[0]!.scroll, to: knots.at(-1)!.scroll });
   return { trackAt, scrollAt };
 }
 

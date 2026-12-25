@@ -1,7 +1,8 @@
-/** The leaderboard table's viewport: measures row height and column widths, holds those widths while rows scroll, decides when the rank and model columns pin, mirrors horizontal scroll between the body and the sticky header, rests on whole rows, glides rows to a new order, and picks the rows near the viewport that draw in full. */
+/** The leaderboard table's viewport: measures row height and column widths, holds those widths while rows scroll, decides when the rank and model columns pin, mirrors horizontal scroll between the body and the sticky header, glides rows to a new order, and picks the rows near the viewport that draw in full. */
 
 import {
   type RefObject,
+  startTransition,
   type UIEvent,
   useCallback,
   useEffect,
@@ -128,10 +129,13 @@ export function useTableViewport({
     if (target == null) return;
     const { maxScrollLeft } = horizontalScrollSnapshot(target);
     const nextScrollLeft = clamp(source.scrollLeft, 0, maxScrollLeft);
-    if (Math.abs(target.scrollLeft - nextScrollLeft) < 0.5) return;
-    target.scrollLeft = nextScrollLeft;
-    // A mirrored scroll can arrive after the next animation frame; recognize its position instead of expiring the guard by time.
-    mirroredPositionsRef.current[targetName] = target.scrollLeft;
+    if (Math.abs(target.scrollLeft - nextScrollLeft) >= 0.5) {
+      target.scrollLeft = nextScrollLeft;
+      // A mirrored scroll can arrive after the next animation frame; recognize its position instead of expiring the guard by time.
+      mirroredPositionsRef.current[targetName] = target.scrollLeft;
+    }
+    const header = headerScrollRef.current;
+    header?.style.setProperty("--drawn-scroll", `${header.scrollLeft}px`);
   }, []);
   const handleWheel = useCallback(
     (event: WheelEvent) => {
@@ -182,18 +186,12 @@ export function useTableViewport({
     [mirrorScroll, onTooltipEnd],
   );
 
+  // Only the header listens: a listener that can cancel a wheel holds each new scroll until the page answers, so the rows scroll without one.
   useEffect(() => {
-    const tableScroll = tableScrollRef.current;
     const headerScroll = headerScrollRef.current;
-    if (tableScroll == null) {
-      return;
-    }
-    tableScroll.addEventListener("wheel", handleWheel, NON_PASSIVE_WHEEL_OPTIONS);
-    headerScroll?.addEventListener("wheel", handleWheel, NON_PASSIVE_WHEEL_OPTIONS);
-    return () => {
-      tableScroll.removeEventListener("wheel", handleWheel, NON_PASSIVE_WHEEL_OPTIONS);
-      headerScroll?.removeEventListener("wheel", handleWheel, NON_PASSIVE_WHEEL_OPTIONS);
-    };
+    if (headerScroll == null) return;
+    headerScroll.addEventListener("wheel", handleWheel, NON_PASSIVE_WHEEL_OPTIONS);
+    return () => headerScroll.removeEventListener("wheel", handleWheel, NON_PASSIVE_WHEEL_OPTIONS);
   }, [handleWheel]);
 
   useLayoutEffect(() => {
@@ -234,21 +232,6 @@ export function useTableViewport({
     }
     mirrorScroll(tableScroll, "header");
   }, [columnCount, columnWidths.length, mirrorScroll]);
-
-  // A finished scroll settles on the nearest whole row, so none stands cut under the header. CSS snapping would also hold on to its row through a sort and scroll the table after it.
-  useEffect(() => {
-    const viewport = tableScrollRef.current;
-    if (viewport == null || rowHeight == null) return;
-    const settle = () => {
-      const { scrollTop, scrollHeight, clientHeight } = viewport;
-      const top = Math.round(scrollTop / rowHeight) * rowHeight;
-      // The last rows stand where the window's height leaves them.
-      if (Math.abs(top - scrollTop) < 1 || top > scrollHeight - clientHeight) return;
-      viewport.scrollTo({ top, behavior: prefersReducedMotion() ? "instant" : "smooth" });
-    };
-    viewport.addEventListener("scrollend", settle);
-    return () => viewport.removeEventListener("scrollend", settle);
-  }, [rowHeight]);
 
   return {
     tableScrollRef,
@@ -315,8 +298,7 @@ export function useRowGlide(
     const body = tableRef.current?.tBodies[0];
     if (shown.order === order || viewport == null || body == null || rowHeight == null) return;
     if (prefersReducedMotion()) return;
-    const first = Math.floor(viewport.scrollTop / rowHeight);
-    const end = Math.ceil((viewport.scrollTop + viewport.clientHeight) / rowHeight);
+    const { start: first, end } = rowsInView(viewport, rowHeight);
     const places = new Map(shown.rowKeys.map((key, index) => [key, index]));
     rowKeys.slice(first, end).forEach((key, offset) => {
       const index = first + offset;
@@ -335,38 +317,50 @@ export function useRowGlide(
   }, [rowKeys, order, rowHeight, tableRef, tableScrollRef]);
 }
 
-/** Rows of the table drawn in full, as a half-open index range; rows outside it keep only their rank and model. */
-type DetailedRowRange = { start: number; end: number };
+/** Rows of the table as a half-open index range. */
+type RowRange = { start: number; end: number };
+
+function rowsInView(viewport: HTMLElement, rowHeight: number): RowRange {
+  return {
+    start: Math.floor(viewport.scrollTop / rowHeight),
+    end: Math.ceil((viewport.scrollTop + viewport.clientHeight) / rowHeight),
+  };
+}
 
 // Rows kept in full beyond each edge of the viewport, so ordinary scrolling reaches finished rows.
 const DETAILED_ROW_OVERSCAN = 8;
-// The range moves in steps, so scrolling re-renders the table once every few rows rather than on every one.
-const DETAILED_ROW_STEP = 4;
 // Before the row height is measured, the eight-row viewport and its overscan below.
-const INITIAL_DETAILED_ROWS: DetailedRowRange = { start: 0, end: 16 };
+const INITIAL_DETAILED_ROWS: RowRange = { start: 0, end: 16 };
 
 /**
+ * The rows drawn in full; the others keep only their rank and model.
  * Most of the table's cells belong to rows scrolled out of its eight-row window, and drawing them all would make every load, sort, and column change restyle the whole table.
  * The range starts at the top rows for server rendering and hydration, then follows the scroll position once a row has been measured.
  */
 export function useDetailedRowRange(
   tableScrollRef: RefObject<HTMLDivElement | null>,
   rowHeight: number | null,
-): DetailedRowRange {
+): RowRange {
   const [range, setRange] = useState(INITIAL_DETAILED_ROWS);
+  const drawnRef = useRef(range);
+  useLayoutEffect(() => {
+    drawnRef.current = range;
+  }, [range]);
   useLayoutEffect(() => {
     const viewport = tableScrollRef.current;
     if (viewport == null || rowHeight == null || rowHeight <= 0) return;
     const update = () => {
-      const first = Math.floor(viewport.scrollTop / rowHeight);
-      const last = Math.ceil((viewport.scrollTop + viewport.clientHeight) / rowHeight);
-      const start =
-        Math.floor(Math.max(0, first - DETAILED_ROW_OVERSCAN) / DETAILED_ROW_STEP) *
-        DETAILED_ROW_STEP;
-      const end = Math.ceil((last + DETAILED_ROW_OVERSCAN) / DETAILED_ROW_STEP) * DETAILED_ROW_STEP;
-      setRange((current) =>
-        current.start === start && current.end === end ? current : { start, end },
-      );
+      const inView = rowsInView(viewport, rowHeight);
+      const start = Math.max(0, inView.start - DETAILED_ROW_OVERSCAN);
+      const end = inView.end + DETAILED_ROW_OVERSCAN;
+      const follow = () =>
+        setRange((current) =>
+          current.start === start && current.end === end ? current : { start, end },
+        );
+      // Rows still out of sight are drawn between frames, so the scroll never waits for them; a jump past them all draws its rows at once.
+      const drawn = drawnRef.current;
+      if (inView.start < drawn.start || inView.end > drawn.end) follow();
+      else startTransition(follow);
     };
     update();
     const observer = new ResizeObserver(update);

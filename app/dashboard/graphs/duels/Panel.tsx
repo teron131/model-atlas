@@ -8,7 +8,11 @@ import type { BenchmarkDomain } from "../../../../src/model-atlas/benchmarks/cat
 import { clamp, medianOfFinite } from "../../../../src/model-atlas/math-utils";
 import { FOLLOW_MS, mix, useGlide } from "../../shared/motion";
 import { providerChartColor, providerLogo } from "../../shared/provider-theme";
-import { type HeaderTooltipHandler, useRowCards } from "../../table/ColumnTooltip";
+import {
+  type HeaderTooltipEnd,
+  type HeaderTooltipHandler,
+  useRowCards,
+} from "../../table/ColumnTooltip";
 import {
   type ChartBenchmark,
   type ChartData,
@@ -723,7 +727,7 @@ function Bout({
   /** The key of the benchmark whose card is open, whose row stays lit. */
   openLead: string | undefined;
   onLead: HeaderTooltipHandler<string>;
-  onLeadEnd: () => void;
+  onLeadEnd: HeaderTooltipEnd;
 }) {
   const area = useRef<SVGRectElement>(null);
   const { left, top, width, height, spine, nameRoom, step, rise, tile, sides } = shape;

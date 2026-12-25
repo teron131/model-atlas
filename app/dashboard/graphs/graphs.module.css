@@ -590,8 +590,13 @@
   pointer-events: none;
 }
 
-.horizonCanvas[data-contained] {
+.horizonCanvas[data-contained="plot"] {
   z-index: auto;
+}
+
+/* In a card the light comes up from behind the text over its rows and is gone before the text under them. */
+.horizonCanvas[data-contained="card"] {
+  mask-image: linear-gradient(transparent, black 64px, black calc(100% - 70px), transparent);
 }
 
 /* The edge's SVG drawing lies where the canvas would, at its stage's coordinates. */

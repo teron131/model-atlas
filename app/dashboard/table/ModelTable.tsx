@@ -23,7 +23,7 @@ import {
 } from "./column-registry";
 import type { SearchedLabel } from "./column-views";
 import { scoreMetricColumns, staticSortableColumns } from "./Columns";
-import type { HeaderTooltipHandler } from "./ColumnTooltip";
+import { canHover, type HeaderTooltipEnd, type HeaderTooltipHandler } from "./ColumnTooltip";
 import { type TableRow } from "./leaderboard-rows";
 import { LeaderboardEdge } from "./LeaderboardEdge";
 import { EmptyStateRow, type KeptForComparison, ModelRow } from "./Rows";
@@ -37,7 +37,7 @@ type SortControls = {
   sortState: SortState;
   onSort: (key: SortKey) => void;
   onTooltip: HeaderTooltipHandler<TableColumnKey>;
-  onTooltipEnd: () => void;
+  onTooltipEnd: HeaderTooltipEnd;
 };
 
 type ModelTableProps = SortControls & {
@@ -362,10 +362,13 @@ function SortableHeader({
         aria-label={compactScore ? `Sort by ${compactScore}` : undefined}
         data-sort-state={sortDirection}
         type="button"
-        onClick={() => onSort(keyName)}
+        onClick={(event) => {
+          onSort(keyName);
+          // A finger cannot rest on a header, so the tap that sorts also opens its card. A compact score has its own label, and a card would catch a second tap.
+          if (!compactScore && !canHover()) onTooltip(event, keyName);
+        }}
         onPointerEnter={(event) => {
-          // A compact score has its own label and the tooltip would catch a second tap.
-          if (!compactScore || event.pointerType === "mouse") onTooltip(event, keyName);
+          if (event.pointerType === "mouse") onTooltip(event, keyName);
         }}
         onFocus={(event) => onTooltip(event, keyName)}
         onPointerLeave={onTooltipEnd}

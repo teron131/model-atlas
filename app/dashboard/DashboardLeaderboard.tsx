@@ -65,7 +65,8 @@ export function DashboardLeaderboard({
     show: showTooltip,
     end: endTooltip,
     hold: holdTooltip,
-    closeOnSort,
+    release: releaseTooltip,
+    close: closeTooltip,
   } = useColumnTooltip(hasTooltip);
   const deferredFilters = useDeferredValue(filters);
   const deferredShowVariants = listsEfforts(deferredFilters.efforts);
@@ -178,10 +179,10 @@ export function DashboardLeaderboard({
 
   const handleSort = useCallback(
     (key: SortKey) => {
-      closeOnSort();
+      closeTooltip();
       setSortState(toggledSort(sortState, key));
     },
-    [closeOnSort, sortState, setSortState],
+    [closeTooltip, sortState, setSortState],
   );
 
   const changeColumnView = useCallback(
@@ -288,7 +289,7 @@ export function DashboardLeaderboard({
           anchor={tooltip.anchor}
           phase={tooltip.phase}
           onMouseEnter={holdTooltip}
-          onMouseLeave={endTooltip}
+          onMouseLeave={releaseTooltip}
         />
       )}
     </>

@@ -43,6 +43,7 @@ import { useDismissibleDetails } from "../shared/use-dismissible-details";
 import { modelLinkName } from "../url-state";
 import { useUrlState } from "../use-url-state";
 import {
+  axisPlace,
   axisScale,
   type BarColumn,
   type BarPanelData,
@@ -52,7 +53,7 @@ import {
 } from "./bar-panels";
 import { CAPABILITIES, formatWeight } from "./BenchmarkTooltip";
 import { TABLE_COLUMN_GROUP_LABELS, type TableColumnKey } from "./column-registry";
-import type { HeaderTooltipHandler } from "./ColumnTooltip";
+import type { HeaderTooltipEnd, HeaderTooltipHandler } from "./ColumnTooltip";
 import { ColumnWeightsLegend } from "./ColumnWeightsMap";
 import { formatScore } from "./format";
 import type { TableRow } from "./leaderboard-rows";
@@ -123,7 +124,7 @@ export const LeaderboardBars = memo(function LeaderboardBars({
   describe: (key: TableColumnKey) => DashboardColumnTooltip | undefined;
   /** A panel's title opens its column's card as the table's header does, and a click opens it at once. */
   onTooltip: HeaderTooltipHandler<TableColumnKey>;
-  onTooltipEnd: () => void;
+  onTooltipEnd: HeaderTooltipEnd;
 }) {
   const documents = useMemo(() => rows.map((row) => modelSearchDocument(row, row.model)), [rows]);
   const [find, setFind] = useChartFind("leaderboard-find", documents, suggestion, linkId);
@@ -434,7 +435,7 @@ const BarPanel = memo(function BarPanel({
   stack: PanelStack;
   drawn: boolean;
   onTooltip: HeaderTooltipHandler<TableColumnKey>;
-  onTooltipEnd: () => void;
+  onTooltipEnd: HeaderTooltipEnd;
 }) {
   const { title, tabs } = stack;
   // A tab whose measure no shown model has any more, after a filter or model choice, falls back to the first.
@@ -623,7 +624,7 @@ function Rows({
       ),
     [id, ranked],
   );
-  const place = (amount: number) => (column.scale === "linear" ? amount : Math.log10(amount));
+  const place = (amount: number) => axisPlace(amount, column);
   const step = rowHeight(width);
   const values =
     ROW.valueGap +

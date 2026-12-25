@@ -1,9 +1,12 @@
 /** Resolve each dashboard table header's tooltip from table policy and payload metadata: a score or resource-ratio header adds the map of the benchmark weights behind its column, and a benchmark's header describes the benchmark with its configured weights, its coverage in the current view, and its leaders, last update, and fetch state from benchmark health. */
 
-import type { BenchmarkDomain } from "../../../src/model-atlas/benchmarks/catalog";
+import {
+  type BenchmarkDisplayGroup,
+  benchmarkDisplayGroup,
+  type BenchmarkDomain,
+} from "../../../src/model-atlas/benchmarks/catalog";
 import type {
   BenchmarkCapability,
-  BenchmarkGroup,
   BenchmarkPortfolio,
 } from "../../../src/model-atlas/benchmarks/factory";
 import { indexPolicy } from "../../../src/model-atlas/benchmarks/index-policy";
@@ -22,6 +25,7 @@ import {
   type ModelAtlasColumnTooltips,
 } from "../../../src/model-atlas/config/tooltips";
 import { MIDDLE_BLEND_MIX } from "../../../src/model-atlas/pipeline/scores/blended-price";
+import { modelVariantKey } from "../../../src/model-atlas/stats/model-variants";
 import {
   resourceRatioBenchmarks,
   type ResourceRatioKind,
@@ -434,6 +438,7 @@ function scoreWeights(
   const weighted = parsed.filter(({ items }) => items.length > 0);
   return {
     unit: "percent",
+    arrangement: "packed",
     caption: weighted.length === 1 ? weighted[0]!.group.title : "Inputs",
     groups: weighted
       .flatMap(({ group, items }): ColumnWeightGroup[] =>
@@ -471,6 +476,7 @@ function ratioBenchmarks(
   const indexes = benchmarks.filter(({ key }) => indexPolicy(key) != null);
   return {
     unit: "count",
+    arrangement: "packed",
     caption: `${measured.length} benchmarks`,
     groups: domainBlocks(
       measured.map(({ name, label, domains }) => ({ name, label, share: 1, domains })),
@@ -522,7 +528,8 @@ type BenchmarkTooltipContext = {
 /** A benchmark header's facts; the dashboard draws them in place of `rows`. */
 export type BenchmarkTooltipFacts = {
   version: string | null;
-  group: BenchmarkGroup | null;
+  /** The table's group for its column, where an index stands apart from the frontier or baseline its weight comes from. */
+  group: BenchmarkDisplayGroup;
   details: readonly ModelAtlasColumnTooltipRow[];
   weights: { intelligence: number; agentic: number } | null;
   domains: readonly DomainShare[];
@@ -532,16 +539,15 @@ export type BenchmarkTooltipFacts = {
   cachedSince: string | null;
 };
 
+/** The source's leaders and the other results in view, in source units. */
 export type BenchmarkTooltipLeaders = {
-  /** The benchmark's observed range, weakest to strongest result, in source units. */
-  range: readonly [number, number];
-  rangeLabels: readonly [string, string];
-  /** Every direct result in view, drawn faintly against the leaders. */
-  field: readonly number[];
+  /** Strongest first. */
   stars: readonly { name: string; value: number; valueLabel: string; color: string }[];
-  spreadLabel: string | null;
+  /** Every direct result in view that no leader's star already marks, strongest first. */
+  field: readonly { key: string; value: number; color: string }[];
+  /** The weakest result in view, or `null` when none lies below the leaders. */
+  lowestLabel: string | null;
   rescaled: boolean;
-  standardError: number | null;
   standardErrorLabel: string | null;
 };
 
@@ -555,13 +561,15 @@ export type DashboardColumnTooltip = ModelAtlasColumnTooltip & {
   mix?: { new_input: number; output: number };
 };
 
-/** A score header's weights, drawn in place of the payload's weight groups, or the benchmarks a resource ratio header counts. */
+/** A score header's weights, drawn in place of the payload's weight groups, or the benchmarks a resource ratio header or a domain counts. */
 export type ColumnWeights = {
   /** A score's shares are percentages of it; a ratio's benchmarks each count once, so they carry no figure. */
   unit: "percent" | "count";
   /** What the shares divide: the one weighted payload group's title, such as "Frontier benchmarks", "Inputs" when several groups split the score, or how many benchmarks a ratio counts. */
   caption: string;
-  /** Heaviest first by total share: benchmarks in blocks by primary domain, or a score's several payload groups. */
+  /** How the map sets the groups' blocks: packed as a treemap, or side by side from the left where their order means something, as frontier before baseline does. */
+  arrangement: "packed" | "columns";
+  /** In the order the legend and the map take them, which is heaviest first by total share where they are packed: benchmarks in blocks by primary domain, or a score's several payload groups. */
   groups: readonly ColumnWeightGroup[];
   /** Groups listed without a share, such as a score's baseline benchmarks or a ratio's indexes, with a note on how they count. */
   unweighted: readonly { title: string; note?: string; names: readonly string[] }[];
@@ -608,7 +616,7 @@ function benchmarkTooltip(
     body: tooltip.body,
     benchmark: {
       version,
-      group: entry?.group ?? null,
+      group: benchmarkDisplayGroup(key),
       details: [
         ...catalogRows.filter(([label]) => label !== "Role" && label !== "Version"),
         ...(updatedAt == null ? [] : [["Updated", formatRefreshDate(updatedAt)] as const]),
@@ -636,22 +644,25 @@ function benchmarkLeaders(
 ): BenchmarkTooltipLeaders | null {
   if (entry == null) return null;
   const leaders = entry.source_leaders.length > 0 ? entry.source_leaders : entry.matched_leaders;
-  const top = leaders[0];
-  const fullRange = entry.spread.full_range;
-  if (top == null || fullRange == null) return null;
+  const last = leaders.at(-1);
+  // An edge needs a second result to fall towards.
+  if (last == null || entry.distinct_model_count < 2) return null;
   const modelsById = new Map(
     models.flatMap((model) => (model.id == null ? [] : [[model.id, model]])),
   );
-  const { top_range: topRange, top_standard_error: standardError } = entry.spread;
-  const range = [top.value - fullRange, top.value] as const;
+  const { top_standard_error: standardError } = entry.spread;
+  const led = new Set(leaders.map((leader) => leader.value));
+  const field = models
+    .flatMap((model) => {
+      const value = benchmarkValue(model, column.benchmark);
+      return value == null || led.has(value)
+        ? []
+        : [{ key: modelVariantKey(model), value, color: providerChartColor(model.provider) }];
+    })
+    .sort((a, b) => b.value - a.value);
+  const lowest = field.at(-1);
   const formatValue = (value: number) => formatBenchmarkSourceValue(value, column.format);
   return {
-    range,
-    rangeLabels: [formatValue(range[0]), formatValue(range[1])],
-    field: models.flatMap((model) => {
-      const value = benchmarkValue(model, column.benchmark);
-      return value == null ? [] : [value];
-    }),
     stars: leaders.map((leader) => {
       const model = leader.model_id == null ? undefined : modelsById.get(leader.model_id);
       const provider = model?.provider ?? leader.model_id?.split("/")[0] ?? null;
@@ -662,9 +673,9 @@ function benchmarkLeaders(
         color: provider == null ? "var(--muted)" : providerChartColor(provider),
       };
     }),
-    spreadLabel: topRange == null ? null : formatBenchmarkSpread(topRange, column.format),
+    field,
+    lowestLabel: lowest == null || lowest.value >= last.value ? null : formatValue(lowest.value),
     rescaled: column.format === "score",
-    standardError,
     standardErrorLabel:
       standardError == null ? null : formatBenchmarkSpread(standardError, column.format),
   };

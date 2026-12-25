@@ -1,10 +1,10 @@
 /** Draws a score header's weights, or the benchmarks a resource ratio header counts, as a treemap sized to its card: blocks of benchmarks sharing a primary domain, each in that domain's colour, or groups of other inputs in a neutral grey, each member a tile sized and type-sized by its share with its label fitted to it, and the inputs that carry no share listed beneath. A pointed tile shows its benchmark's domain shares in place of the legend. */
 
-import { type CSSProperties, useMemo, useState } from "react";
+import { type CSSProperties, useMemo } from "react";
 
 import { DomainChip, domainIcons, domainTone } from "../../shared/DomainShares";
-import { DomainShareBar } from "../../shared/ShareBar";
-import type { ColumnWeightGroup, ColumnWeightItem, ColumnWeights } from "./tooltips";
+import { DomainShareBar, usePointed } from "../../shared/ShareBar";
+import type { ColumnWeightItem, ColumnWeights } from "./tooltips";
 
 // A score's tile shares read to two decimals and its block totals to one; a counted benchmark carries no figure and its block shows how many it holds.
 const shareFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
@@ -57,14 +57,14 @@ type Member = {
 
 /** A column's weights as a treemap: a legend naming each block with its colour and total, each block a group of tiles whose areas are their shares, and the pointed tile named in full in the caption. */
 export function ColumnWeightsMap({ weights, width }: { weights: ColumnWeights; width: number }) {
-  const [pointed, setPointed] = useState<ColumnWeightItem | null>(null);
-  const { height, blocks, sizes } = useMemo(
-    () => mapLayout(weights.groups, weights.unit, width),
-    [weights, width],
-  );
+  const [pointedName, pointing] = usePointed();
+  const { height, blocks, sizes } = useMemo(() => mapLayout(weights, width), [weights, width]);
   const labelled = weights.groups.flatMap((group) =>
     group.items.filter((item) => item.domains.length > 0),
   );
+  const pointed = weights.groups
+    .flatMap((group) => group.items)
+    .find((item) => item.name === pointedName);
   const shown = pointed != null && pointed.domains.length > 0 ? pointed.name : null;
   return (
     <div className="column-weights">
@@ -110,8 +110,7 @@ export function ColumnWeightsMap({ weights, width }: { weights: ColumnWeights; w
                     height: tile.height - tileGap,
                   } as CSSProperties
                 }
-                onMouseEnter={() => setPointed(member.item)}
-                onMouseLeave={() => setPointed(null)}
+                {...pointing(member.item.name)}
               >
                 <span className="column-weights-label">
                   {Icon != null && <Icon className="column-weights-icon" aria-hidden />}
@@ -140,7 +139,7 @@ export function ColumnWeightsMap({ weights, width }: { weights: ColumnWeights; w
   );
 }
 
-/** A weight's groups as the card's legend names them, heaviest first: each with its domain's chip or a neutral tone, its title, and its total share, or for a ratio how many benchmarks it holds. */
+/** A weight's groups as the card's legend names them: each with its domain's chip or a neutral tone, its title, and its total share, or for a ratio how many benchmarks it holds. */
 export function ColumnWeightsLegend({ weights }: { weights: ColumnWeights }) {
   return (
     <ul className="column-weights-legend">
@@ -162,36 +161,30 @@ export function ColumnWeightsLegend({ weights }: { weights: ColumnWeights }) {
   );
 }
 
-/** The map's height, its blocks largest first with their tone, their tiles' layout and where each tile sets its share, and each tier's label size; a tier is the rank of a share among the score's distinct shares. */
-function mapLayout(
-  groups: readonly ColumnWeightGroup[],
-  unit: ColumnWeights["unit"],
-  width: number,
-) {
+/** The map's height, its blocks in their groups' order with their tone, their tiles' layout and where each tile sets its share, and each tier's label size; a tier is the rank of a share among the score's distinct shares. */
+function mapLayout({ groups, unit, arrangement }: ColumnWeights, width: number) {
   const shares = [
     ...new Set(groups.flatMap((group) => group.items.map((item) => item.share))),
   ].sort((a, b) => b - a);
   const tierCount = shares.length;
-  const blocks = groups
-    .map((group) => ({
-      group,
-      tone: domainTone(group.domain),
-      total: sum(group.items.map((item) => item.share)),
-      members: group.items.map((item, index): Member => {
-        const icon = index === 0 && group.domain != null;
-        // A trailing direction arrow wraps with its word: "Latency ↓" → "Latency\u00a0↓".
-        const label = item.label.replace(/ ↓$/, "\u00a0↓");
-        return {
-          item,
-          tier: shares.indexOf(item.share),
-          fitted: icon ? `${iconWord} ${label}` : label,
-          label,
-          icon,
-          share: shareText(item.share, unit, shareFormat),
-        };
-      }),
-    }))
-    .sort((a, b) => b.total - a.total);
+  const blocks = groups.map((group) => ({
+    group,
+    tone: domainTone(group.domain),
+    total: sum(group.items.map((item) => item.share)),
+    members: group.items.map((item, index): Member => {
+      const icon = index === 0 && group.domain != null;
+      // A trailing direction arrow wraps with its word: "Latency ↓" → "Latency\u00a0↓".
+      const label = item.label.replace(/ ↓$/, "\u00a0↓");
+      return {
+        item,
+        tier: shares.indexOf(item.share),
+        fitted: icon ? `${iconWord} ${label}` : label,
+        label,
+        icon,
+        share: shareText(item.share, unit, shareFormat),
+      };
+    }),
+  }));
   const shareCount = sum(
     blocks.map((block) => block.members.filter((member) => member.share != null).length),
   );
@@ -257,7 +250,7 @@ function mapLayout(
     return best.laid;
 
     function placeBlocks(blockValues: readonly number[]) {
-      const rects = squarify(blockValues, {
+      const rects = (arrangement === "columns" ? columns : squarify)(blockValues, {
         x: -half,
         y: -half,
         width: width + gutter,
@@ -431,6 +424,17 @@ function wrappedLines(label: string, perLine: number): number | null {
 function outranks(rank: readonly number[], other: readonly number[]) {
   const index = rank.findIndex((value, at) => value !== other[at]);
   return index !== -1 && (other[index] == null || rank[index]! > other[index]!);
+}
+
+/** Rectangles filling `rect` side by side from the left, as wide as their share of `values`. */
+function columns(values: readonly number[], rect: Rect): Rect[] {
+  const perValue = rect.width / sum(values);
+  let x = rect.x;
+  return values.map((value) => {
+    const column = { ...rect, x, width: value * perValue };
+    x += column.width;
+    return column;
+  });
 }
 
 /**

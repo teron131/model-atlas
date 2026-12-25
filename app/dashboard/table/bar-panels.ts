@@ -276,8 +276,13 @@ function amountReading(
     : { text: format(amount), amount, estimated };
 }
 
+/** Where an amount falls on its column's axis: the amount itself on a linear scale, its log on any other. */
+export function axisPlace(amount: number, column: BarColumn): number {
+  return column.scale === "linear" ? amount : Math.log10(amount);
+}
+
 /**
- * The axis a panel's rows share over their `places`, amounts or their logs as the column's scale has them, cut from just below the lowest to the highest so close readings pull apart, with at most `most` gridlines labelled in the column's units.
+ * The axis a panel's rows share over their `places`, cut from just below the lowest to the highest so close readings pull apart, with at most `most` gridlines labelled in the column's units.
  * A score's or a result's runs in round steps of about a quarter of the readings' spread, from the step at or below a quarter-step under the lowest, never below zero for results that are not, to the step at or above the highest, every other step dropped while there are too many.
  * An amount's runs on log places from the 1, 2, or 5 times a power of ten below its lowest to the one at or above its highest, labelled at each such value, or at powers of ten alone where those are too many; an amount of zero has no log place and sits at the axis start.
  * A clock's amounts take the clock's round values instead: 10, 20, and 30 seconds, 1, 2, 5, 10, 20, and 30 minutes, then 1, 2, or 5 times a power of ten hours, or 10 seconds, 1 and 10 minutes, and powers of ten hours where those are too many.

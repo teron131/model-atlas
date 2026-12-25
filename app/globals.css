@@ -844,6 +844,92 @@ html[data-model-atlas-theme="light"] .dashboard-section-index button[aria-presse
   width: calc(var(--edge-strip) + var(--page-gutter));
 }
 
+/* The strip's marks move with the rows, so what bounds them stays put around them: the sky's fading foot, and the window the table shows its rows through. */
+.table-edge-sky {
+  position: absolute;
+  z-index: -1;
+  /* Room for the sky above the strip, under it, and under the table at its left. */
+  inset: -330px 0 -160px -700px;
+  pointer-events: none;
+  mask-image: linear-gradient(
+    #000 calc(var(--rows-foot) + 325px),
+    rgb(0 0 0 / 0.84) calc(var(--rows-foot) + 362px),
+    rgb(0 0 0 / 0.5) calc(var(--rows-foot) + 400px),
+    rgb(0 0 0 / 0.16) calc(var(--rows-foot) + 437px),
+    transparent calc(var(--rows-foot) + 475px)
+  );
+}
+
+.table-edge-sky > div {
+  position: absolute;
+  inset: 330px 0 160px 700px;
+  width: auto;
+}
+
+.table-edge-window {
+  position: absolute;
+  right: 0;
+  left: 0;
+  pointer-events: none;
+  /* A star's own light spills a little past the last row. */
+  mask-image: linear-gradient(
+    transparent calc(var(--rows-ahead) - 12px),
+    #000 var(--rows-ahead),
+    #000 calc(100% - var(--rows-ahead) + 6px),
+    transparent calc(100% - var(--rows-ahead) + 28px)
+  );
+}
+
+.table-edge-window > div {
+  height: 100%;
+}
+
+.table-edge-scale {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+/* The browser scrolls the table before the page can follow, so what stands outside its scroller rides the same scroll: the strip's marks down and the headings across. Each is moved back by the scroll it was drawn at and carried on by the scroll now, and the page's own update only redraws it. Without scroll timelines they wait for that update. */
+@supports (animation-range: 0 1px) and (timeline-scope: --table-rows) {
+  .table-shell {
+    timeline-scope: --table-rows, --table-columns;
+  }
+
+  .table-wrap {
+    scroll-timeline:
+      --table-rows block,
+      --table-columns inline;
+  }
+
+  /* Both ride a pixel for a pixel, over more than any table's height or width. */
+  .table-edge :is(canvas, svg:not(.table-edge-scale)) {
+    translate: 0 var(--drawn-scroll);
+    animation: table-rows-ride linear both;
+    animation-timeline: --table-rows;
+    animation-range: 0 100000px;
+  }
+
+  .table-sticky-head th:nth-child(n + 3),
+  .table-shell[data-pinned-columns="false"] .table-sticky-head th {
+    translate: var(--drawn-scroll, 0);
+    animation: table-columns-ride linear both;
+    animation-timeline: --table-columns;
+    animation-range: 0 100000px;
+  }
+}
+
+@keyframes table-rows-ride {
+  to {
+    transform: translateY(-100000px);
+  }
+}
+
+@keyframes table-columns-ride {
+  to {
+    transform: translateX(-100000px);
+  }
+}
+
 .table-edge-rows {
   fill: transparent;
   pointer-events: all;
@@ -1692,13 +1778,39 @@ html[data-model-atlas-theme="light"] .blend-mix {
   visibility: hidden;
 }
 
-/* A benchmark's domain bar is the benchmark card's Weights bar in domain colours, with its domains named beneath as the legend names blocks. */
-.domain-shares .column-weights-legend {
-  margin-top: 7px;
+/* A benchmark's domains as one bar of their colours, each named beneath as the legend names blocks. */
+.domain-shares-bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  background: var(--score-track);
 }
 
-.benchmark-tooltip-block .domain-shares .column-weights-legend {
-  margin-bottom: 0;
+/* Pointing a share's segment or its legend entry lights the pair and dims the rest, as the graphs dim what is not pointed; a segment answers the pointer a few pixels above and below its thin bar. */
+.domain-shares-bar > span {
+  position: relative;
+}
+
+.domain-shares-bar > span::before {
+  position: absolute;
+  inset: -5px 0;
+  content: "";
+}
+
+:is(.domain-shares-bar, .column-weights-legend) > * {
+  transition: opacity 160ms ease;
+}
+
+:is(.domain-shares-bar, .column-weights-legend) > [data-state="dim"] {
+  opacity: 0.22;
+}
+
+.column-weights-legend > [data-state="lit"] > :not(.column-weights-chip) {
+  color: var(--ink);
+}
+
+.domain-shares .column-weights-legend {
+  margin-top: 7px;
 }
 
 /* A domain block's legend entry is a small tile of its own: the label's colour carrying its icon. */
@@ -1887,55 +1999,51 @@ html[data-model-atlas-theme="light"] .blend-mix {
   content: "";
 }
 
-.benchmark-tooltip-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+/* A benchmark's card stands on the night its edge is lit against, with more room at its sides than a card of rows. */
+.column-tooltip[data-card="benchmark"] {
+  --card-inset: 22px;
+  padding: 19px var(--card-inset) 17px;
+  border-color: var(--research-edge);
+  background: var(--card-night, var(--paper));
 }
 
-.benchmark-tooltip-head .column-tooltip-title {
-  margin-bottom: 6px;
-  font: var(--type-heading-weight) 19px / 1.15 var(--font-sans);
-  letter-spacing: -0.025em;
-  text-transform: none;
+html[data-model-atlas-theme="dark"] .column-tooltip[data-card="benchmark"] {
+  --card-night: #03040b;
+}
+
+.benchmark-tooltip-title {
+  display: block;
+  color: var(--ink);
+  font: var(--type-heading-weight) 23px / 1.12 var(--font-sans);
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
 .benchmark-tooltip-version {
-  margin-left: 7px;
+  margin-left: 8px;
   color: var(--faint);
   font: 500 var(--type-label-size) var(--font-mono);
+  letter-spacing: 0;
   white-space: nowrap;
-  text-transform: none;
 }
 
-/* The class sits in the corner as plain text; a frontier benchmark reads brighter than a baseline one. */
-.benchmark-tooltip-class {
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--type-caption-size);
-  font-weight: var(--type-label-weight);
-  letter-spacing: var(--type-label-tracking);
-  line-height: 1.25;
-  text-transform: uppercase;
-  color: var(--faint);
+/* The canvas lies behind the text on this card's own ground. */
+.benchmark-tooltip {
+  position: relative;
+  isolation: isolate;
+  margin-top: 8px;
+  font: 500 var(--type-label-size) / 1.45 var(--font-sans);
 }
 
-.benchmark-tooltip-class[data-group="frontier"] {
-  color: var(--ink);
+.benchmark-tooltip .column-tooltip-body {
+  text-wrap: pretty;
 }
 
 .benchmark-tooltip-details {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 10px;
-  margin: 9px 0 0;
-  font-family: var(--font-mono);
-  font-size: var(--type-caption-size);
-  font-weight: 500;
-  line-height: 1.3;
+  gap: 2px 18px;
+  margin: 8px 0 0;
 }
 
 .benchmark-tooltip-details div {
@@ -1944,6 +2052,7 @@ html[data-model-atlas-theme="light"] .blend-mix {
 }
 
 .benchmark-tooltip-details dt {
+  flex: none;
   color: var(--faint);
 }
 
@@ -1951,6 +2060,11 @@ html[data-model-atlas-theme="light"] .blend-mix {
   margin: 0;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+.benchmark-tooltip-note {
+  margin: 8px 0 0;
+  color: var(--faint);
 }
 
 .benchmark-tooltip-alert {
@@ -1962,175 +2076,70 @@ html[data-model-atlas-theme="light"] .blend-mix {
   line-height: 1.3;
 }
 
-.benchmark-tooltip-block + .benchmark-tooltip-block {
-  margin-top: 13px;
+/* The stage reaches the card's sides, where its edge leaves, and reads its text's inset back from this margin. The first star's rays rise beside the facts above it, so only the rows below take the pointer. */
+.benchmark-tooltip-edge {
+  margin: -12px calc(-1 * var(--card-inset)) 0;
+  pointer-events: none;
 }
 
-.benchmark-tooltip-block-label {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 7px;
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--mono-label);
-  font-weight: var(--type-label-weight);
-  line-height: 1.2;
+.leaders-row {
+  pointer-events: all;
 }
 
-.benchmark-tooltip-block-label > :first-child {
-  text-transform: uppercase;
-}
-
-.benchmark-tooltip-block-label > :last-child:not(:first-child) {
-  color: var(--ink);
-  font-size: var(--type-caption-size);
-  font-weight: 500;
-  text-align: right;
-}
-
-.benchmark-tooltip-bar {
-  display: flex;
-  gap: 2px;
-  height: 6px;
-  background: var(--score-track);
-}
-
-.benchmark-tooltip-bar[data-kind="coverage"] > span {
-  background: var(--ink);
-}
-
-.benchmark-tooltip-block .benchmark-tooltip-bar {
-  height: 4px;
-}
-
-.benchmark-tooltip-bar [data-capability="intelligence"],
-.benchmark-tooltip-bar-labels [data-capability="intelligence"]::before {
-  background: var(--capability-intelligence);
-}
-
-.benchmark-tooltip-bar [data-capability="agentic"],
-.benchmark-tooltip-bar-labels [data-capability="agentic"]::before {
-  background: var(--capability-agentic);
-}
-
-.benchmark-tooltip-bar-labels {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 6px;
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: var(--mono-label);
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.benchmark-tooltip-bar-labels span::before {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 6px;
-  content: "";
-  vertical-align: 1px;
-}
-
-/* Pointing a share's segment or its legend entry lights the pair and dims the rest, as the graphs dim what is not pointed; a segment answers the pointer a few pixels above and below its thin bar. */
-.benchmark-tooltip-bar > span {
-  position: relative;
-}
-
-.benchmark-tooltip-bar > span::before {
-  position: absolute;
-  inset: -5px 0;
-  content: "";
-}
-
-:is(.benchmark-tooltip-bar, .benchmark-tooltip-bar-labels, .column-weights-legend) > * {
-  transition: opacity 160ms ease;
-}
-
-:is(.benchmark-tooltip-bar, .benchmark-tooltip-bar-labels, .column-weights-legend)
-  > [data-state="dim"] {
-  opacity: 0.22;
-}
-
-.column-weights-legend > [data-state="lit"] > :not(.column-weights-chip) {
-  color: var(--ink);
-}
-
-.benchmark-tooltip-scale {
-  margin: 0 0 8px;
-  font: 500 13px / 1.35 var(--font-sans);
-  color: var(--muted);
-}
-
-.benchmark-tooltip-leaders svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.leaders-axis {
-  stroke: var(--line-strong);
-}
-
-.leaders-field {
-  stroke: var(--ink);
-  stroke-opacity: 0.32;
-}
-
-.leaders-tick {
-  fill: var(--faint);
-  font-size: 10px;
-}
-
-.leaders-row[data-state="lit"] .leaders-track {
-  fill: var(--star);
-}
-
-.leaders-error {
-  fill: none;
-  stroke: var(--muted);
-  stroke-opacity: 0.7;
-  stroke-width: 1.25;
+.leaders-value {
+  fill: var(--ink);
+  font: 700 13px var(--font-mono);
 }
 
 .leaders-name {
-  fill: var(--muted);
-  font: var(--type-heading-weight) 12px var(--font-sans);
-}
-
-.leaders-value,
-.leaders-row:nth-child(1 of .leaders-row) .leaders-name,
-.leaders-row[data-state="lit"] .leaders-name {
   fill: var(--ink);
+  font: var(--type-heading-weight) 14px var(--font-sans);
 }
 
-.leaders-star {
-  fill: color-mix(in srgb, var(--star) 58%, var(--ink));
-  stroke: var(--star);
-  stroke-width: 0.8;
+.leaders-note {
+  fill: var(--faint);
 }
 
-.leaders-row[data-state="lit"] .leaders-error {
-  stroke: var(--star);
+.benchmark-tooltip .domain-shares-bar {
+  height: 4px;
 }
 
-.leaders-row[data-state="lit"] .leaders-star,
-.leaders-star[data-state="lit"] {
-  fill: var(--ink);
-  stroke-width: 2;
+.benchmark-tooltip-note + .domain-shares {
+  margin-top: 14px;
 }
 
-.leaders-star[data-state="dim"] {
-  opacity: 0.35;
+.benchmark-tooltip .column-weights-legend {
+  gap: 5px 12px;
+  margin: 10px 0 0;
+  font: 500 var(--type-label-size) / 1.4 var(--font-sans);
 }
 
-/* A tall graph, a score column's model graph, a score's weights map or a benchmark's leaders inset, may grow its card past the usual cap on wider screens rather than scroll. */
+.benchmark-tooltip .column-weights-legend li > :last-child {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.benchmark-tooltip-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 10px 0 0;
+  color: var(--faint);
+}
+
+/* A narrow card breaks this line between the scores, never between a score and its share. */
+.benchmark-tooltip .benchmark-tooltip-foot strong {
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.benchmark-tooltip-class {
+  margin-left: auto;
+}
+
+/* A tall graph, a score column's model graph, a score's weights map or a benchmark's lit edge, may grow its card past the usual cap on wider screens rather than scroll. */
 @media (min-width: 561px) {
   .column-tooltip.has-graph {
     max-height: min(760px, calc(100dvh - 36px));
@@ -2260,6 +2269,11 @@ html[data-model-atlas-theme="light"] .column-tooltip-graph-star {
     max-height: min(72dvh, calc(100dvh - 36px));
     pointer-events: auto;
     touch-action: pan-y;
+  }
+
+  .column-tooltip[data-card="benchmark"] {
+    --card-inset: 16px;
+    padding-top: 15px;
   }
 
   .column-tooltip-row,

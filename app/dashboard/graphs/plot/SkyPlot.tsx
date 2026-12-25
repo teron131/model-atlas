@@ -38,7 +38,7 @@ export function SkyPlot({
   horizon?: ReactNode;
   /** SVG marks at the scene's coordinates drawn beneath the stars, whose light lies over them. */
   underlay?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const { canvasRef, live } = useSkyCanvas({
     create: createSkyRenderer,

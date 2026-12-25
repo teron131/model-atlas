@@ -386,3 +386,22 @@ export function monotoneCurve(points: readonly (readonly [at: number, value: num
     );
   };
 }
+
+/** Reads `curve` backwards over a span where it only rises or only falls: the first place it reaches a value, or `to` when it never does. */
+export function inverseCurve(
+  curve: (at: number) => number,
+  { from, to }: { from: number; to: number },
+) {
+  const rises = curve(to) >= curve(from);
+  return (value: number): number => {
+    const reached = (at: number) => (rises ? curve(at) >= value : curve(at) <= value);
+    if (reached(from)) return from;
+    let [short, there] = [from, to];
+    for (let step = 0; step < 40; step += 1) {
+      const middle = (short + there) / 2;
+      if (reached(middle)) there = middle;
+      else short = middle;
+    }
+    return there;
+  };
+}

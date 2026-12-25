@@ -416,7 +416,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
           anchor={card.tooltip.anchor}
           phase={card.tooltip.phase}
           onMouseEnter={card.hold}
-          onMouseLeave={card.end}
+          onMouseLeave={card.release}
         />
       )}
     </>
@@ -628,7 +628,7 @@ function domainStandings(data: ChartData): DomainStandings[] {
   });
 }
 
-// A domain's header card: its benchmarks as a weights map in the domain's colour, frontier and baseline benchmarks in a block each, every tile's area its share of the domain's weight.
+// A domain's header card: its benchmarks as a weights map in the domain's colour, frontier benchmarks on the left and baseline ones on the right, every tile's area its share of the domain's weight.
 function domainCard(domain: DomainStandings): DashboardColumnTooltip {
   const blocks = (["frontier", "baseline"] as const).flatMap((group): ColumnWeightGroup[] => {
     const items = domain.weights
@@ -653,7 +653,13 @@ function domainCard(domain: DomainStandings): DashboardColumnTooltip {
     title: domain.name,
     body: domain.definition,
     domain: domain.key,
-    weights: { unit: "percent", caption: "Benchmarks", groups: blocks, unweighted: [] },
+    weights: {
+      unit: "percent",
+      arrangement: "columns",
+      caption: "Benchmarks",
+      groups: blocks,
+      unweighted: [],
+    },
   };
 }
 
