@@ -161,7 +161,7 @@ When the evidence supports a decision, every benchmark, candidate or selected, a
 When a decision touches portfolio policy:
 
 - Frontier benchmark results carry weight in capability scores, while baseline results stay visible and carry none, as `docs/benchmarks.md` and the scoring owners define. Aggregate indexes have their own eligibility and represented-breadth rules, read from the current catalog and `src/model-atlas/benchmarks/index-policy.ts`, so a move between frontier and baseline is never a label-only edit.
-- Coding benchmarks default to Agentic; add a substantial Intelligence allocation only when algorithmic, mathematical, scientific, or research reasoning materially determines success.
+- Allocate between Intelligence and Agentic by the Capability Fit rule in `docs/standards.md`, which says when a coding benchmark earns an Intelligence share.
 - Keep accepted source crosswalks, estimates from other benchmarks, and estimates across reasoning efforts apart, using `docs/methodology/sources.md` and `docs/methodology/imputation.md`. Crosswalks supply accepted benchmark results; estimates from other benchmarks supply discounted evidence and resource-comparison inputs; supported estimates from another effort of the same model can fill missing capability contributions without counting as observed. No estimate satisfies the observed-evidence requirements for dashboard inclusion.
 
 ## Run The Weekly Review

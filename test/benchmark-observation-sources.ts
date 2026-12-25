@@ -29,6 +29,7 @@ import {
 } from "../src/model-atlas/sources/epoch/results";
 import { processEpochWeirdMlCsv } from "../src/model-atlas/sources/epoch/weirdml";
 import { processGdpxBundle } from "../src/model-atlas/sources/gdpx";
+import { processHiggsfieldLeaderboard } from "../src/model-atlas/sources/higgsfield";
 import { processMazeBenchLeaderboard } from "../src/model-atlas/sources/mazebench";
 import {
   insertBenchmarkObservationRows,
@@ -444,6 +445,69 @@ assert.deepEqual(
   processCursorBenchPage(cursorBenchPage("Price"), "https://cursor.com/cursorbench"),
   [],
   "A changed column layout yields no rows, so the cached rows stay",
+);
+
+const higgsfieldUrl = "https://fnf-api-gw.higgsfield.ai/fnf-arena/leaderboard?category=llm";
+const higgsfieldEntry = {
+  name: "Opus 5.6",
+  provider: "anthropic",
+  rank: 2,
+  rating: 1179.28,
+  ci_low: 1146.56,
+  ci_high: 1220.72,
+  votes: 1959,
+  provisional: false,
+  hidden: false,
+  on_trial: false,
+  is_internal: false,
+};
+const higgsfieldBoard = {
+  comparable: true,
+  updated_at: "2026-12-24T18:49:27.236344Z",
+  models: [
+    higgsfieldEntry,
+    { ...higgsfieldEntry, name: "GPT-6.3 Astra", provider: "openai", rank: 3, rating: 1127.87 },
+    { ...higgsfieldEntry, name: "New Model", provisional: true },
+    { ...higgsfieldEntry, name: "Unrated Model", rating: null },
+  ],
+};
+const higgsfieldRows = processHiggsfieldLeaderboard(higgsfieldBoard, higgsfieldUrl);
+assert.deepEqual(
+  higgsfieldRows.map(({ base_model, reasoning_effort, canonical_value, observed_at }) => ({
+    base_model,
+    reasoning_effort,
+    canonical_value,
+    observed_at,
+  })),
+  [
+    {
+      base_model: "Claude Opus 5.6",
+      reasoning_effort: null,
+      canonical_value: 1179.28,
+      observed_at: "2026-12-24",
+    },
+    {
+      base_model: "GPT-6.3 Astra",
+      reasoning_effort: null,
+      canonical_value: 1127.87,
+      observed_at: "2026-12-24",
+    },
+  ],
+  "Only settled ratings are read, and a Claude tier alone gets its family name",
+);
+assert.equal(
+  findBenchmarkObservation(
+    ["Claude Opus 5.6"],
+    "max",
+    buildBenchmarkObservationLookup(higgsfieldRows),
+  )?.canonical_value,
+  1179.28,
+  "A rating without an effort stands for the model at its default effort",
+);
+assert.deepEqual(
+  processHiggsfieldLeaderboard({ ...higgsfieldBoard, comparable: false }, higgsfieldUrl),
+  [],
+  "Ratings that votes do not connect on one scale are not read",
 );
 assert.deepEqual(
   processGdpxBundle(

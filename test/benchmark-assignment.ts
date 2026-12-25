@@ -251,6 +251,7 @@ const lookups = {
   gdpXlsx: { rowsByModelName: emptyLookup() },
   gdpx: { rowsByModelName: emptyLookup() },
   handbookMd: { rowsByModelName: new Map() },
+  higgsfieldCodeToVideo: { rowsByModelName: emptyLookup() },
   intphys2: { rowsByModelName: emptyLookup() },
   mazeBench: { rowsByModelName: emptyLookup() },
   mindcube: { rowsByModelName: emptyLookup() },

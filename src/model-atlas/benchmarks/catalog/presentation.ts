@@ -317,6 +317,16 @@ export const BENCHMARK_TOOLTIPS = {
       ["Role", "policy-grounded workflow execution"],
     ],
   },
+  higgsfield_code_to_video: {
+    body: "Write code that renders motion graphics, short films, and Blender recreations of a reference scene, judged in blind human comparisons of the finished videos.",
+    rows: [
+      ["Source", "Higgsfield Arena"],
+      ["Split", "Code to Video (LLM) Overall"],
+      ["Metric", "human preference rating"],
+      ["Scoring", "observed-range normalization to 0–100"],
+      ["Role", "video production in code"],
+    ],
+  },
   hle: {
     body: "Answer 1,000 refined expert questions across mathematics, science, humanities, and other academic fields, including image questions.",
     rows: [
@@ -577,6 +587,7 @@ export const BENCHMARK_LABELS = {
   gdp_xlsx: "GDP.xlsx",
   gdpx: "GDPx",
   handbook_md: "HANDBOOK.md",
+  higgsfield_code_to_video: "Higgsfield Code to Video",
   hle: "HLE-Diamond",
   intphys2: "IntPhys 2",
   mazebench: "MazeBench",
@@ -1496,6 +1507,11 @@ export const BENCHMARK_COLUMNS = {
     key: "handbookMd",
     label: "Handbook",
     format: "percent",
+  },
+  higgsfield_code_to_video: {
+    key: "higgsfieldCodeToVideo",
+    label: "Higgsfield",
+    format: "score",
   },
   hle: {
     key: "hle",

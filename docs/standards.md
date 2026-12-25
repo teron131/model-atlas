@@ -45,11 +45,11 @@ The allocation follows what a model must do to succeed, so a benchmark is not cr
 - **Intelligence:** solving difficult problems using knowledge, perception, understanding, abstract reasoning, and judgment.
 - **Agentic:** reliably turning goals and specifications into working results through instruction following, planning, coding, tool use, verification, and recovery.
 
-Coding defaults to Agentic. Intelligence weight requires substantial algorithmic, mathematical, scientific, or research reasoning beyond routine implementation. Repository size, execution time, difficult setup, and a scientific topic alone do not meet that requirement.
+Coding defaults to Agentic. Intelligence weight requires substantial algorithmic, mathematical, scientific, or research reasoning beyond routine implementation, or substantial design judgment. Repository size, execution time, difficult setup, and a scientific topic alone do not meet that requirement.
 
 Following an ordinary prompt is not enough evidence for Agentic. Tasks must deliberately stress execution, or requirements that are interdependent, conditional, conflicting, implicit, long-horizon, or state-dependent. Running a verifier does not by itself show tool orchestration, and grading only the final output can still measure execution without grading the steps taken.
 
-Taste and design are capabilities in their own right. Building a visual or interactive artifact judged on its result shows detail, fidelity to the request, and aesthetic judgment that pass/fail checks rarely reach. Such evaluations complement verifier-graded benchmarks rather than standing in for them.
+Taste and design are capabilities in their own right. Building a visual or interactive artifact judged on its result shows detail, fidelity to the request, and aesthetic judgment that pass/fail checks rarely reach. Such evaluations complement verifier-graded benchmarks rather than standing in for them. Design draws on judgment, so the more of a coding benchmark's result it decides, the larger the benchmark's Intelligence share.
 
 Choose Intelligence/Agentic allocations from **100/0, 75/25, 50/50, 25/75, or 0/100**. This coarse scale keeps the judgment explainable. Every nonzero share needs a rationale based on the task's demands.
 

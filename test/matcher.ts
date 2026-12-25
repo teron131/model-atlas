@@ -1367,6 +1367,7 @@ function modelStatsSourceData(
     },
     gdpx: { rows: [], rowsByModelName: new Map() },
     handbookMd: { rows: [], rowsByModelName: new Map() },
+    higgsfieldCodeToVideo: { rows: [], rowsByModelName: new Map() },
     intphys2: { rows: [], rowsByModelName: new Map() },
     mazeBench: { rows: [], rowsByModelName: new Map() },
     mindcube: { rows: [], rowsByModelName: new Map() },

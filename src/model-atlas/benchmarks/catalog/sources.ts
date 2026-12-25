@@ -286,6 +286,16 @@ export const BENCHMARK_STANDARD_SOURCES = {
     sourceDataKey: "handbookMd",
     sourceRowsKey: "handbookMdRows",
   },
+  higgsfield_code_to_video: {
+    group: "standalone",
+    id: "higgsfield",
+    loader: {
+      kind: "higgsfield",
+      sourceUrl: "https://fnf-api-gw.higgsfield.ai/fnf-arena/leaderboard?category=llm",
+    },
+    sourceDataKey: "higgsfieldCodeToVideo",
+    sourceRowsKey: "higgsfieldCodeToVideoRows",
+  },
   intphys2: {
     group: "standalone",
     id: "cais",

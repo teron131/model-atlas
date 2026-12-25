@@ -25,6 +25,7 @@ import {
   getEpochExternalBenchmarkStats,
 } from "../epoch/results";
 import { getGdpxStats } from "../gdpx";
+import { getHiggsfieldStats } from "../higgsfield";
 import { getMazeBenchStats } from "../mazebench";
 import { sourceRowKey } from "../snapshots/policy";
 import { fetchRowsOrNone, harnessDistinguishesRuns } from "../snapshots/row-snapshot";
@@ -141,6 +142,12 @@ function loaderSource(binding: BenchmarkObservationBinding): ObservationSource {
       };
     case "gdpx":
       return { fetchRows: () => getGdpxStats(loader.sourceUrl) };
+    case "higgsfield":
+      return {
+        fetchRows: () => getHiggsfieldStats(loader.sourceUrl),
+        // Every refresh refits all ratings together, so a stored one from an earlier fit is on another scale.
+        replaceRowsOnRefresh: true,
+      };
     case "mazebench":
       return { fetchRows: () => getMazeBenchStats(loader.sourceUrl) };
     case "surge": {

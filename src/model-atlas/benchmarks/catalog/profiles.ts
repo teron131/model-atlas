@@ -482,6 +482,18 @@ export const BENCHMARK_PROFILES: Record<TaskBenchmarkKey, BenchmarkProfile> = {
       "https://surgehq.ai/blog/handbook-md-draft",
     ],
   },
+  higgsfield_code_to_video: {
+    given:
+      "a text prompt for one video, e.g. a 20-second launch film for an invented product with a continuous camera move, rendered in two looks from the same timeline and music; the Blender tasks ask for a reference scene to be recreated, in a form not published.",
+    produces: "code that renders the video, such as a JavaScript animation or a Blender script.",
+    taskMix:
+      "65 prompts: short films 49%, motion graphics 28%, and Blender recreations of a reference scene 23%.",
+    environment:
+      "an LLM agent plans and writes the code, which is rendered under the same conditions for every model; median generation times are about 5 and 7 hours for the two models whose time is published; tools, reasoning efforts and limits not published.",
+    gradedBy:
+      "blind pairwise human votes between two models' videos for the same prompt, aggregated into ratings with intervals; votes are also collected on prompt following, correct rendering, visual design, motion and timing, and content accuracy.",
+    sources: ["https://higgsfield.ai/arena?board=llm"],
+  },
   hle: {
     given:
       "a closed-ended academic question in text, with an image for 272 of the 1,000 questions; the official HLE system prompt.",

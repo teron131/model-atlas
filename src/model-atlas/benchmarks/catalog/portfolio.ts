@@ -59,7 +59,7 @@ export const BENCHMARK_SCORING_WEIGHTS = {
   },
   arena_webdev: {
     group: "frontier",
-    dimensionLoadings: { intelligence: 0, agentic: 1 },
+    dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
   },
   automation_bench: {
     group: "frontier",
@@ -88,7 +88,7 @@ export const BENCHMARK_SCORING_WEIGHTS = {
   },
   code2video_aa: {
     group: "baseline",
-    dimensionLoadings: { intelligence: 0, agentic: 1 },
+    dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
   },
   code_migration: {
     group: "frontier",
@@ -162,6 +162,10 @@ export const BENCHMARK_SCORING_WEIGHTS = {
   handbook_md: {
     group: "frontier",
     dimensionLoadings: { intelligence: 0.25, agentic: 0.75 },
+  },
+  higgsfield_code_to_video: {
+    group: "frontier",
+    dimensionLoadings: { intelligence: 0.5, agentic: 0.5 },
   },
   hle: {
     group: "frontier",

@@ -37,6 +37,7 @@ export const BENCHMARK_DOMAIN_SHARES = {
   gdp_xlsx: { documents: 64, tool_use: 24, finance: 12 },
   gdpx: { coding: 26, tool_use: 24, finance: 15, science: 14, legal: 11, documents: 10 },
   handbook_md: { tool_use: 100 },
+  higgsfield_code_to_video: { design: 50, coding: 50 },
   hle: { knowledge: 36, math: 25, science: 22, vision: 17 },
   intphys2: { vision: 62, science: 38 },
   mazebench: { games: 51, puzzles: 33, vision: 16 },

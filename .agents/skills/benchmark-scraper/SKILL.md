@@ -89,9 +89,8 @@ After the scraper works:
 - Show the fetched row shape and representative parsed output.
 - Apply settled scoring decisions directly; discuss only unresolved choices that would change Model Atlas scores.
 - Keep parsing truth separate from scoring policy.
-- Apply the accepted classification (`frontier` or `baseline`) and Intelligence/Agentic allocation. The two shares must sum to 100%. Follow `docs/benchmarks.md`: frontier benchmark results carry weight in capability scores, while baseline results stay visible and carry none; aggregate indexes follow their own eligibility and represented-breadth rules.
+- Apply the accepted classification (`frontier` or `baseline`) and Intelligence/Agentic allocation. The two shares must sum to 100%, and the Capability Fit rule in `docs/standards.md` says when a coding benchmark earns an Intelligence share. Follow `docs/benchmarks.md`: frontier benchmark results carry weight in capability scores, while baseline results stay visible and carry none; aggregate indexes follow their own eligibility and represented-breadth rules.
 - Read aggregate-index represented-breadth rules from the current catalog and `src/model-atlas/benchmarks/index-policy.ts`.
-- Default coding benchmarks primarily to Agentic. Add a substantial Intelligence allocation only when algorithmic, mathematical, scientific, or research reasoning materially determines success.
 - Check effort sensitivity before scoring. If the same model regresses at higher reasoning effort, explain whether this looks like real overthinking, timeout pressure, brittle formatting, harness mismatch, or another benchmark artifact.
 - Explain a benchmark's impact through whether it is frontier or baseline and through its allocation.
 - Decide whether any non-quality data contributes to speed, value, bonus-only display, or raw display only.
