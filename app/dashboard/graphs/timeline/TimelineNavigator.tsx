@@ -116,7 +116,7 @@ export function TimelineNavigator({
             key={point.id}
             d={`M${overviewX(point).toFixed(1)},${overviewY(point).toFixed(1)}h0`}
             stroke={providerChartColor(point.provider)}
-            strokeWidth="4"
+            strokeWidth="2.5"
             strokeLinecap="round"
             vectorEffect="non-scaling-stroke"
             opacity={(0.35 + (point.coverage ?? 0) * 0.65) * 0.75}

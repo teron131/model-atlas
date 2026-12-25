@@ -1,12 +1,17 @@
 /**
  * Paints the planet each dashboard section stands on: its data draws the lit edge, the sky rises on one side of that edge, and the planet's dark body carries the text on the other.
  * The distance to the edge is measured once per shape into a float texture, because walking every stretch of the edge for every pixel of a full window costs more than the light itself. Each frame then only lights that measurement.
+ * A change of view blends the measurement of the last edge into the new one's, which bends one edge into the other without measuring any between them.
  * The sky's faint stars come from `starCatalogue`, which scatters and grades them as a photographed sky does; the measurement decides which of them show.
  */
 
 import { clamp01, smoothstep } from "../../../../src/model-atlas/math-utils";
 import {
+  changesView,
+  createTravel,
+  easeShare,
   fitCanvas,
+  FOCUS_EASE,
   GRAIN_GLSL,
   hashUnit,
   HORIZON_LIGHT_GLSL,
@@ -38,6 +43,8 @@ export type HorizonScene = {
   contained: boolean;
   /** Where the chart's own dots stand free in the open sky, which its faint stars leave clear so none is read as one of them. */
   clearing: PlotBounds | null;
+  /** Names what the edge measures. When it changes, the edge bends into its new shape; any other change is immediate, as is every one for `null`. */
+  view: string | null;
   /** Scatters this sky's faint stars, from 0 to 1, so no two sections repeat a pattern. */
   seed: number;
   /** Draws one pixel per CSS pixel while the edge changes shape on every frame, since each change measures the whole canvas again. */
@@ -47,11 +54,8 @@ export type HorizonScene = {
 // Room for the leaderboard's longest edge and its closing outline; a longer line loses its far end.
 const MAX_LINE = 160;
 const MUTED_LIGHT = 0.4;
-// The first sunrise takes this many seconds, and a new leader draws the light along the edge with this time constant.
-const SUNRISE_SECONDS = 2.6;
+// A new leader draws the light along the edge with this time constant, in seconds.
 const LEADER_EASE = 0.35;
-// A frame after a pause advances the sunrise by no more than this.
-const MAX_STEP = 0.05;
 // The corners of a clearing that lies nowhere: every pixel is far beyond them.
 const FAR_OUT = 1e5;
 // A section's sky covers the whole window, so on large or dense screens it gives up pixels, which its soft light does not show, before it gives up frames.
@@ -110,16 +114,36 @@ void main() {
 // What the edge's light and the stars above it both read from the measurement.
 const SCENE_GLSL = /* glsl */ `
 uniform sampler2D measured;
+uniform sampler2D former;
+uniform float travel;
+uniform float dawn;
 uniform float time;
 uniform float strength;
 uniform float reach;
 uniform float blend;
 uniform vec3 upright;
 ${GRAIN_GLSL}
+// The measurement at a point of the canvas, each side of which runs from 0 to 1, on its way from the last view's edge to this one's. Between them the smooth distance matches neither, so the plain one stands in.
+vec3 measureAt(vec2 at) {
+  vec3 here = texture2D(measured, at).xyz;
+  if (travel >= 1.0) return here;
+  vec3 between = mix(texture2D(former, at).xyz, here, travel);
+  between.z = mix(between.z, abs(between.x), smoothstep(0.0, 0.15, travel) * (1.0 - smoothstep(0.85, 1.0, travel)));
+  return between;
+}
+
 // Fades in over the canvas's top, where the section above still shows, and out over its foot unless a planet lies there; a contained plot keeps its own hard edges.
 float inset(float y, float height, float over) {
   float foot = 1.0 - smoothstep(height - 150.0, height, y) * upright.x;
   return mix(1.0, smoothstep(0.0, over, y) * foot, blend);
+}
+`;
+
+// The edge as a flight has it now, measured, for the next flight to leave from.
+const PAUSE = /* glsl */ `
+${SCENE_GLSL}
+void main() {
+  gl_FragColor = vec4(measureAt(gl_FragCoord.xy / resolution), 1.0);
 }
 `;
 
@@ -131,7 +155,10 @@ ${HORIZON_LIGHT_GLSL}
 void main() {
   vec2 size = resolution / pixelRatio;
   vec2 p = vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y) / pixelRatio;
-  vec3 measure = texture2D(measured, gl_FragCoord.xy / resolution).xyz;
+  // At dawn the edge kindles first, then its light climbs the sky.
+  float kindled = mix(0.25, 1.0, smoothstep(0.0, 0.3, dawn));
+  float risen = mix(0.14, 1.0, smoothstep(0.08, 0.8, dawn));
+  vec3 measure = measureAt(gl_FragCoord.xy / resolution);
   float toRim = abs(measure.x);
   float side = measure.x < 0.0 ? -1.0 : 1.0;
   float level = measure.y;
@@ -147,7 +174,7 @@ void main() {
   light = mix(vec3(dot(light, vec3(0.2126, 0.7152, 0.0722))), light, 0.9);
   float lit = level * strength;
   float far = toRim / reach;
-  vec3 colour = light * exp(-far / 122.0) * 0.5 * lit * (veil / 0.84) + mix(SKY_DEEP * 1.4, SKY_NEAR * 0.88, exp(-far / 240.0)) * sky;
+  vec3 colour = light * exp(-far / (122.0 * mix(0.45, 1.0, risen))) * 0.5 * lit * risen * (veil / 0.84) + mix(SKY_DEEP * 1.4, SKY_NEAR * 0.88, exp(-far / 240.0)) * sky;
   colour = colour * (1.0 - body) * open + PLANET_BODY * body * ground;
 
   // Light gathers in some stretches of the edge and thins in others, and gathers most around the leader.
@@ -170,10 +197,10 @@ void main() {
   // Most of the glow is even: the hair-fine strands and the broader threads only ripple it, since a brighter thread reads as a line of its own.
   float ripple = 0.29 + strand * strand * 0.36 + thread * thread * thread * 0.35;
   vec3 shed = warm * ripple
-    * (1.1 * exp(-soft / mix(7.0, 20.0, power)) + 0.14 * exp(-soft / 48.0)) * power * air;
+    * (1.1 * exp(-soft / mix(7.0, 20.0, power)) + 0.14 * exp(-soft / 48.0)) * power * air * risen;
   float core = 1.0 - smoothstep(0.2, 1.05, toRim);
-  shed += mix(warm, vec3(1.0), 0.74) * core * (0.5 + 0.62 * power);
-  shed += warm * exp(-toRim / 2.6) * 0.32 * power * air;
+  shed += mix(warm, vec3(1.0), 0.74) * core * (0.5 + 0.62 * power) * kindled;
+  shed += warm * exp(-toRim / 2.6) * 0.32 * power * air * kindled;
   // Bright light rolls off towards white instead of staying a pure colour.
   colour += (1.0 - exp(-1.35 * shed)) * lit * open;
   gl_FragColor = vec4(colour + dither(gl_FragCoord.xy), mix(sky, ground, body));
@@ -208,7 +235,7 @@ void main() {
   vec2 size = resolution / pixelRatio;
   vec2 p = place.xy;
   vec2 across = vec2(p.x, size.y - p.y) / size;
-  vec3 measure = texture2D(measured, across).xyz;
+  vec3 measure = measureAt(across);
   float toRim = abs(measure.x);
   float body = step(measure.x, 0.0);
   // Star clouds and the gaps between them, a few hundred pixels wide and ragged at the edges.
@@ -222,6 +249,9 @@ void main() {
   float flux = min(nature.x, mix(0.16, 1.0, kept)) * shown;
   // The glow along the edge would drown them, so they shine out of it as the hero's do.
   flux *= 1.0 + 0.7 * exp(-toRim / reach / 40.0) * measure.y;
+  // At dawn they come out one by one.
+  float lit = nature.z * 0.7;
+  flux *= mix(0.3, 1.0, smoothstep(lit, lit + 0.3, dawn));
   flux *= twinkle(nature.z) * inset(p.y, size.y, 120.0) * mix(1.0, strength, 0.5);
   vFlux = flux;
   vTint = starColour(nature.y);
@@ -292,7 +322,7 @@ function randomSequence(start: number): () => number {
 
 /**
  * Compile the horizon for `canvas`, or return null where the browser lacks WebGL 2 or float render targets, which leaves a chart its SVG horizon.
- * `setScene` sizes the canvas and measures the edge; `draw` lights one frame, advancing the sunrise by `elapsed` seconds, where Infinity settles it at once.
+ * `setScene` sizes the canvas and measures the edge; `draw` lights one frame, `dawn` of the way to full light, and moves the leader's light, the edge's dimming, and any change of view on by `elapsed` seconds, where Infinity settles them at once.
  */
 export function createHorizonRenderer(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext("webgl2", {
@@ -311,25 +341,35 @@ export function createHorizonRenderer(canvas: HTMLCanvasElement) {
   const quad = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, quad);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  const texture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  for (const [name, value] of [
-    [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
-    [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
-    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-    [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-  ] as const)
-    gl.texParameteri(gl.TEXTURE_2D, name, value);
+  const createMeasurement = () => {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    for (const [name, value] of [
+      [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
+      [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ] as const)
+      gl.texParameteri(gl.TEXTURE_2D, name, value);
+    return { texture, size: "" };
+  };
+  // The edge on show and, while a change of view runs, the one it came from.
+  let measured = createMeasurement();
+  let former = createMeasurement();
+  let spare = createMeasurement();
+  const travel = createTravel();
+  // Compiled by the first change of view that interrupts another.
+  let pause: SkyProgram | null = null;
   const target = gl.createFramebuffer();
   const catalogue = gl.createBuffer();
   let catalogued = { seed: -1, columns: 0, rows: 0 };
-  let measuredSize = "";
   let scene: HorizonScene | null = null;
   let ratio = 1;
-  // How far the sunrise has risen, and where along the rim, as a share of its length, its light stands.
-  let risen = 0;
+  // Where along the rim, as a share of its length, the leader's light stands.
   let held: number | null = null;
   let leaderAt = 0;
+  // The edge's light, which a chart's focus dims.
+  let strength: number | null = null;
 
   const frame = (program: SkyProgram) => {
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -343,8 +383,49 @@ export function createHorizonRenderer(canvas: HTMLCanvasElement) {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
 
+  /** Point the framebuffer at a measurement, which takes the canvas's size. */
+  const measureInto = (measurement: typeof measured) => {
+    const { width, height } = canvas;
+    const size = `${width}x${height}`;
+    gl.bindTexture(gl.TEXTURE_2D, measurement.texture);
+    if (measurement.size !== size) {
+      measurement.size = size;
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target);
+    gl.framebufferTexture2D(
+      gl.FRAMEBUFFER,
+      gl.COLOR_ATTACHMENT0,
+      gl.TEXTURE_2D,
+      measurement.texture,
+      0,
+    );
+  };
+  const readFlight = (program: SkyProgram) => {
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, travel.share() < 1 ? former.texture : measured.texture);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, measured.texture);
+    gl.uniform1i(program.uniform("measured"), 0);
+    gl.uniform1i(program.uniform("former"), 1);
+    gl.uniform1f(program.uniform("travel"), travel.share());
+  };
+  /** Make the edge as drawn the one the coming flight leaves, wherever the last flight has brought it. */
+  const depart = () => {
+    if (travel.share() < 1) {
+      pause ??= linkProgram(gl, { header: HEADER, vertex: QUAD, fragment: PAUSE });
+      measureInto(spare);
+      gl.useProgram(pause.program);
+      readFlight(pause);
+      fill(pause);
+      [former, spare] = [spare, former];
+    } else [measured, former] = [former, measured];
+    travel.start();
+  };
+
   return {
     setScene(next: HorizonScene, pixelRatio: number) {
+      const travels = changesView(scene, next);
       scene = next;
       const { area, rim, close } = next;
       const size = { width: area.right - area.left, height: area.bottom - area.top };
@@ -353,12 +434,7 @@ export function createHorizonRenderer(canvas: HTMLCanvasElement) {
         Math.sqrt(MAX_PIXELS / (size.width * size.height)),
       );
       fitCanvas(canvas, size, ratio);
-      const { width, height } = canvas;
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      if (measuredSize !== `${width}x${height}`) {
-        measuredSize = `${width}x${height}`;
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, width, height, 0, gl.RGBA, gl.HALF_FLOAT, null);
-      }
+      if (travels && measured.size === `${canvas.width}x${canvas.height}`) depart();
       const start = rim[0]!;
       const line = [
         ...rim,
@@ -369,8 +445,7 @@ export function createHorizonRenderer(canvas: HTMLCanvasElement) {
       line.forEach(({ x, y, level }, index) =>
         points.set([x - area.left, y - area.top, level], index * 3),
       );
-      gl.bindFramebuffer(gl.FRAMEBUFFER, target);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      measureInto(measured);
       gl.useProgram(measure.program);
       gl.uniform3fv(measure.uniform("line"), points);
       gl.uniform1i(measure.uniform("rimCount"), rim.length);
@@ -390,24 +465,23 @@ export function createHorizonRenderer(canvas: HTMLCanvasElement) {
       }
       if (next.leader != null) leaderAt = nearestShare(rim, next.leader);
     },
-    draw(time: number, elapsed: number): boolean {
+    draw(time: number, elapsed: number, dawn: number): boolean {
       if (scene == null) return false;
       const { area, rim, upright, contained, muted, leader, clearing } = scene;
-      const settled = elapsed === Infinity;
-      const step = Math.min(elapsed, MAX_STEP);
-      risen = settled ? 1 : Math.min(1, risen + step / SUNRISE_SECONDS);
-      held =
-        held == null || settled
-          ? leaderAt
-          : held + (leaderAt - held) * (1 - Math.exp(-step / LEADER_EASE));
+      const travelling = travel.advance(elapsed);
+      held ??= leaderAt;
+      held += (leaderAt - held) * easeShare(elapsed, LEADER_EASE);
+      const lit = muted ? MUTED_LIGHT : 1;
+      strength ??= lit;
+      strength += (lit - strength) * easeShare(elapsed, FOCUS_EASE);
+      if (Math.abs(lit - strength) < 0.005) strength = lit;
       const sun = pointAt(rim, held);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, texture);
       for (const program of [light, star]) {
         gl.useProgram(program.program);
-        gl.uniform1i(program.uniform("measured"), 0);
+        readFlight(program);
+        gl.uniform1f(program.uniform("dawn"), dawn);
         gl.uniform1f(program.uniform("time"), time);
-        gl.uniform1f(program.uniform("strength"), muted ? MUTED_LIGHT : 1);
+        gl.uniform1f(program.uniform("strength"), strength);
         gl.uniform1f(
           program.uniform("reach"),
           contained ? Math.min(1, (area.bottom - area.top) / REFERENCE_PLOT_HEIGHT) : 1,
@@ -427,7 +501,7 @@ export function createHorizonRenderer(canvas: HTMLCanvasElement) {
         light.uniform("sun"),
         sun.x - area.left,
         sun.y - area.top,
-        leader == null ? 0 : smoothstep(risen),
+        leader == null ? 0 : smoothstep(dawn),
       );
       fill(light);
 
@@ -447,14 +521,14 @@ export function createHorizonRenderer(canvas: HTMLCanvasElement) {
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.drawArrays(gl.POINTS, 0, catalogued.columns * catalogued.rows * STARS_PER_TILE);
       gl.disable(gl.BLEND);
-      return risen < 1 || Math.abs(leaderAt - held) > 0.0005;
+      return travelling || strength !== lit || Math.abs(leaderAt - held) > 0.0005;
     },
     dispose() {
       gl.deleteBuffer(quad);
       gl.deleteBuffer(catalogue);
-      gl.deleteTexture(texture);
+      for (const { texture } of [measured, former, spare]) gl.deleteTexture(texture);
       gl.deleteFramebuffer(target);
-      for (const { program } of [measure, light, star]) gl.deleteProgram(program);
+      for (const linked of [measure, light, star, pause]) gl.deleteProgram(linked?.program ?? null);
     },
   };
 }

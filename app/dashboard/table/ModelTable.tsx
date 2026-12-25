@@ -29,7 +29,7 @@ import { LeaderboardEdge } from "./LeaderboardEdge";
 import { EmptyStateRow, type KeptForComparison, ModelRow } from "./Rows";
 import { type SortState } from "./sort";
 import { TableScrollRail } from "./TableScrollRail";
-import { useDetailedRowRange, useTableViewport } from "./viewport";
+import { useDetailedRowRange, useRowGlide, useTableViewport } from "./viewport";
 
 const TABLE_SCROLL_REGION_ID = "model-table-scroll-region";
 
@@ -72,6 +72,11 @@ export const ModelTable = memo(function ModelTable({
   const [pinnedEffort] = useUrlState("compare-effort");
   const sheet = { sheetModel, sheetEffort, pinnedModel, pinnedEffort };
   const ruledColumnKeySet = useMemo(() => tableColumnRuleKeys(columnKeys), [columnKeys]);
+  const viewport = useTableViewport({
+    columnKeys,
+    rows: visibleRows,
+    onTooltipEnd,
+  });
   const {
     tableScrollRef,
     headerScrollRef,
@@ -82,11 +87,7 @@ export const ModelTable = memo(function ModelTable({
     pinnedColumnsEnabled: pinByWidth,
     handleScroll,
     scrollTableTo,
-  } = useTableViewport({
-    columnKeys,
-    rows: visibleRows,
-    onTooltipEnd,
-  });
+  } = viewport;
   const pinnedColumnsEnabled = compact || pinByWidth;
   const runs = useMemo(() => tableColumnRuns(columnKeys), [columnKeys]);
   // A mouse pans the columns from any cell or header, as the rail does from its track.
@@ -101,6 +102,7 @@ export const ModelTable = memo(function ModelTable({
   const isStickyHeaderReady = columnWidths.length === columnKeys.length;
   const detailedRows = useDetailedRowRange(tableScrollRef, rowHeight);
   const rowKeys = useMemo(() => stableModelRowKeys(visibleRows), [visibleRows]);
+  useRowGlide(viewport, rowKeys, rowsSort);
   const stickyHeaderWidth = columnWidths.reduce((sum, width) => sum + width, 0);
   const stickyHeaderWidthStyle = `${stickyHeaderWidth}px`;
   const stickyHeaderTableStyle =

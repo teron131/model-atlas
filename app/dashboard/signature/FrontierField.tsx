@@ -19,7 +19,7 @@ import {
 
 import styles from "./signature.module.css";
 
-const INTRO_DURATION = 3600;
+const INTRO_SECONDS = 3.6;
 // Let wheel steps settle over a few frames without dragging the sky behind a jump to another region.
 const CAMERA_EASE = 0.065;
 // Half the space a named star's rays occupy on screen, and the gap between those rays and its name.
@@ -40,6 +40,11 @@ const STAR_REACH = 16;
 const EXPLORE_UNTIL = 0.35;
 // Ambient twinkle is slow, while scrolling, the opening, and settling transitions render at full rate.
 const TWINKLE_INTERVAL = 1000 / 24;
+// The page behind the first draw has finished building once this many frames in a row arrive this close together, in milliseconds.
+const STEADY_FRAMES = 4;
+const STEADY_GAP = 34;
+// A region still waiting for its data, or a device that cannot keep that pace, holds the opening back no longer than this. A frame counts for `STEADY_GAP` at most, so the building itself never uses the time up.
+const LONGEST_HOLD = 1500;
 // Dashboard controls own the pointer even where the sky shows through them.
 const SKY_COVER =
   '.dashboard-research-section, [role="dialog"], [popover], .dashboard-header, nav, ol, button';
@@ -52,6 +57,8 @@ type Box = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
  * Stars and motes near the pointer lean toward it. Pointing near a star identifies its model, clicking it reports its key through `onSelectStar`, and `focusKey` lets the register light a role's star.
  * `horizon` is where the hero places its horizon, in CSS pixels from the top of the viewport at rest.
  * Reduced motion keeps the hero composition still: no camera travel, pointer pull, or twinkle.
+ *
+ * `data-sky` tells the style sheet how far the first frame has come: `drawn` once it stands on the canvas behind a page that is still being built, and `webgl` when the opening starts, or `static` where the CSS sky stands in.
  */
 export function FrontierField({
   stars,
@@ -77,7 +84,7 @@ export function FrontierField({
   const skyRef = useRef<ReturnType<typeof createSky> | null>(null);
   const invalidateRef = useRef<(() => void) | null>(null);
   const labelElements = useRef(new Map<string, HTMLSpanElement>());
-  const [mode, setMode] = useState<"loading" | "webgl" | "static">("loading");
+  const [mode, setMode] = useState<"loading" | "drawn" | "webgl" | "static">("loading");
   const labels = useMemo(
     () => stars?.flatMap((star) => (star.label == null ? [] : [star.label])) ?? [],
     [stars],
@@ -140,13 +147,15 @@ export function FrontierField({
       pointer: null,
     };
     let cameraScroll = 0;
-    let introStart: number | null = null;
     let lastRender = 0;
     let animating = false;
     let frame = 0;
     let dirty = true;
     let lost = false;
     let compiled = false;
+    let opened = false;
+    // The frame request of a drawn hero that waits for the page behind it.
+    let hold = 0;
     let sizeChanged = false;
     // The mouse wherever it is on the page; frames pass it to the sky as `pointer` only while it is over open sky.
     let mouse: { x: number; y: number } | null = null;
@@ -172,18 +181,17 @@ export function FrontierField({
         renderer.setSize(frameState.width, frameState.height, false);
         sizeChanged = false;
       }
-      if (introStart == null) {
-        introStart = now;
-        restartSkyClock(now);
-      }
-      frameState.time = ambient() ? readSkyClock(now) : 0;
+      if (!opened) restartSkyClock(now);
+      const clock = readSkyClock(now);
+      frameState.time = ambient() ? clock : 0;
       const firstFrame = lastRender === 0;
       frameState.elapsed = motion.matches || firstFrame ? Infinity : (now - lastRender) / 1000;
       lastRender = now;
       const bounds = hero.getBoundingClientRect();
       const scroll = Math.max(0, window.scrollY);
       heroEnd = Math.max(1, (bounds.bottom + scroll) * 0.85);
-      frameState.intro = motion.matches ? 1 : clamp01((now - introStart) / INTRO_DURATION);
+      // The sky clock takes a late frame as a short step, so a stall delays the stars it would otherwise light all at once.
+      frameState.intro = motion.matches ? 1 : clamp01(clock / INTRO_SECONDS);
       const target = motion.matches ? 0 : Math.min(scroll, heroEnd);
       const gap = target - cameraScroll;
       cameraScroll =
@@ -206,7 +214,7 @@ export function FrontierField({
       exploreStars(pointer);
       renderer.render(scene, camera);
       // The dashboard can reveal this frame only after the draw, including after a graphics reset.
-      if (firstFrame) setMode("webgl");
+      if (firstFrame && opened) setMode("webgl");
       const unsettled = frameState.intro < 1 || cameraScroll !== target || sky.settling();
       resting = progress === 1 && !unsettled;
       return unsettled;
@@ -289,9 +297,39 @@ export function FrontierField({
       }
     };
 
+    /** Draw the first frame, then open on it once the charts below have been built, which would freeze the opening halfway. */
+    const prepare = (now: number) => {
+      render(now);
+      setMode("drawn");
+      const page = hero.closest("main")!;
+      let last = now;
+      let steady = 0;
+      let held = 0;
+      const wait = (at: number) => {
+        steady = at - last <= STEADY_GAP ? steady + 1 : 0;
+        held += Math.min(at - last, STEADY_GAP);
+        last = at;
+        const built = steady >= STEADY_FRAMES && page.querySelector('[aria-busy="true"]') == null;
+        if (!built && held < LONGEST_HOLD) {
+          hold = requestAnimationFrame(wait);
+          return;
+        }
+        hold = 0;
+        render(at);
+        opened = true;
+        setMode("webgl");
+        invalidate();
+      };
+      hold = requestAnimationFrame(wait);
+    };
+
     const loop = (now: number) => {
       frame = 0;
-      if (document.hidden || lost) return;
+      if (document.hidden || lost || hold !== 0) return;
+      if (!opened) {
+        prepare(now);
+        return;
+      }
       const moving = ambient() && !resting;
       if (dirty || animating || (moving && now - lastRender >= TWINKLE_INTERVAL)) {
         dirty = false;
@@ -352,6 +390,10 @@ export function FrontierField({
       event.preventDefault();
       lost = true;
       lastRender = 0;
+      cancelAnimationFrame(hold);
+      hold = 0;
+      // The CSS sky opens the page itself.
+      opened = true;
       onInspect(null);
       hero.style.cursor = "";
       cancelAnimationFrame(frame);
@@ -392,6 +434,7 @@ export function FrontierField({
       });
     return () => {
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(hold);
       observer.disconnect();
       window.removeEventListener("scroll", scrolled);
       window.removeEventListener("pointermove", track);

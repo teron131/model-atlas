@@ -142,6 +142,7 @@ export function FrontierInset({
         glow: 1,
       })),
     ],
+    view: null,
     flare: null,
     found: [],
     compact: plot.compact,

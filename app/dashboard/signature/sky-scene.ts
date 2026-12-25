@@ -4,7 +4,8 @@ import * as THREE from "three";
 
 import { clamp01, smoothstep } from "../../../src/model-atlas/math-utils";
 import {
-  FLARE_EASE,
+  easeShare,
+  FOCUS_EASE,
   FRONTIER_SPRITE,
   GRAIN_GLSL,
   hashUnit,
@@ -574,7 +575,7 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     },
     /** Each star retracts its own rays as the next opens, even on a direct move between names. */
     setFocus(index: number | null, elapsed: number) {
-      const amount = 1 - Math.exp(-elapsed / FLARE_EASE);
+      const amount = easeShare(elapsed, FOCUS_EASE);
       for (let i = 0; i < focus.count; i++) {
         const target = i === index ? 1 : 0;
         const current = focus.getX(i);
@@ -626,7 +627,7 @@ export function createSky(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
       camera.position.z = CAMERA_DISTANCE - scope * 5;
       camera.rotation.x = scope * 0.16;
       camera.updateMatrixWorld();
-      const settle = (ease: number) => 1 - Math.exp(-frame.elapsed / ease);
+      const settle = (ease: number) => easeShare(frame.elapsed, ease);
       const { pointer } = frame;
       // Motes follow a smoothed pointer, starting where it enters, and their lean fades out where it leaves.
       if (pointer != null) {

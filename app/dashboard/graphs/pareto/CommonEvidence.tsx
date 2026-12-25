@@ -61,6 +61,8 @@ export function CommonEvidence({
   });
   const [hoveredColumn, setHoveredColumn] = useState<string | null>(null);
   const [pickedKeys, setPickedKeys] = useState<readonly string[]>([]);
+  // The field holds a third of the page's elements, so it is built only once a reader asks for it.
+  const [opened, setOpened] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLTableSectionElement>(null);
   const hasRows = comparison.groups.length > 0;
@@ -74,7 +76,7 @@ export function CommonEvidence({
     );
     observer.observe(head);
     return () => observer.disconnect();
-  }, [hasRows]);
+  }, [hasRows, opened]);
   const hasPicks = pickedKeys.length > 0;
   // Picked benchmarks hold until each is toggled off or a click lands anywhere but a header button, so sorting keeps them while the header's blank space clears them.
   useEffect(() => {
@@ -167,153 +169,167 @@ export function CommonEvidence({
         : null,
     );
   return (
-    <details className={styles.commonEvidence} aria-label="Common evidence" data-capture-exclude>
+    <details
+      className={styles.commonEvidence}
+      aria-label="Common evidence"
+      data-capture-exclude
+      onToggle={(event) => {
+        if (event.currentTarget.open) setOpened(true);
+      }}
+    >
       <summary className={styles.chartFooterCaption}>
         <span>Common evidence</span>
         <span>{comparison.rows.length} variants</span>
         {showIndex ? <span>Index {indexShareLabel}</span> : null}
         <span>Details</span>
       </summary>
-      <div className={styles.note}>
-        {ranked.length > 0 && coreSentence != null ? (
-          <p className={styles.evidenceCore}>{coreSentence}</p>
-        ) : null}
-        <p>
-          {publishedPerformance
-            ? `Each model's variants share ${resourceLabel} evidence; Y keeps the published score.`
-            : isScoreAxis(axisKey)
-              ? `Each model's variants share performance evidence; X keeps the published ${frontierBenchmarkAxisConfig[axisKey].label}.`
-              : `Each model's variants share quality and ${resourceLabel} evidence, with the same weights on both axes.`}
-        </p>
-        {showIndex ? (
-          <p>{`Index is the weight an index carries for the benchmarks it summarizes that a model lacks here; a model measured on all of them directly has none, since counting the index as well would count them twice.`}</p>
-        ) : null}
-        {comparison.excludedVariantCount > 0 ? (
-          <p>{`${comparison.excludedVariantCount} variants lack selected index results. Deselect indexes to compare tasks.`}</p>
-        ) : null}
-        {ranked.length > 0 ? (
-          <>
-            <p className={styles.evidenceLegend}>
-              <span>
-                <i data-common aria-hidden="true" />
-                Measured on every variant
-              </span>
-              <span>
-                <i aria-hidden="true" />
-                Not on every variant
-              </span>
-              <span className={styles.evidenceFilter} aria-live="polite">
-                {picked.length === 0
-                  ? null
-                  : `${shownCount} of ${ranked.length} models share ${new Intl.ListFormat("en").format(picked.map(label))}`}
-              </span>
-            </p>
-            <div
-              ref={wrapRef}
-              className={styles.evidenceTableWrap}
-              role="region"
-              aria-label="Evidence by model"
-              tabIndex={0}
-            >
-              <table
-                className={`${styles.evidenceTable} ${styles.evidenceField}`}
-                style={{ "--rank-digits": String(ranked.length).length } as CSSProperties}
-                onPointerOver={trackColumn}
-                onPointerLeave={() => setHoveredColumn(null)}
+      {opened && (
+        <div className={styles.note}>
+          {ranked.length > 0 && coreSentence != null ? (
+            <p className={styles.evidenceCore}>{coreSentence}</p>
+          ) : null}
+          <p>
+            {publishedPerformance
+              ? `Each model's variants share ${resourceLabel} evidence; Y keeps the published score.`
+              : isScoreAxis(axisKey)
+                ? `Each model's variants share performance evidence; X keeps the published ${frontierBenchmarkAxisConfig[axisKey].label}.`
+                : `Each model's variants share quality and ${resourceLabel} evidence, with the same weights on both axes.`}
+          </p>
+          {showIndex ? (
+            <p>{`Index is the weight an index carries for the benchmarks it summarizes that a model lacks here; a model measured on all of them directly has none, since counting the index as well would count them twice.`}</p>
+          ) : null}
+          {comparison.excludedVariantCount > 0 ? (
+            <p>{`${comparison.excludedVariantCount} variants lack selected index results. Deselect indexes to compare tasks.`}</p>
+          ) : null}
+          {ranked.length > 0 ? (
+            <>
+              <p className={styles.evidenceLegend}>
+                <span>
+                  <i data-common aria-hidden="true" />
+                  Measured on every variant
+                </span>
+                <span>
+                  <i aria-hidden="true" />
+                  Not on every variant
+                </span>
+                <span className={styles.evidenceFilter} aria-live="polite">
+                  {picked.length === 0
+                    ? null
+                    : `${shownCount} of ${ranked.length} models share ${new Intl.ListFormat("en").format(picked.map(label))}`}
+                </span>
+              </p>
+              <div
+                ref={wrapRef}
+                className={styles.evidenceTableWrap}
+                role="region"
+                aria-label="Evidence by model"
+                tabIndex={0}
               >
-                <colgroup>
-                  <col />
-                  {[...columns, ...summaryColumns].map((column) => (
-                    <col key={column} data-hover={hover(column)} data-picked={picks(column)} />
-                  ))}
-                </colgroup>
-                <thead ref={headRef}>
-                  <tr>
-                    <SortHeader sortKey="rank" sort={order} onSort={sortBy}>
-                      <span className={styles.evidenceSharing}>Models sharing</span>
-                    </SortHeader>
-                    {columns.map((key) => (
-                      <th
-                        key={key}
-                        scope="col"
-                        data-column={key}
-                        data-hover={hover(key)}
-                        data-picked={picks(key)}
-                      >
-                        <button
-                          type="button"
-                          className={styles.evidenceHead}
-                          aria-pressed={picked.includes(key)}
-                          onClick={() => togglePick(key)}
+                <table
+                  className={`${styles.evidenceTable} ${styles.evidenceField}`}
+                  style={{ "--rank-digits": String(ranked.length).length } as CSSProperties}
+                  onPointerOver={trackColumn}
+                  onPointerLeave={() => setHoveredColumn(null)}
+                >
+                  <colgroup>
+                    <col />
+                    {[...columns, ...summaryColumns].map((column) => (
+                      <col key={column} data-hover={hover(column)} data-picked={picks(column)} />
+                    ))}
+                  </colgroup>
+                  <thead ref={headRef}>
+                    <tr>
+                      <SortHeader sortKey="rank" sort={order} onSort={sortBy}>
+                        <span className={styles.evidenceSharing}>Models sharing</span>
+                      </SortHeader>
+                      {columns.map((key) => (
+                        <th
+                          key={key}
+                          scope="col"
+                          data-column={key}
+                          data-hover={hover(key)}
+                          data-picked={picks(key)}
                         >
-                          <span className={styles.evidenceUpright}>{label(key)}</span>
-                          <span className={styles.evidenceCount}>
-                            <span className="visually-hidden">shared by </span>
-                            {sharedBy(key)}
-                          </span>
-                        </button>
-                      </th>
-                    ))}
-                    {summaryColumns.map((column) => (
-                      <SortHeader
-                        key={column}
-                        sortKey={column}
-                        sort={order}
-                        onSort={sortBy}
-                        hovered={hover(column)}
-                      />
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => {
-                    const { group, rank, common } = row;
-                    const figures = {
-                      common: `${group.benchmarkKeys.length}/${activeBenchmarkKeys.length}`,
-                      variants: group.effortCount,
-                      index: percent(group.indexShare) === "0%" ? null : percent(group.indexShare),
-                    };
-                    return (
-                      <tr
-                        key={group.modelKey}
-                        data-out={!shares(row) || undefined}
-                        style={
-                          { "--lab": providerChartColor(group.model.provider) } as CSSProperties
-                        }
-                      >
-                        <th scope="row">
-                          <div className={styles.evidenceModel}>
-                            <span className={styles.evidenceRank}>{rank + 1}</span>
-                            <ProviderLogo model={group.model} />
-                            <span>{modelName({ ...group.model, reasoning_effort: null })}</span>
-                          </div>
+                          <button
+                            type="button"
+                            className={styles.evidenceHead}
+                            aria-pressed={picked.includes(key)}
+                            onClick={() => togglePick(key)}
+                          >
+                            <span className={styles.evidenceUpright}>{label(key)}</span>
+                            <span className={styles.evidenceCount}>
+                              <span className="visually-hidden">shared by </span>
+                              {sharedBy(key)}
+                            </span>
+                          </button>
                         </th>
-                        {columns.map((key) => {
-                          const shared = common.has(key);
-                          return (
-                            <td key={key} data-column={key} data-common={shared || undefined}>
-                              <i aria-hidden="true" />
-                              <span className="visually-hidden">
-                                {shared ? "Measured on every variant" : "Not on every variant"}
-                              </span>
+                      ))}
+                      {summaryColumns.map((column) => (
+                        <SortHeader
+                          key={column}
+                          sortKey={column}
+                          sort={order}
+                          onSort={sortBy}
+                          hovered={hover(column)}
+                        />
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((row) => {
+                      const { group, rank, common } = row;
+                      const figures = {
+                        common: `${group.benchmarkKeys.length}/${activeBenchmarkKeys.length}`,
+                        variants: group.effortCount,
+                        index:
+                          percent(group.indexShare) === "0%" ? null : percent(group.indexShare),
+                      };
+                      return (
+                        <tr
+                          key={group.modelKey}
+                          data-out={!shares(row) || undefined}
+                          style={
+                            { "--lab": providerChartColor(group.model.provider) } as CSSProperties
+                          }
+                        >
+                          <th scope="row">
+                            <div className={styles.evidenceModel}>
+                              <span className={styles.evidenceRank}>{rank + 1}</span>
+                              <ProviderLogo model={group.model} />
+                              <span>{modelName({ ...group.model, reasoning_effort: null })}</span>
+                            </div>
+                          </th>
+                          {columns.map((key) => {
+                            const shared = common.has(key);
+                            return (
+                              <td key={key} data-column={key} data-common={shared || undefined}>
+                                <i aria-hidden="true" />
+                                <span className="visually-hidden">
+                                  {shared ? "Measured on every variant" : "Not on every variant"}
+                                </span>
+                              </td>
+                            );
+                          })}
+                          {summaryColumns.map((column) => (
+                            <td
+                              key={column}
+                              className={styles.evidenceSummary}
+                              data-column={column}
+                            >
+                              {figures[column]}
                             </td>
-                          );
-                        })}
-                        {summaryColumns.map((column) => (
-                          <td key={column} className={styles.evidenceSummary} data-column={column}>
-                            {figures[column]}
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        ) : null}
-        {ranked.length === 0 ? <p>No common evidence. Select a model or one benchmark.</p> : null}
-      </div>
+                          ))}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
+          {ranked.length === 0 ? <p>No common evidence. Select a model or one benchmark.</p> : null}
+        </div>
+      )}
     </details>
   );
 }

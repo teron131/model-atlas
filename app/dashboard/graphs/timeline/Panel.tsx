@@ -20,6 +20,7 @@ import { positionCatalogId } from "../../../../src/model-atlas/timeline/schemas"
 import { openModelSheet } from "../../model-sheet/open";
 import { ResearchRegion } from "../../ResearchRegions";
 import type { ModelSuggestionRow } from "../../shared/ModelSuggestions";
+import { useFadeOnChange } from "../../shared/motion";
 import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
 import type { SearchDocument } from "../../shared/search";
 import { useUrlState } from "../../use-url-state";
@@ -51,6 +52,7 @@ import {
   DATE_FORMAT,
   DAY_MS,
   MONTH_FORMAT,
+  TIMELINE_CHART_PATH,
   type TimelinePoint,
   timelinePointLabel,
 } from "./chart-data";
@@ -138,12 +140,12 @@ export const TimelinePanel = memo(function TimelinePanel({
   );
   const scope = `${period}:${providers?.join(",") ?? "all"}`;
   const { plotHost, width, compact } = useChartLayout(CHART_WIDTH);
-  // Warm the small chart payload while readers explore the dashboard; evidence stays on demand.
+  // The page preloads the small chart payload; evidence stays on demand.
   const {
     data: points,
     error,
     retry,
-  } = useTimelineData<TimelinePoint[]>("/api/timeline?view=chart", "Unable to load Timeline.");
+  } = useTimelineData<TimelinePoint[]>(TIMELINE_CHART_PATH, "Unable to load Timeline.");
 
   const population = useMemo(
     () => points?.filter((point) => providers == null || providers.includes(point.provider)) ?? [],
@@ -231,6 +233,7 @@ export const TimelinePanel = memo(function TimelinePanel({
     width,
     compact,
     frame,
+    period,
     start,
     end,
     range,
@@ -371,6 +374,8 @@ export const TimelinePanel = memo(function TimelinePanel({
     "--ky": `${y(1) - y(0)}px`,
   } as CSSProperties;
   const guideMask = useId();
+  // The axes take their new range where they stand, while the stars and their names travel.
+  const axesRef = useFadeOnChange<SVGGElement>(period);
   const leaderMask = useId();
   // Hidden labels stay mounted for measurement. Only frontier labels animate during a replay.
   const renderName = (point: TimelinePoint, group: "frontier" | "added") => {
@@ -389,6 +394,7 @@ export const TimelinePanel = memo(function TimelinePanel({
     return (
       <g
         key={extra ? `added-${point.id}` : point.id}
+        data-star-name={point.id}
         aria-hidden={concealed || undefined}
         className={style == null ? undefined : styles.litName}
         style={style}
@@ -468,7 +474,7 @@ export const TimelinePanel = memo(function TimelinePanel({
         plane={styles.panel}
         capture={{ action: null }}
       >
-        <div className={timeline.loading} role="status">
+        <div className={timeline.loading} role="status" aria-busy={!error}>
           {error || "Loading Timeline…"}
           {error && <button onClick={retry}>Retry</button>}
         </div>
@@ -553,6 +559,7 @@ export const TimelinePanel = memo(function TimelinePanel({
                     moving={frame != null}
                     width={width}
                     bounds={plotBounds}
+                    view={period}
                   />
                 }
               >
@@ -586,39 +593,41 @@ export const TimelinePanel = memo(function TimelinePanel({
                       labels={shownCallouts}
                     />
                   </defs>
-                  <XAxisTicks
-                    ticks={ticks}
-                    xPoint={(value) => x(new Date(value))}
-                    y={height - margin.bottom}
-                    format={(value) => dateFormat.format(value)}
-                    keyPrefix="timeline"
-                    labelMinGap={65}
-                    readings={
-                      projection == null
-                        ? []
-                        : [
-                            {
-                              x: projection.x,
-                              text: DATE_FORMAT.format(projection.xValue),
-                              anchor: "middle",
-                            },
-                          ]
-                    }
-                  />
-                  <YAxisTicks
-                    ticks={yTicks}
-                    yPoint={y}
-                    x={margin.left}
-                    format={String}
-                    keyPrefix="timeline"
-                    reading={projection?.y}
-                  />
-                  <YAxisTitle
-                    height={height}
-                    margin={margin}
-                    title="Intelligence Index"
-                    compact={compact}
-                  />
+                  <g ref={axesRef}>
+                    <XAxisTicks
+                      ticks={ticks}
+                      xPoint={(value) => x(new Date(value))}
+                      y={height - margin.bottom}
+                      format={(value) => dateFormat.format(value)}
+                      keyPrefix="timeline"
+                      labelMinGap={65}
+                      readings={
+                        projection == null
+                          ? []
+                          : [
+                              {
+                                x: projection.x,
+                                text: DATE_FORMAT.format(projection.xValue),
+                                anchor: "middle",
+                              },
+                            ]
+                      }
+                    />
+                    <YAxisTicks
+                      ticks={yTicks}
+                      yPoint={y}
+                      x={margin.left}
+                      format={String}
+                      keyPrefix="timeline"
+                      reading={projection?.y}
+                    />
+                    <YAxisTitle
+                      height={height}
+                      margin={margin}
+                      title="Intelligence Index"
+                      compact={compact}
+                    />
+                  </g>
                   {frame == null ? null : (
                     <>
                       <defs>
@@ -692,7 +701,7 @@ export const TimelinePanel = memo(function TimelinePanel({
                       onKeyDown={(event) => {
                         const id =
                           event.target instanceof Element
-                            ? event.target.getAttribute("data-point")
+                            ? event.target.getAttribute("data-star")
                             : null;
                         const point = drawn.find((star) => star.id === id);
                         if (!point) return;
@@ -847,7 +856,7 @@ const TimelineStar = memo(function TimelineStar({
   const transform = `translate(calc(var(--tx) + ${day} * var(--kx)), calc(var(--ty) + ${point.score} * var(--ky)))`;
   return (
     <circle
-      data-point={point.id}
+      data-star={point.id}
       {...core}
       style={{ ...core.style, transform }}
       opacity={opacity}

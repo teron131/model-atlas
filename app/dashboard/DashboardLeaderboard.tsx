@@ -16,6 +16,7 @@ import {
   listsEfforts,
   modelSearchDocument,
 } from "./shared/model-filters";
+import { useFadeOnChange } from "./shared/motion";
 import { filterSearchDocuments, hasSearchQuery } from "./shared/search";
 import { type SortKey, type TableColumnKey } from "./table/column-registry";
 import {
@@ -52,6 +53,7 @@ export function DashboardLeaderboard({
   const [tableQuery] = useUrlState("table-q");
   const [columnPreset] = useUrlState("view");
   const [showBars, setShowBars] = useUrlState("table-bars");
+  const viewRef = useFadeOnChange<HTMLDivElement>(showBars);
   const deferredTableQuery = useDeferredValue(tableQuery);
   const columnTooltips = payload?.metadata.scoring.column_tooltips ?? emptyColumnTooltips;
   const hasTooltip = useCallback(
@@ -247,29 +249,31 @@ export function DashboardLeaderboard({
           onPresetChange={handleColumnPresetChange}
           onQueryChange={handleTableQueryChange}
         />
-        {showBars ? (
-          <LeaderboardBars
-            rows={matchingRows}
-            columnKeys={visibleColumnKeys}
-            emptyMessage={emptyMessage}
-            describe={describeColumn}
-            onTooltip={showTooltip}
-            onTooltipEnd={endTooltip}
-          />
-        ) : (
-          <ModelTable
-            sortState={sortState}
-            fitColumnContent={columnFilterQuery.trim().length > 0}
-            visibleColumnKeys={visibleColumnKeys}
-            searchedLabels={labels}
-            visibleRows={visibleRows}
-            emptyMessage={emptyMessage}
-            rowsSort={deferredSortState}
-            onSort={handleSort}
-            onTooltip={showTooltip}
-            onTooltipEnd={endTooltip}
-          />
-        )}
+        <div ref={viewRef}>
+          {showBars ? (
+            <LeaderboardBars
+              rows={matchingRows}
+              columnKeys={visibleColumnKeys}
+              emptyMessage={emptyMessage}
+              describe={describeColumn}
+              onTooltip={showTooltip}
+              onTooltipEnd={endTooltip}
+            />
+          ) : (
+            <ModelTable
+              sortState={sortState}
+              fitColumnContent={columnFilterQuery.trim().length > 0}
+              visibleColumnKeys={visibleColumnKeys}
+              searchedLabels={labels}
+              visibleRows={visibleRows}
+              emptyMessage={emptyMessage}
+              rowsSort={deferredSortState}
+              onSort={handleSort}
+              onTooltip={showTooltip}
+              onTooltipEnd={endTooltip}
+            />
+          )}
+        </div>
         <p className="table-legend">
           {observedAt == null ? null : `Snapshot ${formatRefreshDate(observedAt, "timed")} UTC. `}
           <em>Italic</em>

@@ -6,7 +6,6 @@ import { useHorizontalChoice } from "../../../shared/use-horizontal-choice";
 import { benchmarkTooltips } from "../../shared/benchmark-display";
 import { Checklist } from "../../shared/Checklist";
 import { useDismissibleDetails } from "../../shared/use-dismissible-details";
-import { crossfade } from "../GraphToggle";
 import { type FrontierBenchmarkOption, type PerformanceMetric } from "./analysis";
 import { PERFORMANCE_SCORES } from "./presentation";
 
@@ -97,7 +96,7 @@ export function BenchmarkSelect({
           aria-pressed={performance.value === option.key}
           onClick={() => {
             if (rootRef.current) rootRef.current.open = false;
-            if (option.key !== performance.value) crossfade(() => performance.onChange(option.key));
+            if (option.key !== performance.value) performance.onChange(option.key);
           }}
         >
           {option.label}
@@ -116,7 +115,7 @@ export function BenchmarkSelect({
           onClick={(event) => {
             if (!selectsEvidence) {
               event.preventDefault();
-              crossfade(() => onChange(null));
+              onChange(null);
             }
           }}
         >

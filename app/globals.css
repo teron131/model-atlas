@@ -213,19 +213,36 @@ html {
   scroll-behavior: smooth;
 }
 
-/* `crossfade` in GraphToggle.tsx fades one view into the next; the page stays usable while it runs. */
-::view-transition {
-  pointer-events: none;
+/* A menu drops the last few pixels into place as it opens and fades as it closes. */
+[popover] {
+  opacity: 0;
+  translate: 0 -6px;
+  transition:
+    opacity 0.16s ease,
+    translate 0.16s ease-out,
+    overlay 0.16s allow-discrete,
+    display 0.16s allow-discrete;
 }
 
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 260ms;
+[popover]:popover-open {
+  opacity: 1;
+  translate: 0 0;
+}
+
+@starting-style {
+  [popover]:popover-open {
+    opacity: 0;
+    translate: 0 -6px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  [popover] {
+    transition: none;
   }
 
   .header-route,
@@ -276,10 +293,8 @@ main {
 }
 
 /* The dashboard and the documentation both sit under the night sky; only their research planes carry the surface palette. */
-html:has(.dashboard-main),
-html:has(.dashboard-main) body,
-html:has(.document-main),
-html:has(.document-main) body {
+html:has(> body > :is(.dashboard-main, .document-main)),
+html:has(> body > :is(.dashboard-main, .document-main)) body {
   background: #02040f;
 }
 
@@ -324,8 +339,15 @@ html:has(.document-main) body {
   --opening-play-state: paused;
 }
 
-/* Keep the entire first frame together. The hero publishes its sky only after drawing with the measured layout and settled rankings. */
-.dashboard-main[aria-busy="false"]:has([data-sky="webgl"], [data-sky="static"]) {
+/* While the charts are still being built the page is laid out and painted too faint to see, so the opening pays for neither. The hero is named by its depth, or every change on the page would search all of it. */
+.dashboard-main[aria-busy="false"]:has(> * > * > [data-sky="drawn"]) {
+  visibility: visible;
+  opacity: 0.001;
+  pointer-events: none;
+}
+
+/* Keep the entire first frame together. The hero publishes its sky only after drawing with the measured layout and settled rankings, over a page that has finished building. */
+.dashboard-main[aria-busy="false"]:has(> * > * > :is([data-sky="webgl"], [data-sky="static"])) {
   visibility: visible;
   --opening-play-state: running;
 
@@ -867,6 +889,8 @@ html[data-model-atlas-theme="light"] .dashboard-section-index button[aria-presse
   overflow-y: auto;
   /* Vertical scrolling hands off to the page at either end, so the table never traps a reader moving down the dashboard. */
   overscroll-behavior-x: none;
+  /* Scroll anchoring would follow one row through a sort and leave the table scrolled somewhere the reader never went. */
+  overflow-anchor: none;
   -webkit-overflow-scrolling: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
@@ -1064,6 +1088,8 @@ tbody tr:nth-child(2n):hover {
 
 /* Every model row opens its model sheet; the row whose sheet is open keeps a stronger trace of its provider colour and a provider rule at its leading edge. */
 .model-row {
+  /* Opaque, so rows crossing on their way to a new order hide each other instead of mixing their numbers. */
+  background: var(--paper);
   cursor: pointer;
 }
 

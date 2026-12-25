@@ -15,7 +15,7 @@ import {
   useState,
 } from "react";
 
-import { clamp, easeOut } from "../../../src/model-atlas/math-utils";
+import { clamp } from "../../../src/model-atlas/math-utils";
 import { modelVariantKey } from "../../../src/model-atlas/stats/model-variants";
 import { Horizon } from "../graphs/plot/Horizon";
 import { modelTrails } from "../graphs/plot/Primitives";
@@ -23,6 +23,7 @@ import { MUTED_STAR_GLOW } from "../graphs/plot/sky-renderer";
 import { type FigureStar, StarMarks } from "../graphs/plot/SkyFigure";
 import { SkyPlot } from "../graphs/plot/SkyPlot";
 import { openModelSheet } from "../model-sheet/open";
+import { mix, REORDER_MS, useGlide } from "../shared/motion";
 import { providerChartColor } from "../shared/provider-theme";
 import { axisScale, type BarColumn, barColumn } from "./bar-panels";
 import type { TableRow } from "./leaderboard-rows";
@@ -33,7 +34,6 @@ import graphs from "../graphs/graphs.module.css";
 const VISIBLE_ROWS = 8;
 // The edge leaves the window's side this far above the first row, beside the section's heading.
 const EDGE_ABOVE = 210;
-const SORT_SLIDE_MS = 700;
 // Scale figures keep this far apart, and this far from the outermost star, where one would sit on the edge.
 const FIGURE_GAP = 46;
 const FIGURE_CLEARANCE = 18;
@@ -77,10 +77,13 @@ export const LeaderboardEdge = memo(function LeaderboardEdge({
   // The rows in view and one beyond each end, so the edge runs on past the table's window.
   const first = Math.max(0, Math.floor(scrolled) - 1);
   const scale = visibleScale(places, scrolled);
-  const shares = useSortSlide(
-    places.slice(first, Math.ceil(scrolled) + VISIBLE_ROWS + 1).map(scale.share),
-    `${sort.key}:${sort.direction}:${rows.length}`,
-  );
+  // The edge slides from the old order to the new, and follows the scroll at once.
+  const shares = useGlide({
+    target: places.slice(first, Math.ceil(scrolled) + VISIBLE_ROWS + 1).map(scale.share),
+    change: `${sort.key}:${sort.direction}:${rows.length}`,
+    ms: REORDER_MS,
+    between: (from, to, share) => to.map((place, index) => mix(from?.[index], place, share)),
+  });
 
   const outer = width - clamp(width * 0.23, 40, 80);
   const inner = clamp(width * 0.2, 28, 64);
@@ -128,6 +131,7 @@ export const LeaderboardEdge = memo(function LeaderboardEdge({
             bounds: { left: 0, right: width, top, bottom: foot },
             altitude: false,
             stars,
+            view: null,
             flare: lit,
             found: [],
             compact: false,
@@ -303,42 +307,4 @@ function useHoveredRow(tableScrollRef: RefObject<HTMLDivElement | null>) {
     };
   }, [tableScrollRef]);
   return [hovered, setHovered] as const;
-}
-
-/** The edge's shares, which slide from the old order to the new when `order` changes, and follow the scroll at once otherwise. */
-function useSortSlide(shares: readonly number[], order: string): readonly number[] {
-  const [slide, setSlide] = useState<{ from: readonly number[]; eased: number } | null>(null);
-  const shown =
-    slide == null
-      ? shares
-      : shares.map((share, index) => {
-          const from = slide.from[index] ?? share;
-          return from + (share - from) * slide.eased;
-        });
-  const shownRef = useRef<readonly number[]>([]);
-  const orderRef = useRef(order);
-  useLayoutEffect(() => {
-    if (orderRef.current === order) return;
-    orderRef.current = order;
-    const from = shownRef.current;
-    if (from.length === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const start = performance.now();
-    let frame = 0;
-    const step = (now: number) => {
-      const t = clamp((now - start) / SORT_SLIDE_MS, 0, 1);
-      setSlide(t === 1 ? null : { from, eased: easeOut(t) });
-      if (t < 1) frame = requestAnimationFrame(step);
-    };
-    setSlide({ from, eased: 0 });
-    frame = requestAnimationFrame(step);
-    return () => {
-      cancelAnimationFrame(frame);
-      setSlide(null);
-    };
-  }, [order]);
-  // Kept after each render, so the next order slides from what the reader last saw.
-  useLayoutEffect(() => {
-    shownRef.current = shown;
-  });
-  return shown;
 }

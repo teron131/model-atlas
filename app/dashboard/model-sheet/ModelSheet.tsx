@@ -6,11 +6,14 @@ import { ArrowLeftRight, Columns2, X } from "lucide-react";
 import {
   type CSSProperties,
   memo,
+  type PointerEvent,
   type RefObject,
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
+  useState,
 } from "react";
 
 import type { ModelAtlasPayload } from "../../../src/model-atlas/stats/types";
@@ -19,6 +22,7 @@ import { CaptureButton } from "../capture/CaptureButton";
 import { ARTIFACT_WIDTH, WIDE_ARTIFACT_WIDTH } from "../capture/png";
 import { CopyDashboardLink } from "../CopyDashboardLink";
 import { redrawPlotsForCapture } from "../graphs/use-chart-layout";
+import { fadeIn } from "../shared/motion";
 import { providerDisplayName } from "../shared/provider-theme";
 import { ProviderLogo } from "../shared/ProviderLogo";
 import type { TableColumnKey } from "../table/column-registry";
@@ -54,11 +58,17 @@ import styles from "./model-sheet.module.css";
 
 // How far the evidence scrolls before a phone's head folds to one line.
 const HEAD_FOLD_SCROLL = 8;
+// Where the stylesheet gives the sheet the whole screen.
+const FULL_SCREEN_SHEET = "(max-width: 600px)";
+// A phone's sheet closes once its head is pulled down this far, in pixels, or is let go moving this fast, in pixels per millisecond.
+const PULL_DISTANCE = 110;
+const PULL_SPEED = 0.6;
 
 /**
  * Render the sheet named by the URL over the dashboard, measuring each model against the same display population as the leaderboard: collapsed models for a model, every reasoning variant for a variant.
  *
  * The sheet is non-modal, so another row or star can switch it in place.
+ * A closed sheet stays on screen, inert, until it has slid away.
  * Opening from elsewhere moves focus to its heading; closing returns focus to whatever opened it.
  * A pinned model takes the left column and the opened model the right, so choosing other models, from the head's search or anywhere on the page, keeps comparing against the pin.
  */
@@ -67,15 +77,32 @@ export const ModelSheet = memo(function ModelSheet({
 }: {
   payload: ModelAtlasPayload | null;
 }) {
-  const [modelKey] = useUrlState("model");
-  const [effort] = useUrlState("effort");
-  const [compareKey] = useUrlState("compare");
-  const [compareEffort] = useUrlState("compare-effort");
+  const [linkedModel] = useUrlState("model");
+  const [linkedEffort] = useUrlState("effort");
+  const [linkedCompare] = useUrlState("compare");
+  const [linkedCompareEffort] = useUrlState("compare-effort");
+  const linked = useMemo(
+    () =>
+      linkedModel == null
+        ? null
+        : {
+            modelKey: linkedModel,
+            effort: linkedEffort,
+            compareKey: linkedCompare,
+            compareEffort: linkedCompareEffort,
+          },
+    [linkedModel, linkedEffort, linkedCompare, linkedCompareEffort],
+  );
+  // The models on screen, which outlast their link while the sheet leaves.
+  const [shown, setShown] = useState(linked);
+  if (linked != null && linked !== shown) setShown(linked);
+  const { modelKey, effort, compareKey, compareEffort } = linked ?? shown ?? NOTHING_SHOWN;
   const sheetRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const headRef = useRef<HTMLElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
-  const open = modelKey != null && payload != null;
+  const open = linked != null && payload != null;
+  const leaving = linked == null && shown != null;
   const { opened, pinned } = useSheetEntries(payload, modelKey, effort, compareKey, compareEffort);
   const target = modelKey == null ? null : `${modelKey}\u0000${effort ?? ""}`;
   const found = opened != null;
@@ -97,7 +124,15 @@ export const ModelSheet = memo(function ModelSheet({
   const closeCard = rowCards.close;
   const cardScrollTop = useRef(0);
 
-  useLayoutEffect(closeCard, [closeCard, inlineCards, found, target, compareKey, compareEffort]);
+  useLayoutEffect(closeCard, [
+    closeCard,
+    open,
+    inlineCards,
+    found,
+    target,
+    compareKey,
+    compareEffort,
+  ]);
 
   // Expanding another benchmark can collapse a tall card above it, so measure the row after both changes.
   useLayoutEffect(() => {
@@ -116,14 +151,16 @@ export const ModelSheet = memo(function ModelSheet({
   // Only switching models resets the sheet. Changing effort keeps the curve and its controls in view.
   // A model chosen outside the sheet takes focus into it and remembers the opener; choices inside the sheet keep their own focus.
   useLayoutEffect(() => {
-    if (modelKey == null || !found) return;
-    sheetRef.current?.scrollTo({ top: 0 });
+    const sheet = sheetRef.current;
+    if (!open || !found || sheet == null) return;
+    sheet.scrollTo({ top: 0 });
+    sheet.querySelectorAll(`.${styles.identity}, .${styles.body}`).forEach((part) => fadeIn(part));
     const active = document.activeElement;
-    if (active instanceof HTMLElement && sheetRef.current?.contains(active)) return;
+    if (active instanceof HTMLElement && sheet.contains(active)) return;
     returnFocusRef.current =
       active instanceof HTMLElement && active !== document.body ? active : null;
     headingRef.current?.focus({ preventScroll: true });
-  }, [modelKey, found]);
+  }, [open, modelKey, found]);
 
   // A Change cell's jump follows the scroll to the top above.
   useLayoutEffect(() => {
@@ -155,10 +192,28 @@ export const ModelSheet = memo(function ModelSheet({
     const opener = returnFocusRef.current;
     returnFocusRef.current = null;
     const active = document.activeElement;
-    if (opener?.isConnected && (active == null || active === document.body)) {
+    if (
+      opener?.isConnected &&
+      (active == null || active === document.body || sheetRef.current?.contains(active))
+    ) {
       opener.focus({ preventScroll: true });
     }
   }, [open]);
+
+  // Leaving is the stylesheet's transition, from wherever a pull left the sheet; with none to wait for, as with reduced motion, the sheet goes at once.
+  useLayoutEffect(() => {
+    const sheet = sheetRef.current;
+    if (!leaving || sheet == null) return;
+    letGo(sheet);
+    let left = false;
+    void Promise.allSettled(sheet.getAnimations().map(({ finished }) => finished)).then(() => {
+      if (!left) setShown(null);
+    });
+    return () => {
+      left = true;
+    };
+  }, [leaving]);
+  const pull = usePullToClose(sheetRef);
 
   useEffect(() => {
     if (!open) return;
@@ -194,17 +249,19 @@ export const ModelSheet = memo(function ModelSheet({
     return () => document.removeEventListener("click", dismissOnClickElsewhere);
   }, [open]);
 
-  if (!open) return null;
+  if (payload == null || modelKey == null) return null;
   if (opened == null) {
     return (
       <aside
         ref={sheetRef}
         className={styles.sheet}
+        data-leaving={leaving || undefined}
+        inert={leaving}
         role="dialog"
         aria-modal="false"
         aria-labelledby="model-sheet-title"
       >
-        <header className={styles.head}>
+        <header className={styles.head} {...pull}>
           <div className={styles.headControls}>
             <h2 id="model-sheet-title" ref={headingRef} tabIndex={-1} className={styles.name}>
               Model not found
@@ -264,6 +321,8 @@ export const ModelSheet = memo(function ModelSheet({
       ref={sheetRef}
       className={styles.sheet}
       data-compare={comparing || undefined}
+      data-leaving={leaving || undefined}
+      inert={leaving}
       role="dialog"
       aria-modal="false"
       aria-labelledby={
@@ -277,7 +336,7 @@ export const ModelSheet = memo(function ModelSheet({
         if (headRef.current != null) foldHead(headRef.current, scrollTop);
       }}
     >
-      <header ref={headRef} className={styles.head}>
+      <header ref={headRef} className={styles.head} {...pull}>
         {/* One row of controls opens the head in every state, so the compare search is where a reader looks first and stays there once a comparison is up; the image leaves the row out. */}
         <div className={styles.headControls} data-capture-exclude>
           <CompareSearch
@@ -350,6 +409,52 @@ export const ModelSheet = memo(function ModelSheet({
     </aside>
   );
 });
+
+const NOTHING_SHOWN = { modelKey: null, effort: null, compareKey: null, compareEffort: null };
+
+/** Lets a phone's reader pull the full-screen sheet down by its head to close it, as a native sheet does; a shorter, slower pull lets it spring back. */
+function usePullToClose(sheetRef: RefObject<HTMLElement | null>) {
+  const pull = useRef<{ from: number; y: number; at: number; speed: number } | null>(null);
+  return {
+    onPointerDown(event: PointerEvent<HTMLElement>) {
+      const control = (event.target as Element).closest("button, a, input, [role=listbox]");
+      if (event.pointerType !== "touch" || !event.isPrimary || control != null) return;
+      if (!window.matchMedia(FULL_SCREEN_SHEET).matches) return;
+      pull.current = { from: event.clientY, y: event.clientY, at: event.timeStamp, speed: 0 };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    },
+    onPointerMove(event: PointerEvent<HTMLElement>) {
+      const { current } = pull;
+      const sheet = sheetRef.current;
+      if (current == null || sheet == null || !event.isPrimary) return;
+      const { clientY: y, timeStamp: at } = event;
+      if (at > current.at) current.speed = (y - current.y) / (at - current.at);
+      Object.assign(current, { y, at });
+      sheet.setAttribute("data-pulled", "");
+      sheet.style.translate = `0 ${Math.max(0, y - current.from)}px`;
+    },
+    onPointerUp() {
+      const { current } = pull;
+      pull.current = null;
+      if (current == null || sheetRef.current == null) return;
+      const distance = current.y - current.from;
+      // The sheet leaves from where the pull left it, so only a sheet that stays is let go here.
+      if (distance > PULL_DISTANCE || (distance > 0 && current.speed > PULL_SPEED))
+        closeModelSheet();
+      else letGo(sheetRef.current);
+    },
+    onPointerCancel() {
+      pull.current = null;
+      if (sheetRef.current != null) letGo(sheetRef.current);
+    },
+  };
+}
+
+/** Hands a pulled sheet's place back to the stylesheet, whose transition carries it on from there. */
+function letGo(sheet: HTMLElement) {
+  sheet.removeAttribute("data-pulled");
+  sheet.style.removeProperty("translate");
+}
 
 /** Staging copies the sheet's resolved custom properties onto the card, a phone's narrower label column among them; the card drops that column to take its own, so a phone-saved image keeps a desktop one's labels whole. */
 function clearCopiedLabelColumn(card: HTMLElement) {

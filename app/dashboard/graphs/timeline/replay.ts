@@ -5,6 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { easeOut } from "../../../../src/model-atlas/math-utils";
+import { prefersReducedMotion } from "../../../shared/use-media-query";
+import { mix } from "../../shared/motion";
 import { type TimelinePoint, timelineScoreDomain } from "./chart-data";
 
 // The reveal crosses the window in this long, holding briefly on each new record, then the camera settles back to the window.
@@ -131,10 +133,10 @@ export function followReplayPlan(
       return {
         at: to,
         view: {
-          start: lerp(last.start, full.start, settle),
-          end: lerp(last.end, full.end, settle),
-          low: lerp(last.low, full.low, settle),
-          high: lerp(last.high, full.high, settle),
+          start: mix(last.start, full.start, settle),
+          end: mix(last.end, full.end, settle),
+          low: mix(last.low, full.low, settle),
+          high: mix(last.high, full.high, settle),
         },
         settle,
         age,
@@ -188,11 +190,7 @@ export function useReplay() {
     },
     [halt],
   );
-  const start = useCallback(
-    (plan: ReplayPlan) =>
-      run(plan, 0, window.matchMedia("(prefers-reduced-motion: reduce)").matches),
-    [run],
-  );
+  const start = useCallback((plan: ReplayPlan) => run(plan, 0, prefersReducedMotion()), [run]);
   const pause = useCallback(() => {
     halt();
     setState((current) => current && { ...current, paused: true });
@@ -221,10 +219,6 @@ export function arrival(age: number | null) {
 
 function easeInOut(progress: number) {
   return progress < 0.5 ? 4 * progress ** 3 : 1 - (-2 * progress + 2) ** 3 / 2;
-}
-
-function lerp(from: number, to: number, progress: number) {
-  return from + (to - from) * progress;
 }
 
 /** Move one sampling step toward `goal`, closing the gap with time constant `ms`. */

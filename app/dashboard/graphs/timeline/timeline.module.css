@@ -89,7 +89,8 @@
   flex-basis: calc(100% - 16px);
   height: 64px;
   margin-inline: 8px;
-  border-bottom: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: rgb(var(--ink-rgb) / 0.03);
 }
 .navigator svg {
   display: block;
@@ -121,29 +122,44 @@
   opacity: 0.75;
   pointer-events: none;
 }
+/* The window is lit as Spectra's overview lights its own. */
 .rangeWindow {
-  border-block: 1px solid var(--line-strong);
-  background: rgb(var(--ink-rgb) / 0.05);
+  border: 1px solid var(--selection-star);
+  border-radius: 6px;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--horizon-violet) 30%, transparent),
+    color-mix(in srgb, var(--horizon-violet) 6%, transparent)
+  );
+  opacity: 0.72;
+  mask-image: linear-gradient(to right, black, #0005 38px calc(100% - 38px), black);
   pointer-events: none;
 }
 .rangeHandle {
   position: absolute;
-  top: -1px;
-  bottom: -1px;
+  top: 0;
+  bottom: 0;
   width: 16px;
   padding: 0;
   transform: translateX(-50%);
-  border: 1px solid var(--ink);
-  background: var(--paper);
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   cursor: ew-resize;
 }
 .rangeHandle::after {
   display: block;
-  width: 3px;
-  height: 18px;
+  width: 4px;
+  height: 24px;
   margin: auto;
-  border-inline: 1px solid var(--muted);
+  border-radius: 2px;
+  background: var(--selection-star);
+  box-shadow: 0 0 10px 1px color-mix(in srgb, var(--horizon-violet) 70%, transparent);
+  transition: height 0.18s ease;
   content: "";
+}
+.rangeHandle:is(:hover, :active, :focus-visible)::after {
+  height: 34px;
 }
 /* The caption names the full span at its ends; between them a phone, whose transport drops its dates, gives the window's dates once the window leaves the full span or a replay runs. */
 .navigatorCaption {
@@ -359,6 +375,9 @@
   .navigatorCaption[data-window="part"] .captionWindow {
     display: inline;
     visibility: visible;
+  }
+  .labs {
+    padding-top: 72px;
   }
   /* The organization picker and the find field share one line, as Pareto's top edge does. */
   .top {

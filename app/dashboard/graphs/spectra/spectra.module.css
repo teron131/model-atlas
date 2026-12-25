@@ -144,6 +144,7 @@
   stroke: currentColor;
   stroke-width: 1;
   mix-blend-mode: screen;
+  transition: color 0.32s ease-out;
 }
 
 .traceLight {
@@ -178,4 +179,23 @@
 
 :global(html[data-model-atlas-theme="light"]) .traceLight {
   display: none;
+}
+
+/* A model's scores come up at their stars while its line bends to them. */
+@media (prefers-reduced-motion: no-preference) {
+  .score:not([data-capture-layout="artifact"] *) {
+    animation: score-land 0.2s ease-out backwards;
+  }
+}
+
+@keyframes score-land {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trace {
+    transition: none;
+  }
 }

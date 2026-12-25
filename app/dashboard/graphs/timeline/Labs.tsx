@@ -287,7 +287,7 @@ function CatchUpPath({
   const peak = highlight ? 1 : Math.min(0.84, 0.32 + span / 120);
   const color = highlight ?? "var(--ink)";
   return (
-    <g opacity={dimmed ? QUIET.mark : 1}>
+    <g className={graphs.dims} opacity={dimmed ? QUIET.mark : 1}>
       <linearGradient
         id={id}
         gradientUnits="userSpaceOnUse"
@@ -343,7 +343,7 @@ function RowWords({
       <foreignObject {...rect} overflow="visible">
         {/* Dimmed here and not on the group, whose opacity Safari does not carry to the logo. */}
         <div
-          className={timeline.annotation}
+          className={`${timeline.annotation} ${graphs.dims}`}
           data-record={!lab || undefined}
           style={{ opacity: dimmed ? QUIET.text : 1 }}
         >

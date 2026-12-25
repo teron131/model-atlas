@@ -299,7 +299,7 @@ export const ParetoPanel = memo(function ParetoPanel({
           ariaLabel={`${yLabel} versus ${xLabel}${axisConfig.logarithmic ? " (logarithmic)" : ""} scatter plot`}
           getScore={(row) => row.score}
           getModel={(row) => row.model}
-          getKey={(row) => `${row.benchmarkKey}-${modelVariantKey(row.model)}`}
+          getKey={(row) => modelVariantKey(row.model)}
           getFacts={(row) =>
             frontierBenchmarkReadoutFacts(row, axisConfig, chartMetric.noun, performance)
           }

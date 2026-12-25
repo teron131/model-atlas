@@ -25,7 +25,7 @@
   opacity: 0;
 }
 
-.field[data-sky="webgl"],
+.field:is([data-sky="drawn"], [data-sky="webgl"]),
 .signature:has(> .field[data-sky="static"]) > .atmosphere,
 .signature:has(> .field:not([data-sky="loading"])) > .grain {
   opacity: 1;

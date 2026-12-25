@@ -186,6 +186,7 @@ function EffortPlot({
         scale: 1.12,
         glow: 1,
       })),
+    view: null,
     flare: focused?.key ?? null,
     found: [],
     compact: plot.compact,

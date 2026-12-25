@@ -7,7 +7,6 @@ import {
   type ReactNode,
   type RefObject,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -18,7 +17,6 @@ import { CaptureButton } from "./capture/CaptureButton";
 import { ARTIFACT_WIDTH } from "./capture/png";
 import { CopyDashboardLink } from "./CopyDashboardLink";
 import { SectionReading } from "./graphs/ChartReadout";
-import { crossfade } from "./graphs/GraphToggle";
 import { redrawPlotsForCapture } from "./graphs/use-chart-layout";
 import {
   isStackedRegion,
@@ -30,6 +28,7 @@ import {
   researchRegionLabel,
   type StackedRegionId,
 } from "./research-index";
+import { fadeIn } from "./shared/motion";
 import {
   type DashboardSection,
   type DashboardUrlPatch,
@@ -191,16 +190,17 @@ function ChartDots({ id }: { id: StackedRegionId }) {
   );
 }
 
-/** Each chart keeps its position in the index when the region remounts, including keyboard focus on the chosen view. */
+/** Each chart keeps its position in the index when the region remounts, including keyboard focus on the chosen view, and the chart it opens fades in under it. */
 function ChartIndex({ id }: { id: StackedRegionId }) {
   const { charts, chosen, choose } = useRegionChart(id);
   const indexRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (pressedIndex !== id) return;
     pressedIndex = null;
-    indexRef.current
-      ?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')
-      ?.focus({ preventScroll: true });
+    const index = indexRef.current!;
+    index.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    const plane = index.closest("header")?.nextElementSibling;
+    if (plane != null) fadeIn(plane);
   }, [id, chosen]);
   return (
     <div
@@ -217,11 +217,9 @@ function ChartIndex({ id }: { id: StackedRegionId }) {
           aria-pressed={chart.key === chosen}
           onClick={() => {
             if (chart.key === chosen) return;
-            crossfade(() => {
-              pressedIndex = id;
-              holdDashboardPosition();
-              choose(chart.key);
-            });
+            pressedIndex = id;
+            holdDashboardPosition();
+            choose(chart.key);
           }}
         >
           {chart.label}

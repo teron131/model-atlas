@@ -9,6 +9,7 @@
 import { useId, useLayoutEffect, useMemo, useState } from "react";
 
 import { clamp, monotoneCurve } from "../../../../src/model-atlas/math-utils";
+import { useFadeOnChange } from "../../shared/motion";
 import { hashUnit, REFERENCE_PLOT_HEIGHT } from "../../shared/sky-light";
 import { type Bleed, useCaptureBleed } from "../use-chart-layout";
 import { createHorizonRenderer, type HorizonScene } from "./horizon-renderer";
@@ -61,6 +62,8 @@ type HorizonProps = {
   moving?: boolean;
   /** Where the chart's own dots stand free in the open sky, which the sky's faint stars leave clear. */
   clearing?: PlotBounds;
+  /** What the edge measures, as its plot's `SkyPlotScene` names it, so the edge and the stars on it move to a new view together. */
+  view?: string;
 } & (
   | {
       /** `window` lays the edge across the whole window over the planet; `plot` keeps it inside a plot on a panel. */
@@ -81,17 +84,19 @@ type HorizonProps = {
 );
 
 export function Horizon(props: HorizonProps) {
-  const { muted = false, moving = false, clearing = null, width } = props;
+  const { muted = false, moving = false, clearing = null, view = null, width } = props;
   const contained = "across" in props && props.across === "plot";
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const pageBleed = usePageBleed(contained ? null : canvas);
   const captureBleed = useCaptureBleed(canvas);
   const bleed = contained ? NO_BLEED : (captureBleed ?? pageBleed);
   const seed = hashUnit(useId());
+  // The SVG edge cannot bend from one shape into another as the canvas does.
+  const drawingRef = useFadeOnChange<SVGSVGElement>(view);
   const shape = JSON.stringify({ ...props, bleed });
   const scene = useMemo<HorizonScene | null>(() => {
     if (bleed == null) return null;
-    const common = { muted, contained, moving, clearing, seed };
+    const common = { muted, contained, moving, clearing, view, seed };
     if ("stars" in props) {
       const { stars, from } = props;
       const lowest = stars.at(-1);
@@ -184,6 +189,7 @@ export function Horizon(props: HorizonProps) {
         aria-hidden="true"
       />
       <svg
+        ref={drawingRef}
         className={
           muted ? `${styles.horizonDrawing} ${styles.horizonMuted}` : styles.horizonDrawing
         }

@@ -5,7 +5,8 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import type { BenchmarkDomain } from "../../../../src/model-atlas/benchmarks/catalog";
-import { medianOfFinite } from "../../../../src/model-atlas/math-utils";
+import { clamp, medianOfFinite } from "../../../../src/model-atlas/math-utils";
+import { FOLLOW_MS, mix, useGlide } from "../../shared/motion";
 import { providerChartColor, providerLogo } from "../../shared/provider-theme";
 import { type HeaderTooltipHandler, useRowCards } from "../../table/ColumnTooltip";
 import {
@@ -77,13 +78,13 @@ const NAME = { logo: 22, perChar: 7 };
 const RECORD = { width: 48, gap: 14, legend: 190 };
 // Each opponent's dot holds a slot in the standings' order, so a slot is the same opponent in every row and the model's own, left empty, falls on the diagonal. Side by side the slots take what the bout leaves them, from the least up to full, and below the least the bout stacks under the standings; stacked, they share the row's width up to the widest.
 const SLOT = { least: 24, full: 30, widest: 64 };
-// Side by side, every bout spans the standings' full height, so the plot holds still from one duel to the next and ends level with the standings; stacked, a bout opened under its row takes only its rows' height, up to this. Either way a row of the bout takes up to `BOUT_ROW`, and a long duel's rows sit closer.
+// Side by side, every bout spans the standings' full height, so the plot holds still from one duel to the next and ends level with the standings, or below them where the longest duel needs more; stacked, a bout opened under its row takes only its rows' height, up to this. A row of the bout takes up to its `BOUT_ROW`, which side by side is a standings row's height, and a long duel's rows sit closer, down to the least that keeps a name clear of the result above it.
 const BOUT_BOX = TOP_MODELS * ROW.full;
-const BOUT_ROW = 38;
-// A bout's benchmark names sit against its centre with the lines beyond them: the gaps from the centre to the chip, the chip to the name, and the name to the line, and a generous mean width of the names' monospaced characters.
-const LABEL = { axisGap: 6, chipGap: 5, perChar: 6.8, lineGap: 8 };
-// A line's own model's result reads between its benchmark's name and the line, in the caption's mono about this wide per character, this far from the line; where that would leave the longest line shorter than `least`, as on a phone, it reads under the name instead.
-const RESULT = { perChar: 6.6, gap: 6, least: 40 };
+const BOUT_ROW = { full: ROW.full, stacked: 38, narrow: 32, least: 26 };
+// A bout's benchmark names sit against its centre, each over its own result and line: the gaps from the centre to the chip and the chip to the name, a generous mean width of the names' monospaced characters, and how far the name and the line under it stand from their row's middle at most.
+const LABEL = { axisGap: 6, chipGap: 5, perChar: 7.1, rise: 7 };
+// A line's own model's result reads before it, in the caption's mono about this wide per character, this far from the line.
+const RESULT = { perChar: 6.6, gap: 6 };
 // Room past a line's end for its star and its lead, which reads `gap` past the end so it clears the star's body, up to "+99.9".
 const LEAD = { room: 44, gap: 10 };
 const GUTTER = 32;
@@ -188,7 +189,7 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
     ) + (twoLine ? RECORD_HEAD : 0);
   const openIndex = stacked ? standings.findIndex(({ row }) => row === bout?.row) : -1;
   const split = top + (openIndex + 1) * rowHeight;
-  const shape =
+  const resting =
     bout &&
     boutShape({
       duel: bout,
@@ -196,11 +197,27 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
       top: stacked ? split + INLINE_GAP : 0,
       width: stacked ? width : width - side - GUTTER,
       box: stacked ? BOUT_BOX : top + count * rowHeight - BOUT_HEAD,
+      row: !stacked ? BOUT_ROW.full : width < LEAST_BOUT ? BOUT_ROW.narrow : BOUT_ROW.stacked,
     });
+  const shape = useGlide({
+    target: resting,
+    change: bout ? duelKey(bout) : "",
+    ms: FOLLOW_MS,
+    opens: true,
+    between: stretch,
+  });
   const opening = stacked && shape ? shape.height + 2 * INLINE_GAP : 0;
   const rowY = (index: number) => top + index * rowHeight + (index > openIndex ? opening : 0);
   const bottom = rowY(count);
-  const height = bottom + ROWS_ABOVE_HORIZON;
+  // Side by side with few models standing, the plot makes room for their longest duel, whichever is pointed.
+  const longest = Math.max(
+    0,
+    ...standings.flatMap(({ duels }) =>
+      Array.from(duels.values(), ({ ahead, behind }) => Math.max(ahead.length, behind.length)),
+    ),
+  );
+  const boutBottom = stacked ? 0 : BOUT_HEAD + longest * BOUT_ROW.least;
+  const height = Math.max(bottom, boutBottom) + ROWS_ABOVE_HORIZON;
   const held = useHeldRows({
     open: stacked && bout ? duelKey(bout) : null,
     order: standings.map((standing) => standing.row.key).join(),
@@ -244,9 +261,10 @@ export const DuelsPanel = memo(function DuelsPanel({ data }: { data: ChartData }
   const leadStars: SkyPlotStar[] =
     shape == null
       ? []
-      : shape.sides.flatMap(({ color, leads }) =>
-          leads.map(({ lead, y, end }, index) => ({
-            key: `${duelKey(shape.duel)}|${lead.benchmark.key}`,
+      : shape.sides.flatMap(({ color, leads }, side) =>
+          leads.map(({ y, end }, index) => ({
+            // Each place on a side keeps its star from duel to duel, as it keeps its line.
+            key: `lead|${side}|${index}`,
             x: end,
             y,
             color,
@@ -538,13 +556,15 @@ type BoutPlace = {
   left: number;
   top: number;
   width: number;
-  /** The height the bout's rows share at most. */
+  /** The height the bout's rows share, which they pass only where they would sit closer than the least. */
   box: number;
+  /** A row's height at most. */
+  row: number;
 };
 
-/** Where the pointed duel's marks sit, as two lists meeting at the centre, each model's leads on its own side, largest first, so each side's length is its score: a benchmark's chip and name against the centre, then a line as long as the lead, starting from that side's model's result where the result reads inline. The duel is scaled to its own longest lead, so its lines fill the bout whichever duel is pointed. */
+/** Where the pointed duel's marks sit, as two lists meeting at the centre, each model's leads on its own side, largest first, so each side's length is its score: a benchmark's chip and name against the centre, and under the name that side's model's result and a line as long as the lead. The duel is scaled to its own longest lead, so its lines fill the bout whichever duel is pointed. */
 function boutShape(place: BoutPlace) {
-  const { duel, left, top, width, box } = place;
+  const { duel, left, top, width, box, row } = place;
   const spine = left + width / 2;
   const longest = Math.max(1, ...duel.leads.map(({ points }) => Math.abs(points)));
   const resultRoom =
@@ -556,20 +576,16 @@ function boutShape(place: BoutPlace) {
     ) *
       RESULT.perChar;
   const nameStart = LABEL.axisGap + DOMAIN_TILE.size + LABEL.chipGap;
-  const nameEnd =
-    nameStart +
-    LABEL.lineGap +
-    Math.max(...duel.leads.map(({ benchmark }) => benchmark.columnLabel.length)) * LABEL.perChar;
-  const inline = width / 2 - nameEnd - resultRoom - LEAD.room >= RESULT.least;
-  // When the name takes its own line the trail gets that space back, even on the narrowest phone.
-  const resultStart = inline ? nameEnd : nameStart;
-  const perPoint = Math.max(0, width / 2 - resultStart - resultRoom - LEAD.room) / longest;
+  const nameRoom = width / 2 - nameStart;
+  const perPoint = Math.max(0, nameRoom - resultRoom - LEAD.room) / longest;
   const rows = Math.max(1, duel.ahead.length, duel.behind.length);
-  const step = Math.min(width < LEAST_BOUT ? 32 : BOUT_ROW, box / rows);
+  const step = clamp(box / rows, BOUT_ROW.least, row);
+  // Where rows sit close, a name draws nearer its own result, so it never reads as the one above's.
+  const rise = Math.min(LABEL.rise, step / 2 - LABEL.rise);
   const tile = Math.min(DOMAIN_TILE.size, step - 2);
   const side = (model: ChartRow, leads: Lead[], right: boolean, result: (lead: Lead) => number) => {
     const chip = right ? spine + LABEL.axisGap : spine - LABEL.axisGap - tile;
-    const column = right ? spine + resultStart : spine - resultStart;
+    const column = right ? spine + nameStart : spine - nameStart;
     const start = right ? column + resultRoom : column - resultRoom;
     return {
       model,
@@ -585,7 +601,7 @@ function boutShape(place: BoutPlace) {
           lead,
           result: result(lead),
           centre,
-          y: inline ? centre : centre + 7,
+          y: centre + rise,
           start,
           end: right ? start + length : start - length,
         };
@@ -598,9 +614,11 @@ function boutShape(place: BoutPlace) {
     top,
     width,
     spine,
-    inline,
+    // A name has its whole side, and a longer one is squeezed into it.
+    nameRoom,
     height: BOUT_HEAD + rows * step,
     step,
+    rise,
     tile,
     // The row's model takes the left, as the readout names it first, and its opponent the right, each beside its own results.
     sides: [
@@ -611,6 +629,30 @@ function boutShape(place: BoutPlace) {
 }
 
 type BoutShape = ReturnType<typeof boutShape>;
+
+/** `to` with each line on its way from the length its place on that side had in `from`, and out from its result where it had none. */
+function stretch(
+  from: BoutShape | null | undefined,
+  to: BoutShape | undefined,
+  share: number,
+): BoutShape | undefined {
+  return (
+    to && {
+      ...to,
+      sides: to.sides.map((side, at) => ({
+        ...side,
+        leads: side.leads.map((lead, place) => {
+          const before = from?.sides[at]?.leads[place];
+          const reach = before == null ? 0 : Math.abs(before.end - before.start);
+          return {
+            ...lead,
+            end: mix(lead.start + (side.right ? reach : -reach), lead.end, share),
+          };
+        }),
+      })),
+    }
+  );
+}
 
 /** Each light is one shared benchmark. Wins run in from opposite ends in list order, with tied results left neutral and a gap separating even two models from the same lab. */
 function BoutScore({ shape, openLead }: { shape: BoutShape; openLead: string | undefined }) {
@@ -684,7 +726,7 @@ function Bout({
   onLeadEnd: () => void;
 }) {
   const area = useRef<SVGRectElement>(null);
-  const { left, top, width, height, spine, inline, step, tile, sides } = shape;
+  const { left, top, width, height, spine, nameRoom, step, rise, tile, sides } = shape;
   // The card goes beside the whole duel, so it covers neither side's rows.
   const ask: HeaderTooltipHandler<string> = (event, key) =>
     onLead(event, key, area.current ?? undefined);
@@ -719,11 +761,15 @@ function Bout({
                 <text
                   className={graphs.axisLabel}
                   x={name}
-                  y={inline ? centre : centre - 7}
+                  y={centre - rise}
                   dy="0.34em"
                   textAnchor={anchor}
+                  textLength={
+                    lead.benchmark.label.length * LABEL.perChar > nameRoom ? nameRoom : undefined
+                  }
+                  lengthAdjust="spacingAndGlyphs"
                 >
-                  {lead.benchmark.columnLabel}
+                  {lead.benchmark.label}
                 </text>
                 <text className={graphs.plotValue} x={column} y={y} dy="0.34em" textAnchor={anchor}>
                   {result.toFixed(1)}

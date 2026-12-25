@@ -29,7 +29,7 @@ export type FigureStar = SkyPlotStar & { radius: number };
 
 export function StarMarks({ stars }: { stars: readonly FigureStar[] }) {
   return stars.map(({ key, x, y, color, radius, glow }) => (
-    <g key={key} opacity={glow}>
+    <g key={key} className={styles.dims} opacity={glow}>
       <StarMark cx={x} cy={y} color={color} radius={radius} />
     </g>
   ));
@@ -122,6 +122,7 @@ export function SkyFigure({
     bounds,
     altitude,
     stars,
+    view: null,
     flare,
     found,
     compact,

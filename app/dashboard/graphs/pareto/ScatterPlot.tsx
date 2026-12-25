@@ -20,6 +20,7 @@ import { type ModelAtlasModel } from "../../../../src/model-atlas/stats/types";
 import { formatRatioTick, formatResourceRatio } from "../../../shared/resource-ratio-display";
 import { openModelSheet } from "../../model-sheet/open";
 import { modelLogo, modelName, reasoningVariantGroups } from "../../shared/model-display";
+import { useFadeOnChange } from "../../shared/motion";
 import { paretoFrontier } from "../../shared/pareto-frontier";
 import { providerChartColor, providerDisplayName } from "../../shared/provider-theme";
 import type { ChartFindState } from "../ChartFind";
@@ -142,6 +143,9 @@ export function FrontierBenchmarkScatterPlot<Row>({
   const [pinnedKey, setPinnedKey] = useState<string | null>(null);
   const guideMaskId = useId();
   const leaderMaskId = useId();
+  // The axes take their new values where they stand, while the stars and their names travel.
+  const xAxisRef = useFadeOnChange<SVGGElement>(keyPrefix);
+  const yAxisRef = useFadeOnChange<SVGGElement>(yAxisLabel);
   const baseMargin = scatterChartMargin(margin, compact);
   // A native score can need more room than the compact three-digit scale, especially with a percent sign.
   const chartMargin = compact
@@ -422,6 +426,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
     height,
     bounds: plot,
     altitude: true,
+    view: keyPrefix,
     stars: rows.map((row) => ({
       key: getKey(row),
       x: xPoint(metric.get(row)),
@@ -474,6 +479,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
               muted={muted}
               width={width}
               bounds={plot}
+              view={keyPrefix}
             />
           }
         >
@@ -501,109 +507,120 @@ export function FrontierBenchmarkScatterPlot<Row>({
               />
             </defs>
             <CursorCapture bounds={plot} />
-            <YAxisTicks
-              ticks={yTicks}
-              yPoint={yPoint}
-              x={plot.left}
-              format={formatScore}
-              keyPrefix={keyPrefix}
-              tickGap={SPREAD_HALF_WIDTH}
-              reading={projection?.y}
-            />
-            <XAxisTicks
-              ticks={xTicks}
-              xPoint={xPoint}
-              y={plot.bottom}
-              format={metric.logarithmic ? formatRatioTick : metric.format}
-              keyPrefix={keyPrefix}
-              labelMinGap={62}
-              tickGap={SPREAD_HALF_WIDTH}
-              readings={
-                projection == null
-                  ? []
-                  : [
-                      {
-                        x: projection.x,
-                        text: projection.facts[1].value,
-                        anchor: "middle",
-                      },
-                    ]
-              }
-            />
-            <YAxisTitle height={height} margin={chartMargin} title={yAxisLabel} compact={compact} />
-            <g mask={`url(#${guideMaskId})`}>
-              {metric.logarithmic ? (
-                <line
-                  className={styles.medianAxis}
-                  x1={xPoint(1)}
-                  x2={xPoint(1)}
-                  y1={plot.top}
-                  y2={plot.bottom}
-                  strokeDasharray="3 4"
-                  aria-label="1× benchmark-median resource use"
-                />
-              ) : null}
-              <MedianCross
-                x={xPoint(medianMetric)}
-                y={yPoint(medianScore)}
-                bounds={plot}
-                xLabel={
-                  projection &&
-                  Math.abs(projection.x - xPoint(medianMetric)) < MEDIAN_LABEL_CLEARANCE
-                    ? ""
-                    : medianXLabel
-                }
-                yLabel={medianYLabel}
-              />
-              <AxisDistribution
-                axis="y"
-                values={scores}
-                edge={plot.left}
-                point={yPoint}
-                label={yAxisLabel}
+            <g ref={yAxisRef}>
+              <YAxisTicks
+                ticks={yTicks}
+                yPoint={yPoint}
+                x={plot.left}
                 format={formatScore}
+                keyPrefix={keyPrefix}
+                tickGap={SPREAD_HALF_WIDTH}
+                reading={projection?.y}
               />
-              <AxisDistribution
-                axis="x"
-                values={metricValues}
-                edge={plot.bottom}
-                point={xPoint}
-                label={metric.noun}
-                format={metric.format}
+              <YAxisTitle
+                height={height}
+                margin={chartMargin}
+                title={yAxisLabel}
+                compact={compact}
               />
             </g>
-            <DirectionArrow
-              bounds={plot}
-              direction={metric.xHigherIsBetter ? "upper-right" : "upper-left"}
-              showLabel={!medianBoxes.some((box) => boxesMeet(directionBox, box))}
-            />
-            {reasoningVariantLines.flatMap((line) =>
-              line.segments.map((segment, index) => (
-                <line
-                  {...segment}
-                  x1={stableSvgNumber(segment.x1)}
-                  y1={stableSvgNumber(segment.y1)}
-                  x2={stableSvgNumber(segment.x2)}
-                  y2={stableSvgNumber(segment.y2)}
-                  aria-hidden="true"
-                  key={`${line.key}-${index}`}
-                  className={[
-                    styles.reasoningVariantLine,
-                    activeReasoningGroup != null && line.key === activeReasoningGroup
-                      ? styles.reasoningVariantLineActive
-                      : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  style={
-                    {
-                      "--line-color": line.color,
-                    } as CSSProperties
+            <g ref={xAxisRef}>
+              <XAxisTicks
+                ticks={xTicks}
+                xPoint={xPoint}
+                y={plot.bottom}
+                format={metric.logarithmic ? formatRatioTick : metric.format}
+                keyPrefix={keyPrefix}
+                labelMinGap={62}
+                tickGap={SPREAD_HALF_WIDTH}
+                readings={
+                  projection == null
+                    ? []
+                    : [
+                        {
+                          x: projection.x,
+                          text: projection.facts[1].value,
+                          anchor: "middle",
+                        },
+                      ]
+                }
+              />
+              <g mask={`url(#${guideMaskId})`}>
+                {metric.logarithmic ? (
+                  <line
+                    className={styles.medianAxis}
+                    x1={xPoint(1)}
+                    x2={xPoint(1)}
+                    y1={plot.top}
+                    y2={plot.bottom}
+                    strokeDasharray="3 4"
+                    aria-label="1× benchmark-median resource use"
+                  />
+                ) : null}
+                <MedianCross
+                  x={xPoint(medianMetric)}
+                  y={yPoint(medianScore)}
+                  bounds={plot}
+                  xLabel={
+                    projection &&
+                    Math.abs(projection.x - xPoint(medianMetric)) < MEDIAN_LABEL_CLEARANCE
+                      ? ""
+                      : medianXLabel
                   }
-                  vectorEffect="non-scaling-stroke"
+                  yLabel={medianYLabel}
                 />
-              )),
-            )}
+                <AxisDistribution
+                  axis="y"
+                  values={scores}
+                  edge={plot.left}
+                  point={yPoint}
+                  label={yAxisLabel}
+                  format={formatScore}
+                />
+                <AxisDistribution
+                  axis="x"
+                  values={metricValues}
+                  edge={plot.bottom}
+                  point={xPoint}
+                  label={metric.noun}
+                  format={metric.format}
+                />
+              </g>
+              <DirectionArrow
+                bounds={plot}
+                direction={metric.xHigherIsBetter ? "upper-right" : "upper-left"}
+                showLabel={!medianBoxes.some((box) => boxesMeet(directionBox, box))}
+              />
+            </g>
+            <g key={keyPrefix} className={styles.landingLines}>
+              {reasoningVariantLines.flatMap((line) =>
+                line.segments.map((segment, index) => (
+                  <line
+                    {...segment}
+                    x1={stableSvgNumber(segment.x1)}
+                    y1={stableSvgNumber(segment.y1)}
+                    x2={stableSvgNumber(segment.x2)}
+                    y2={stableSvgNumber(segment.y2)}
+                    aria-hidden="true"
+                    key={`${line.key}-${index}`}
+                    className={[
+                      styles.reasoningVariantLine,
+                      activeReasoningGroup != null && line.key === activeReasoningGroup
+                        ? styles.reasoningVariantLineActive
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                    style={
+                      {
+                        "--line-color": line.color,
+                      } as CSSProperties
+                    }
+                    vectorEffect="non-scaling-stroke"
+                  />
+                )),
+              )}
+            </g>
             {/* Each step along the frontier answers the pointer with the trade it makes; the stars' own targets sit above it. */}
             {frontier.map((row, index) => {
               if (index === 0) return null;
@@ -647,7 +664,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
               const model = getModel(row);
               const variantKey = getKey(row);
               return (
-                <g className={variantClass(row)} key={getKey(row)}>
+                <g className={variantClass(row)} key={getKey(row)} data-star={getKey(row)}>
                   <circle
                     className={`${styles.starCore} ${styles.datavizPoint}`}
                     cx={cx}
@@ -678,6 +695,7 @@ export function FrontierBenchmarkScatterPlot<Row>({
                 <g
                   className={variantClass(row)}
                   key={`label-${key}`}
+                  data-star-name={getKey(row)}
                   style={markHighlight(isHighlighted(row), getModel(row).provider)}
                 >
                   <TextPointLabel

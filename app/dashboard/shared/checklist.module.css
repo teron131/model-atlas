@@ -71,6 +71,20 @@
   text-transform: none;
 }
 
+/* It opens as the dashboard's popover menus do. */
+@media (prefers-reduced-motion: no-preference) {
+  .picker[open] > .menu:not([popover]) {
+    animation: menu-open 0.16s ease-out;
+  }
+}
+
+@keyframes menu-open {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
 /* A menu that must escape a scrolling choice strip sits in the top layer, keeping the surface theme. */
 .menu[popover] {
   position: fixed;

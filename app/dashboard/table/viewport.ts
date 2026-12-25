@@ -1,4 +1,4 @@
-/** The leaderboard table's viewport: measures row height and column widths, holds those widths while rows scroll, decides when the rank and model columns pin, mirrors horizontal scroll between the body and the sticky header, and picks the rows near the viewport that draw in full. */
+/** The leaderboard table's viewport: measures row height and column widths, holds those widths while rows scroll, decides when the rank and model columns pin, mirrors horizontal scroll between the body and the sticky header, rests on whole rows, glides rows to a new order, and picks the rows near the viewport that draw in full. */
 
 import {
   type RefObject,
@@ -11,6 +11,8 @@ import {
 } from "react";
 
 import { clamp } from "../../../src/model-atlas/math-utils";
+import { prefersReducedMotion } from "../../shared/use-media-query";
+import { GLIDE_EASING, REORDER_MS } from "../shared/motion";
 
 type ScrollTargetName = "body" | "header";
 
@@ -44,6 +46,8 @@ type UseTableViewportResult = {
 
 const PINNED_COLUMNS_WIDTH_MULTIPLIER = 2;
 const PINNED_COLUMNS_ENABLE_BUFFER_PX = 24;
+// Rows that come into view fade in faster than the others travel, since a sort can bring in all of them and leave nothing to read meanwhile.
+const ROW_FADE_MS = 300;
 const NON_PASSIVE_WHEEL_OPTIONS: AddEventListenerOptions = { passive: false };
 
 /**
@@ -154,7 +158,7 @@ export function useTableViewport({
       const { maxScrollLeft } = horizontalScrollSnapshot(tableScroll);
       const left = clamp(scrollLeft, 0, maxScrollLeft);
       onTooltipEnd();
-      if (options?.smooth && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (options?.smooth && !prefersReducedMotion()) {
         tableScroll.scrollTo({ left, behavior: "smooth" });
         return;
       }
@@ -231,6 +235,21 @@ export function useTableViewport({
     mirrorScroll(tableScroll, "header");
   }, [columnCount, columnWidths.length, mirrorScroll]);
 
+  // A finished scroll settles on the nearest whole row, so none stands cut under the header. CSS snapping would also hold on to its row through a sort and scroll the table after it.
+  useEffect(() => {
+    const viewport = tableScrollRef.current;
+    if (viewport == null || rowHeight == null) return;
+    const settle = () => {
+      const { scrollTop, scrollHeight, clientHeight } = viewport;
+      const top = Math.round(scrollTop / rowHeight) * rowHeight;
+      // The last rows stand where the window's height leaves them.
+      if (Math.abs(top - scrollTop) < 1 || top > scrollHeight - clientHeight) return;
+      viewport.scrollTo({ top, behavior: prefersReducedMotion() ? "instant" : "smooth" });
+    };
+    viewport.addEventListener("scrollend", settle);
+    return () => viewport.removeEventListener("scrollend", settle);
+  }, [rowHeight]);
+
   return {
     tableScrollRef,
     headerScrollRef,
@@ -280,6 +299,40 @@ export function useTableScrollSnapshot(
     };
   }, [tableRef, tableScrollRef]);
   return snapshot;
+}
+
+/** Glides the rows in view to their new places when `order` changes: a row that stays in view travels from its old place, and one that comes from outside fades in over the last half row from its side. */
+export function useRowGlide(
+  { tableRef, tableScrollRef, rowHeight }: UseTableViewportResult,
+  rowKeys: readonly string[],
+  order: unknown,
+) {
+  const shownRef = useRef({ rowKeys, order });
+  useLayoutEffect(() => {
+    const shown = shownRef.current;
+    shownRef.current = { rowKeys, order };
+    const viewport = tableScrollRef.current;
+    const body = tableRef.current?.tBodies[0];
+    if (shown.order === order || viewport == null || body == null || rowHeight == null) return;
+    if (prefersReducedMotion()) return;
+    const first = Math.floor(viewport.scrollTop / rowHeight);
+    const end = Math.ceil((viewport.scrollTop + viewport.clientHeight) / rowHeight);
+    const places = new Map(shown.rowKeys.map((key, index) => [key, index]));
+    rowKeys.slice(first, end).forEach((key, offset) => {
+      const index = first + offset;
+      const from = places.get(key) ?? end;
+      const stays = from >= first && from < end;
+      const distance = stays ? from - index : Math.sign(from - index) / 2;
+      // A row that keeps its place runs too: the animation stacks its cells as one, or its pinned name would stand over a crossing row's numbers.
+      body.rows[index]?.animate(
+        {
+          opacity: [stays ? 1 : 0, 1],
+          translate: [`0 ${distance * rowHeight}px`, "0 0"],
+        },
+        { duration: stays ? REORDER_MS : ROW_FADE_MS, easing: GLIDE_EASING },
+      );
+    });
+  }, [rowKeys, order, rowHeight, tableRef, tableScrollRef]);
 }
 
 /** Rows of the table drawn in full, as a half-open index range; rows outside it keep only their rank and model. */

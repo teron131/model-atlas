@@ -6,6 +6,7 @@ import { group } from "d3-array";
 import { memo, type MouseEvent, type RefObject, useLayoutEffect, useMemo, useState } from "react";
 
 import { domainShares } from "../../../shared/DomainShares";
+import { FOLLOW_MS, mix, useGlide } from "../../shared/motion";
 import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
 import { hashUnit } from "../../shared/sky-light";
 import { ColumnTooltip, useColumnTooltip } from "../../table/ColumnTooltip";
@@ -306,7 +307,7 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
                     <g
                       key={standing.row.key}
                       opacity={dimmed ? 0.4 : 1}
-                      className={styles.place}
+                      className={`${styles.place} ${graphs.dims}`}
                       data-traced={traced.has(standing.row.key) || undefined}
                       data-keeps-pick
                       data-pans
@@ -355,9 +356,11 @@ export const SpectraPanel = memo(function SpectraPanel({ data }: { data: ChartDa
               </g>
             );
           })}
-          {Array.from(lines, ([row, line]) => (
+          {/* Keyed by position, so pointing at another model bends the line on show into that model's. */}
+          {Array.from(lines, ([row, line], position) => (
             <Trace
-              key={row.key}
+              key={position}
+              model={row.key}
               marks={line}
               provider={row.provider}
               primary={isPrimary(row.key)}
@@ -476,7 +479,7 @@ function DomainOverview({
       </div>
       <label style={windowStyle}>
         <svg viewBox={`0 0 ${width} 36`} aria-hidden="true" fill="currentColor">
-          <Trace marks={points} provider={model?.provider} primary />
+          <Trace model={model?.key ?? ""} marks={points} provider={model?.provider} primary />
           {points.map(({ index, x, y }) =>
             index >= first && index <= last ? (
               <path
@@ -510,20 +513,33 @@ function DomainOverview({
   );
 }
 
+/** A model's mark in one domain, by the domain's place on the plot. */
+type TraceMark = { index: number; x: number; y: number };
+
+/** A model's line through its stars, which opens level and bends into its shape, then from one model's shape into the next's. */
 function Trace({
+  model,
   marks,
   provider,
   primary,
 }: {
-  marks: readonly { index: number; x: number; y: number }[];
+  model: string;
+  marks: readonly TraceMark[];
   provider: ChartRow["provider"] | undefined;
   primary: boolean;
 }) {
   // Each curve meets the measured stars horizontally. Only a dashed chord crosses a missing domain.
+  const line = useGlide({
+    target: marks,
+    change: model,
+    ms: FOLLOW_MS,
+    opens: true,
+    between: bend,
+  });
   let path = "";
   let gaps = "";
-  marks.forEach(({ index, x, y }, i) => {
-    const before = marks[i - 1];
+  line.forEach(({ index, x, y }, i) => {
+    const before = line[i - 1];
     if (before == null || index !== before.index + 1) {
       if (before != null) gaps += `M ${before.x} ${before.y} L ${x} ${y}`;
       path += `M ${x} ${y}`;
@@ -543,6 +559,26 @@ function Trace({
       {gaps && <path className={styles.traceGap} d={gaps} />}
     </g>
   );
+}
+
+/** `to`'s marks on their way from the line through `from`, met on its chord where that line has no mark of its own, or from a level line where there was none. */
+function bend(
+  from: readonly TraceMark[] | null,
+  to: readonly TraceMark[],
+  share: number,
+): readonly TraceMark[] {
+  return to.map((mark) => {
+    const after = from?.find(({ index }) => index >= mark.index) ?? from?.at(-1);
+    const before = from?.filter(({ index }) => index <= mark.index).at(-1) ?? after;
+    if (before == null || after == null) return { ...mark, y: mix(to[0]!.y, mark.y, share) };
+    const along =
+      after.index === before.index ? 0 : (mark.index - before.index) / (after.index - before.index);
+    return {
+      ...mark,
+      x: mix(before.index === mark.index ? before.x : mark.x, mark.x, share),
+      y: mix(mix(before.y, after.y, along), mark.y, share),
+    };
+  });
 }
 
 /** Each domain's models, best first: a benchmark counts toward every domain it is labelled with, weighted by its share there, and a model's score is the weighted mean of its places in the observed range of the domain's benchmarks it reports, across every leaderboard row; only models reporting at least half the domain's weight are ranked. */

@@ -6,9 +6,11 @@ import { group } from "d3-array";
 import { scaleLinear, scaleSqrt } from "d3-scale";
 import { memo, useMemo, useState } from "react";
 
+import { clamp01 } from "../../../../src/model-atlas/math-utils";
 import { strongestVariant } from "../../../../src/model-atlas/stats/model-variants";
 import { formatRatioTick, formatResourceRatio } from "../../../shared/resource-ratio-display";
 import { UNSPECIFIED_EFFORT } from "../../shared/model-filters";
+import { mix, REORDER_MS, useGlide } from "../../shared/motion";
 import { providerChartColor, providerDisplayName, providerLogo } from "../../shared/provider-theme";
 import type { DashboardUrlState } from "../../url-state";
 import { useUrlState } from "../../use-url-state";
@@ -163,13 +165,14 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
     [bounds.left, Math.max(bounds.left, bounds.right - VALUE_ROOM)],
   );
   // A family runs from its lowest effort to its highest, so its rows take it reversed, max at the top; a model's name centres on its line over its rows on a phone, else on its first row.
-  const groups = families.map((family, index) => {
+  const placed = families.map((family, index) => {
     const top = stacked.tops[index]!;
     return {
       id: family[0]!.family,
       model: family[0]!,
       family,
       label: compact ? top - ROWS.label / 2 : top + ROWS.pitch / 2,
+      landed: 1,
       bars: [...family].reverse().map((variant, row) => {
         const value = metric.read(variant)!;
         return {
@@ -180,6 +183,34 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
         };
       }),
     };
+  });
+  // A new measure moves each row to its new place while its line stretches to its new value; a row the last measure did not show grows out from the axis.
+  // A model's names and values come in as its rows land, since models that trade places would draw their text through each other.
+  const groups = useGlide({
+    target: placed,
+    change: measure,
+    ms: REORDER_MS,
+    opens: true,
+    between: (from, to, share) => {
+      const labels = new Map(from?.map(({ id, label }) => [id, label]));
+      const rows = new Map(from?.flatMap((each) => each.bars.map((bar) => [bar.variant.key, bar])));
+      return to.map((each) => {
+        const label = mix(labels.get(each.id), each.label, share);
+        return {
+          ...each,
+          label,
+          landed: 1 - clamp01(Math.abs(each.label - label) / ROWS.pitch),
+          bars: each.bars.map((bar) => {
+            const before = rows.get(bar.variant.key);
+            return {
+              ...bar,
+              y: mix(before?.y, bar.y, share),
+              end: mix(before?.end ?? bounds.left, bar.end, share),
+            };
+          }),
+        };
+      });
+    },
   });
   type Bar = (typeof groups)[number]["bars"][number];
   const bars = groups.flatMap((each) => each.bars);
@@ -287,7 +318,7 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
               ) : null,
             )}
             {stars.map(({ key, x, y, color, glow }) => (
-              <g key={key} opacity={glow}>
+              <g key={key} className={graphs.dims} opacity={glow}>
                 <Trail from={bounds.left} to={x} y={y} color={color} />
               </g>
             ))}
@@ -329,12 +360,12 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
           ) : null,
         )}
         <StarMarks stars={stars} />
-        {groups.map(({ id, model, label, bars: modelBars }) => (
-          <g key={id}>
+        {groups.map(({ id, model, label, landed, bars: modelBars }) => (
+          <g key={id} opacity={landed}>
             {modelBars.map((bar) => (
               <text
                 key={bar.variant.key}
-                className={graphs.plotNote}
+                className={`${graphs.plotNote} ${graphs.dims}`}
                 data-pointed={bar === pointed || undefined}
                 x={bounds.left - EFFORT_GAP}
                 y={bar.y}
@@ -364,21 +395,23 @@ export const EffortPanel = memo(function EffortPanel({ data }: { data: ChartData
         )}
         {/* A paper outline parts each value from the guides behind it. */}
         <g className={graphs.partedText}>
-          {groups.flatMap(({ id, bars: modelBars }) =>
-            modelBars.map((bar) => (
-              <text
-                key={bar.variant.key}
-                className={graphs.plotValue}
-                x={bar.end + VALUE_GAP}
-                y={bar.y}
-                dy="0.35em"
-                fillOpacity={dimmed(id) ? QUIET.text : undefined}
-                pointerEvents="none"
-              >
-                {bar.value}
-              </text>
-            )),
-          )}
+          {groups.map(({ id, landed, bars: modelBars }) => (
+            <g key={id} opacity={landed}>
+              {modelBars.map((bar) => (
+                <text
+                  key={bar.variant.key}
+                  className={`${graphs.plotValue} ${graphs.dims}`}
+                  x={bar.end + VALUE_GAP}
+                  y={bar.y}
+                  dy="0.35em"
+                  fillOpacity={dimmed(id) ? QUIET.text : undefined}
+                  pointerEvents="none"
+                >
+                  {bar.value}
+                </text>
+              ))}
+            </g>
+          ))}
         </g>
       </SkyFigure>
     </FigureRegion>

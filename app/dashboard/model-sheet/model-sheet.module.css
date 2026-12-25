@@ -24,7 +24,23 @@
   box-shadow: var(--research-shadow);
   color: var(--ink);
   scrollbar-width: thin;
-  animation: sheet-enter 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The sheet comes from and leaves to the side it stands at; reopened on its way out, it turns round where it is. */
+  transition:
+    translate 0.32s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.22s ease;
+}
+
+@starting-style {
+  .sheet {
+    opacity: 0;
+    translate: 40px 0;
+  }
+}
+
+.sheet[data-leaving] {
+  opacity: 0;
+  translate: 40px 0;
+  transition-duration: 0.2s;
 }
 
 /* A comparison widens the plane so both models keep the single sheet's tracks and meters. */
@@ -39,7 +55,7 @@
   position: static;
   height: auto;
   overflow: visible;
-  animation: none;
+  transition: none;
   box-shadow: none;
 }
 
@@ -104,16 +120,9 @@
   padding-right: calc(50% + 36px);
 }
 
-@keyframes sheet-enter {
-  from {
-    opacity: 0;
-    transform: translateX(18px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .sheet {
-    animation: none;
+    transition: none;
   }
 }
 
@@ -1539,6 +1548,40 @@ button.benchmarkName {
     width: 100%;
     padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
     border: 0;
+  }
+
+  /* It rises from the foot of the screen and leaves the way a pull on its head takes it. */
+  @starting-style {
+    .sheet {
+      opacity: 1;
+      translate: 0 100%;
+    }
+  }
+
+  .sheet[data-leaving] {
+    opacity: 1;
+    translate: 0 100%;
+  }
+
+  .sheet[data-pulled] {
+    transition: none;
+  }
+
+  .sheet .head {
+    touch-action: none;
+  }
+
+  /* The grip that shows the head can be pulled. */
+  .sheet .head::before {
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line-strong);
+    translate: -50% 0;
+    content: "";
   }
 
   /* Once the evidence scrolls, the head folds to one line: a single sheet's mark, name, and actions, or a comparison's two marks and names with the way out. The kicker, the slug, and the other controls step aside until the top. The height it gives up stays as margin, so the evidence never jumps, and the sheet skips scroll anchoring, which would otherwise pull the scroll back to the top as the head folds. */

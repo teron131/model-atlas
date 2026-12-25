@@ -155,7 +155,7 @@ export function RowLabel({
   dimmed?: boolean;
 }) {
   return (
-    <g opacity={dimmed ? QUIET.text : 1}>
+    <g className={styles.dims} opacity={dimmed ? QUIET.text : 1}>
       <PlotLogo href={providerLogo(provider)} x={0} y={y - 7} />
       <text className={styles.rowName} x={ROW_NAME_X} y={y} dy="0.34em">
         {name}

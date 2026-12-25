@@ -1,13 +1,15 @@
 /**
- * What the hero and the charts' WebGL layers share: the sky's colours and light, its one animation clock, and how a layer fits its canvas and compiles its shaders.
+ * What the hero and the charts' WebGL layers share: the sky's colours and light, its one animation clock, how a chart's layers time the flight between two views, and how a layer fits its canvas and compiles its shaders.
  * Chart stars have defined edges so nearby results stay distinct.
  */
+
+import { smoothstep } from "../../../src/model-atlas/math-utils";
 
 // A star's sprite spans this many times its size; frontier sprites span more to hold their rays.
 export const STAR_SPRITE = 3;
 export const FRONTIER_SPRITE = 7;
-// Time constant, in seconds, of the explored star's flare.
-export const FLARE_EASE = 0.08;
+// Time constant, in seconds, of the light that follows the pointer: the explored star's flare, and the dimming of the stars and the edge around it.
+export const FOCUS_EASE = 0.08;
 // Chart light lengths are CSS pixels for a full dashboard plot this tall and shrink with smaller plots, such as the phone layout and the model sheet's inset, so the light never outweighs them.
 export const REFERENCE_PLOT_HEIGHT = 480;
 
@@ -147,8 +149,8 @@ void main() {
 }
 `;
 
-// A gap between frames longer than this, such as a hidden tab, advances the sky clock by this much only, so motion resumes where it stopped instead of jumping ahead.
-const MAX_CLOCK_STEP_MS = 80;
+// A gap between frames longer than this, such as a hidden tab, moves the sky on by this much only, so motion resumes where it stopped instead of jumping ahead.
+const MAX_STEP_MS = 80;
 let clockSeconds = 0;
 let clockAt = 0;
 
@@ -158,7 +160,7 @@ let clockAt = 0;
  */
 export function readSkyClock(now: number): number {
   if (now > clockAt) {
-    clockSeconds += Math.min(now - clockAt, MAX_CLOCK_STEP_MS) / 1000;
+    clockSeconds += frameSeconds(clockAt, now);
     clockAt = now;
   }
   return clockSeconds;
@@ -167,6 +169,48 @@ export function readSkyClock(now: number): number {
 export function restartSkyClock(now: number) {
   clockSeconds = 0;
   clockAt = now;
+}
+
+/** The seconds a sky moves on between the frames at `last` and `now`. */
+export function frameSeconds(last: number, now: number): number {
+  return Math.min(now - last, MAX_STEP_MS) / 1000;
+}
+
+/** The share of the way to its goal that a light with the time constant `ease` goes in `elapsed` seconds, all of it for Infinity. */
+export function easeShare(elapsed: number, ease: number): number {
+  return 1 - Math.exp(-elapsed / ease);
+}
+
+const TRAVEL_SECONDS = 0.8;
+/** The same flight for what the page draws beside a canvas; this curve is `smoothstep`, which times the canvases. */
+export const TRAVEL_TIMING = {
+  duration: TRAVEL_SECONDS * 1000,
+  easing: "cubic-bezier(0.3333, 0, 0.6667, 1)",
+} as const;
+
+/** Times one layer's flight from a chart's last view to its new one, so a plot's stars and its horizon, each on a canvas of its own, move together. */
+export function createTravel() {
+  let progress = 1;
+  return {
+    start() {
+      progress = 0;
+    },
+    /** How far the flight has come, from 0 at the last view to 1 at rest in this one. */
+    share: () => smoothstep(progress),
+    /** Moves on by `elapsed` seconds, or to the end for Infinity, and reports whether the flight still runs. */
+    advance(elapsed: number): boolean {
+      progress = Math.min(1, progress + elapsed / TRAVEL_SECONDS);
+      return progress < 1;
+    },
+  };
+}
+
+/** Whether a layer flies from the scene it shows to `next`: only between two named views. */
+export function changesView(
+  shown: { view: string | null } | null,
+  next: { view: string | null },
+): boolean {
+  return shown?.view != null && next.view != null && shown.view !== next.view;
 }
 
 /** The full-width hero caps its frame cost earlier than charts, whose small marks sit beside sharp SVG lines. */

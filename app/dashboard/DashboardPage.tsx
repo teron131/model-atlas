@@ -3,6 +3,7 @@
 import { preload } from "react-dom";
 
 import { Dashboard } from ".";
+import { TIMELINE_CHART_PATH } from "./graphs/timeline/chart-data";
 import { DASHBOARD_PAYLOAD_PATH } from "./payload-cache";
 import type { DashboardSection } from "./url-state";
 import { DashboardUrlProvider } from "./use-url-state";
@@ -23,6 +24,8 @@ export async function DashboardPage({
   }
   // The data stays out of this per-request document so the CDN and the browser can cache it; it is most of a first visit's download.
   preload(DASHBOARD_PAYLOAD_PATH, { as: "fetch", crossOrigin: "anonymous" });
+  // The opening waits for the Timeline too, whose small response would otherwise be asked for only after the snapshot's.
+  preload(TIMELINE_CHART_PATH, { as: "fetch", crossOrigin: "anonymous" });
   return (
     <>
       <link rel="alternate" type="application/json" title="Model Atlas scores" href="/score" />

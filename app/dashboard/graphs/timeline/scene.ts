@@ -42,6 +42,7 @@ export function timelineScene({
   width,
   compact,
   frame,
+  period,
   start,
   end,
   range,
@@ -61,6 +62,8 @@ export function timelineScene({
   width: number;
   compact: boolean;
   frame: ReplayFrame | null;
+  /** The range preset last chosen; a window dragged from it keeps its name, so the stars follow the drag at once. */
+  period: string;
   start: number;
   end: number;
   range: readonly [number, number];
@@ -219,6 +222,7 @@ export function timelineScene({
     height,
     bounds: plotBounds,
     altitude: true,
+    view: period,
     stars: drawn.map((point) => ({
       key: point.id,
       x: xPoint(point),

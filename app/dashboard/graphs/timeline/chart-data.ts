@@ -8,6 +8,8 @@ import { historicalReleaseName } from "../../../../src/model-atlas/timeline/mode
 import type { HistoricalModel } from "../../../../src/model-atlas/timeline/schemas";
 import { modelName } from "../../shared/model-display";
 
+export const TIMELINE_CHART_PATH = "/api/timeline?view=chart";
+
 export type TimelinePoint = {
   id: string;
   name: string;
